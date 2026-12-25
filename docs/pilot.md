@@ -46,3 +46,11 @@ The landing view combines assignments across teams. Product filters include link
 Each comment supports one team mention and one private attachment up to 2 MiB. Files are stored in PostgreSQL and downloaded as binary data. No malware scanning is configured. Use trusted pilot files only. The inbox shows unread assignments and mentions. Reading an alert does not change the task.
 
 CI runs scripts/browser.cjs in Chrome after the API tests on disposable data. Run the browser test once per fresh stack. Its test scenario creates an assignment, checks a date filter, moves the card, checks the inbox, posts a comment and removes the assignment.
+
+## Dashboard, board and live inbox
+
+My Tasks remains the landing view. Dashboard summarizes every accessible task, including archived history. Choose a metric to open Reports with the matching scope. The attention list shows the first eight blocked items or items due today or earlier, sorted by due date.
+
+Open a task to review details, discussion and history in the side drawer. Escape closes the drawer and discards unsaved edits. Drag cards between workflow columns or use the Status selector for keyboard and touch input. Moves requiring a reason, owner or blocker resolution open the drawer. Invalid transitions do not save.
+
+SignalR uses the signed-in session at /live/inbox. An assignment or mention sends a refresh signal to the recipient after commit. The client fetches the authorized workspace again. Live indicates a connected hub. Periodic sync checks every 30 seconds while visible and retries the connection. The current pilot assumes one application instance.

@@ -1,14 +1,33 @@
-<main>
+<main [class.shell]="work()">
 <header class="mast"><strong><span class="mark" aria-hidden="true">✓</span> Project Management</strong>
-@if (work()) { <button (click)="post('logout',{})">Sign out</button> }
+@if (work()) { <div class="session"><span [class.online]="live()">{{live()?'Live':'Periodic sync'}}</span><button (click)="post('logout',{})">Sign out</button></div> }
 </header>
-<p role="status">{{message()}}</p>
+@if(!work()){<p role="status">{{message()}}</p>}
 @if (work(); as w) {
 <nav class="tabs" aria-label="Workspace">
 @for(tab of tabs;track tab){
 <button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="view=tab;draft=null;message.set('')">{{tab}} {{tab==='Inbox'?w.alerts.length:''}}</button>}
 <button (click)="draft=null;refresh()">Refresh</button></nav>
-@if(view==='Administration'){
+<div class="content">
+@if(!draft && message()){<p role="status">{{message()}}</p>}
+@if(view==='Dashboard'){
+<header><h2>Workspace overview</h2><small>{{w.today}} · {{w.teams.length}} teams</small></header>
+<div class="metrics">
+@for(m of metrics;track m){<button (click)="drill(m)">{{m}}<b>{{count(m)}}</b></button>}
+</div>
+<div class="overview">
+<div><h3>Due, overdue or blocked</h3>
+@for(t of urgent;track t.id){
+<button class="attention" (click)="edit(t)"><b>{{t.title}}</b><small>{{label(t)}} · {{t.due||'Undated'}}</small>
+@if(t.blocker){<em>{{t.blocker}}</em>}</button>
+} @empty {<p>No items need attention today.</p>}
+</div>
+<div><h3>Delivery by stage</h3>
+@for(stage of stages;track stage){
+<div class="stage"><span>{{stage}}</span><b>{{stageCount(stage)}}</b></div>
+<progress [value]="stageCount(stage)" [max]="w.tickets.length||1" [attr.aria-label]="stage"></progress>}
+</div></div>
+} @else if(view==='Administration'){
 @if(managed;as teamInfo){
 <h2>Team administration</h2>
 <section class="panel">
@@ -137,9 +156,9 @@
 @if(view==='Board'){
 <div class="board">
 @for(stage of stages;track stage){
-<div><strong>{{stage}} · {{column(stage).length}}</strong>
+<div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{stage}} · {{column(stage).length}}</strong>
 @for(t of column(stage);track t.id){
-<button class="card" (click)="edit(t)"><small>{{t.kind}} · {{t.priority}}</small>
+<button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{t.kind}} · {{t.priority}}</small>
 <b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||'Undated'}}</small>
 @if(t.blocker){<em>Blocked · {{t.blocker}}</em>}</button>}
 </div>}</div>
@@ -149,8 +168,15 @@
 } @empty {<p>{{area ? 'No tasks yet.' : 'Select or create a product or project.'}}</p>}
 }}
 @if(draft; as d){
-<article><header><strong>{{d.id || 'New work item'}}</strong><button (click)="draft=null">Close</button></header>
-<fieldset [disabled]="archived || (!lead && !w.mine.includes(d.assignee || ''))">
+<dialog #drawer aria-label="Task details" (cancel)="draft=null">
+<article><header><strong>{{d.id ? 'Task details' : 'New work item'}}</strong><button (click)="draft=null">Close</button></header>
+<small>{{label(d)}} · {{d.kind}} · {{d.status}}</small>
+@if(d.id){<small>{{d.id}} · Revision {{d.revision}}</small>}
+@if(message()){<p role="status">{{message()}}</p>}
+@if(d.id && ticket(d.id)?.revision!==d.revision){<p role="alert">This task changed. Close and reopen it before saving.</p>}
+<nav aria-label="Task sections"><button (click)="jump('fields')">Details</button>
+@if(d.id){<button (click)="jump('discussion')">Discussion ({{notes().length}})</button><button (click)="jump('activity')">Activity</button>}</nav>
+<fieldset id="fields" [disabled]="archived || (!lead && !w.mine.includes(d.assignee || ''))">
 <label>Title<input maxlength="200" [(ngModel)]="d.title"></label>
 <label>Description<textarea [(ngModel)]="d.description"></textarea></label>
 <section>
@@ -173,7 +199,7 @@
 <button class="primary" [disabled]="(needsReason && !d.reason?.trim()) || (d.status==='Done' && !!d.blocker?.trim()) || !d.title.trim() || (!d.assignee && d.status!=='Backlog')" (click)="post('tickets',d)">Save</button>
 </section></fieldset>
 @if(d.id){
-<h3>Discussion</h3>
+<h3 id="discussion">Discussion</h3>
 @for(n of notes();track n.id){
 <p><b>{{person(n.author)}}</b> {{n.at}} @if(n.mention){<strong> · {{person(n.mention)}}</strong>}<br>{{n.body}}
 @if(n.filename){<br><a [href]="'/api/files/'+n.id">Download {{n.filename}}</a>}</p>}
@@ -183,7 +209,8 @@
 @for(m of recipients;track m.id){<option [value]="m.id">{{m.name}}</option>}</select></label>
 @for(key of [noteId];track key){<label>Attachment · up to 2 MiB<input #upload type="file" (change)="file=upload.files?.item(0) || null"></label>}
 <button [disabled]="sending() || !comment.trim()" (click)="send()">Post comment</button></section>}}
-@if(history().length){<h3>Activity</h3>@for(h of history();track $index){<p>{{h}}</p>}}
-</article>}
+@if(history().length){<h3 id="activity">Activity</h3>@for(h of history();track $index){<p>{{h}}</p>}}
+</article></dialog>}
+</div>
 } @else {<a href="/login">Sign in with Keycloak</a>}
 </main>

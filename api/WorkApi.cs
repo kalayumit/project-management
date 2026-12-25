@@ -159,6 +159,8 @@ public static partial class WorkApi
             ticket.Revision, JsonSerializer.Serialize(ticket, JsonSerializerOptions.Web)));
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        if (ticket.Assignee is Guid assigned && assigned != old?.Assignee)
+            await Notify(ctx, db, assigned);
         return Results.Ok(ticket);
     }
 }

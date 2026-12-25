@@ -27,6 +27,8 @@ if (!test && issuer != null)
         options.MapInboundClaims = false;
     });
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, SubjectProvider>();
 var app = builder.Build();
 
 var migrateOnly = args.Contains("--migrate-only");
@@ -72,5 +74,7 @@ else
     app.MapGet("/login", () => Results.Problem("Configure OIDC before signing in.", statusCode: 503));
 
 WorkApi.Map(app, test ? "fixture" : issuer);
+app.MapHub<InboxHub>("/live/inbox", options => options.CloseOnAuthenticationExpiration = true)
+    .RequireAuthorization();
 app.Run();
 
