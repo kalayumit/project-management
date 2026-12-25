@@ -47,7 +47,7 @@ public static partial class WorkApi
         {
             var actor = await Access(log.TicketId, db, ctx);
             if (actor == null) return Results.NotFound();
-            if (actor.Role == "Viewer") return Results.StatusCode(403);
+            if (actor.Role == "Viewer" || !actor.CanLog) return Results.StatusCode(403);
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
                 DateTime.UtcNow, config["WorkspaceZone"] ?? "Africa/Addis_Ababa"));
             if (log.Id == Guid.Empty || log.Day == default || log.Day > today ||

@@ -274,3 +274,47 @@ scheduled_item=lead("api/tickets",dict(template,repeatDays=None,sprintId=live_pl
 metrics=lead("api/teams/"+a+"/metrics")
 series=next(x["points"] for x in metrics if x["id"]==live_plan["id"])
 assert series==[dict(day=today,scope=1,remaining=1)]
+
+# Governance and local mail capture
+ops=lead("api/teams",dict(name="Governance QA",workspace=work["teams"][0]["workspace"]))["id"]
+staff=lead("api/members",dict(teamId=ops,subject="staff",name="Test staff",role="Member"))
+worker=client("staff")
+area=lead("api/areas",dict(name="Governance tests",teams=[ops],kind="Project"))
+edges=["Backlog>To Do","To Do>In Progress","In Progress>In Review","In Review>Testing","Testing>Done","In Progress>Testing"]
+flow=dict(id=ops,edges=edges,reasons=["In Progress>Testing"],revision=0)
+worker("api/workflow",flow,403)
+lead("api/workflow",dict(flow,edges=edges[:-2],reasons=[]),400)
+lead("api/workflow",flow)
+lead("api/workflow",flow,409)
+prefs=dict(id=staff,assignment=True,mention=True,reminder=True,days=1,email="unauthorized@example.invalid")
+other("api/preferences",prefs,404)
+worker("api/preferences",prefs,204)
+task=lead("api/tickets",dict(item,teamId=ops,areaId=area["id"],assignee=staff,due=today,title="Check reminder"))
+worker("api/tickets/"+task["id"]+"/notes",dict(id=str(uuid.uuid4()),body="Review",mention=staff),204)
+rights=dict(canComment=False,canLog=False,canComplete=False,canDelivery=True)
+endpoint="api/members/"+staff+"/rights"
+worker(endpoint,rights,404)
+lead(endpoint,rights,204)
+worker("api/tickets/"+task["id"]+"/notes",dict(id=str(uuid.uuid4()),body="Denied"),403)
+worker("api/time",dict(id=str(uuid.uuid4()),ticketId=task["id"],day=today,minutes=5),403)
+worker("api/delivery",dict(delivery,teamId=ops,areaId=area["id"],owner=staff))
+for stage in ["To Do","In Progress"]:
+    task=worker("api/tickets",dict(task,status=stage))
+worker("api/tickets",dict(task,status="Testing"),400)
+task=worker("api/tickets",dict(task,status="Testing",reason="Reviewed offline"))
+worker("api/tickets",dict(task,status="Done"),403)
+worker("api/audit/"+ops,status=404)
+actions=[event["action"] for event in lead("api/audit/"+ops)]
+assert {"Team created","Member added","Permissions changed","Workflow published","Delivery saved"} <= set(actions)
+import time
+def mail():
+    return json.load(build_opener().open("http://127.0.0.1:18025/api/v1/messages",timeout=5))["messages"]
+for _ in range(15):
+    if len(mail())>=3: break
+    time.sleep(1)
+time.sleep(3)
+messages=mail()
+assert len(messages)==3, [m["Subject"] for m in messages]
+assert all(m["To"][0]["Address"]=="demo@example.invalid" for m in messages)
+assert {m["Subject"].split(" · ")[-1] for m in messages}=={"Assigned","Mentioned","Deadline reminder"}
+worker("api/preferences",dict(prefs,assignment=False,mention=False,reminder=False),204)

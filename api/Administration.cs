@@ -27,6 +27,8 @@ public static partial class WorkApi
         if (current.Role == "Admin") return Results.StatusCode(403);
         if (current.Role != input.PreviousRole || current.Active != input.PreviousActive)
             return Results.Conflict();
+        Audit(db,Mine(ctx).Single(m=>m.TeamId==team),"Access changed",id,
+            $"{current.Role} active={current.Active} to {input.Role} active={input.Active}");
         db.Entry(current).CurrentValues.SetValues(current with { Role = input.Role, Active = input.Active });
         await db.SaveChangesAsync();
         await tx.CommitAsync();

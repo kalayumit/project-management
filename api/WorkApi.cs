@@ -22,6 +22,7 @@ public static partial class WorkApi
             http.Items["mine"] = mine;
             return await next(ctx);
         });
+        GovernanceRoutes(api);
         Collaboration(api);
         MapPlans(api);
         MapExtensions(api);
@@ -46,7 +47,9 @@ public static partial class WorkApi
             await using var tx = await db.Database.BeginTransactionAsync();
             db.Teams.Add(created);
             await db.SaveChangesAsync();
-            db.Members.Add(admin with { Id = Guid.NewGuid(), TeamId = created.Id });
+            var creator=admin with { Id = Guid.NewGuid(), TeamId = created.Id };
+            db.Members.Add(creator);
+            Audit(db,creator,"Team created",created.Id,created.Name);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return Results.Ok(created);
@@ -58,8 +61,9 @@ public static partial class WorkApi
                 || member.Role is not ("Lead" or "Viewer" or "Member")) return Results.BadRequest();
             if (await db.Members.AnyAsync(m => m.TeamId == member.TeamId && m.Issuer == issuer
                 && m.Subject == member.Subject)) return Results.Conflict();
-            var created = member with { Active = true, Id = Guid.NewGuid(), Issuer = issuer! };
+            var created = member with { CanDelivery=false, CanLog=true, CanComment=true, CanComplete=true, Active = true, Id = Guid.NewGuid(), Issuer = issuer! };
             db.Members.Add(created);
+            Audit(db,Mine(ctx).Single(m=>m.TeamId==created.TeamId),"Member added",created.Id,created.Role);
             await db.SaveChangesAsync();
             return Results.Ok(created.Id);
         });
@@ -76,6 +80,12 @@ public static partial class WorkApi
             return Results.Ok(new {
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
                     app.Configuration["WorkspaceZone"] ?? "Africa/Addis_Ababa")),
+                workflows=await db.Workflows.Where(x=>ids.Contains(x.Id)).ToListAsync(),
+                mailReady=!string.IsNullOrWhiteSpace(app.Configuration["Mail:Host"]) &&
+                    string.Equals(ctx.User.FindFirst("email_verified")?.Value,"true",StringComparison.OrdinalIgnoreCase) &&
+                    System.Net.Mail.MailAddress.TryCreate(ctx.User.FindFirst("email")?.Value,out _),
+                preferences=await db.Preferences.Where(x=>db.Members.Any(m=>m.Id==x.Id && m.Active && m.Subject==subjectId && m.Issuer==issuer))
+                    .Select(x=>new{x.Id,x.Assignment,x.Mention,x.Reminder,x.Days}).ToListAsync(),
                 deliveries = await db.Deliveries.Where(x=>ids.Contains(x.TeamId)).ToListAsync(),
                 fields = await db.Fields.Where(x=>ids.Contains(x.TeamId)).ToListAsync(),
                 rules = await db.Rules.Where(x=>ids.Contains(x.Id)).ToListAsync(),
@@ -94,7 +104,7 @@ public static partial class WorkApi
                 mine = mine.Select(m => m.Id),
                 teams = await db.Teams.Where(t => ids.Contains(t.Id)).ToListAsync(),
                 members = await db.Members.Where(m => ids.Contains(m.TeamId))
-                    .Select(m => new { m.Id, m.TeamId, m.Name, m.Role, m.Active }).ToListAsync(),
+                    .Select(m => new { m.Id, m.TeamId, m.Name, m.Role, m.Active,m.CanLog,m.CanComplete,m.CanComment,m.CanDelivery }).ToListAsync(),
                 areas = (await db.Areas.Where(a => a.Teams.Any(id => ids.Contains(id))).ToListAsync())
                     .Select(a => a with { Teams = a.Teams.Intersect(ids).ToArray() }),
                 tickets = await db.Tickets.Where(t => ids.Contains(t.TeamId)).ToListAsync()
@@ -167,7 +177,8 @@ public static partial class WorkApi
             d.Kind=="Release" && d.TeamId==input.TeamId && d.AreaId==input.AreaId &&
             (d.State!="Released" || input.Status=="Done"))) return Results.BadRequest();
         if (!await ValidPlan(db, actor, input, old)) return Results.BadRequest();
-        if (!Flow.Valid(old?.Status, input, await db.Policies.FindAsync(input.TeamId)))
+        if(input.Status=="Done" && old?.Status!="Done" && !actor.CanComplete)return Results.StatusCode(403);
+        if (!Flow.Valid(old?.Status, input, await db.Policies.FindAsync(input.TeamId), await db.Workflows.FindAsync(input.TeamId)))
             return Results.BadRequest();
         input = input with {
             Blocker = string.IsNullOrWhiteSpace(input.Blocker) ? null : input.Blocker.Trim(),

@@ -32,11 +32,16 @@ public sealed class Coordination : Migration
 
 public static class Flow
 {
-    public static bool Valid(string? from, Ticket to, Policy? policy)
+    public static bool Valid(string? from, Ticket to, Policy? policy, Workflow? flow)
     {
         if (to.Blocker?.Length > 500 || to.Reason?.Length > 500 ||
             (to.Status == "Done" && !string.IsNullOrWhiteSpace(to.Blocker))) return false;
         if (from == to.Status) return true;
+        if(flow!=null){
+            if(from==null)return to.Status=="Backlog" || (to.Status=="To Do" && flow.Edges.Contains("Backlog>To Do") && !flow.Reasons.Contains("Backlog>To Do"));
+            var edge=from+">"+to.Status;
+            return flow.Edges.Contains(edge) && (!flow.Reasons.Contains(edge)||!string.IsNullOrWhiteSpace(to.Reason));
+        }
         return (from, to.Status) switch
         {
             (null, "Backlog" or "To Do") => true,

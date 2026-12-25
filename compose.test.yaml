@@ -4,3 +4,10 @@ services:
       ASPNETCORE_ENVIRONMENT: IntegrationTest
       GitHub__Secret: disposable-test-key
       GitHub__Repository: example/pilot
+      Mail__Host: mail
+      Mail__Port: "1025"
+      Mail__From: pilot@example.invalid
+  mail:
+    image: axllent/mailpit:v1.22
+    ports:
+      - "127.0.0.1:18025:8025"
