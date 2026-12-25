@@ -1,0 +1,44 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options)
+{
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<Area> Areas => Set<Area>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<Change> Changes => Set<Change>();
+}
+
+public record Team(Guid Id, Guid Workspace, string Name);
+public record Member(Guid Id, Guid TeamId, string Issuer, string Subject, string Name, string Role);
+public record Area(Guid Id, string Kind, string Name, Guid? ProductId, Guid[] Teams, bool Archived);
+public record Ticket(Guid Id, Guid AreaId, Guid TeamId, string Kind, string Title,
+    string Description, string Priority, string Status, Guid? Assignee, DateOnly? Due, int Revision);
+public record Change(Guid Id, Guid TicketId, Guid Actor, DateTimeOffset At, int Revision, string Snapshot);
+
+[DbContext(typeof(WorkDb))]
+[Migration("20261225000200_TeamWork")]
+public sealed class TeamWork : Migration
+{
+    protected override void Up(MigrationBuilder m) => m.Sql("""
+        CREATE TABLE "Teams" ("Id" uuid PRIMARY KEY, "Workspace" uuid NOT NULL REFERENCES workspaces, "Name" text NOT NULL);
+        CREATE TABLE "Members" ("Id" uuid PRIMARY KEY, "TeamId" uuid NOT NULL REFERENCES "Teams",
+          "Issuer" text NOT NULL, "Subject" text NOT NULL, "Name" text NOT NULL,
+          "Role" text NOT NULL CHECK ("Role" IN ('Lead','Member','Viewer','Admin')),
+          UNIQUE ("TeamId","Issuer","Subject"), UNIQUE ("TeamId","Id"));
+        CREATE TABLE "Areas" ("Id" uuid PRIMARY KEY, "Kind" text NOT NULL, "Name" text NOT NULL,
+          "ProductId" uuid REFERENCES "Areas", "Teams" uuid[] NOT NULL, "Archived" boolean NOT NULL);
+        CREATE TABLE "Tickets" ("Id" uuid PRIMARY KEY, "AreaId" uuid NOT NULL REFERENCES "Areas",
+          "TeamId" uuid NOT NULL REFERENCES "Teams", "Kind" text NOT NULL, "Title" text NOT NULL,
+          "Description" text NOT NULL, "Priority" text NOT NULL, "Status" text NOT NULL,
+          "Assignee" uuid, "Due" date, "Revision" integer NOT NULL,
+          FOREIGN KEY ("TeamId","Assignee") REFERENCES "Members" ("TeamId","Id"));
+        CREATE TABLE "Changes" ("Id" uuid PRIMARY KEY, "TicketId" uuid NOT NULL REFERENCES "Tickets",
+          "Actor" uuid NOT NULL REFERENCES "Members", "At" timestamptz NOT NULL,
+          "Revision" integer NOT NULL, "Snapshot" text NOT NULL, UNIQUE ("TicketId","Revision"));
+        """);
+    protected override void Down(MigrationBuilder m) =>
+        m.Sql("""DROP TABLE "Changes","Tickets","Areas","Members","Teams" """);
+}

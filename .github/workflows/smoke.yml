@@ -4,11 +4,14 @@ permissions:
   contents: read
 jobs:
   smoke:
+    env:
+      COMPOSE_FILE: compose.yaml:compose.test.yaml
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env && bash scripts/smoke.sh
+      - run: python3 scripts/access.py
       - if: failure()
         run: docker compose logs
       - if: always()
