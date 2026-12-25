@@ -130,6 +130,8 @@ public static class WorkApi
         var ticket = input with { Id = old?.Id ?? Guid.NewGuid(), Revision = input.Revision + 1 };
         if (old == null) db.Tickets.Add(ticket);
         else db.Entry(old).CurrentValues.SetValues(ticket);
+        // Flush the ticket before its dependent audit row, within the same transaction.
+        await db.SaveChangesAsync();
         db.Changes.Add(new Change(Guid.NewGuid(), ticket.Id, actor.Id, DateTimeOffset.UtcNow,
             ticket.Revision, JsonSerializer.Serialize(ticket, JsonSerializerOptions.Web)));
         await db.SaveChangesAsync();

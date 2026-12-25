@@ -46,3 +46,10 @@ assert [x["revision"] for x in lead(history)] == [1,2]
 lead("api/areas/" + project["id"] + "/archive", {}, 204)
 lead("api/tickets", updated, 409)
 assert len(lead(history)) == 2
+
+new_team = lead("api/teams", dict(name="Support", workspace=work["teams"][0]["workspace"]))
+member = dict(teamId=new_team["id"], name="Reviewer", subject="reviewer", role="Viewer")
+lead("api/members", member)
+lead("api/members", member, 409)
+assert len(client("reviewer")("api/work")["teams"]) == 1
+dev("api/members", dict(member, teamId=a), 403)
