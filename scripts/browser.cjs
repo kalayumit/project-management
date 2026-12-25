@@ -135,6 +135,13 @@ const assert = require('node:assert/strict');
     await allocation.locator('input').fill('60');
     await allocation.getByText('Set capacity').click();
     await allocation.getByText('1.25 h over capacity').waitFor();
+    await allocation.locator('input').fill('90');
+    await page.getByLabel('Capacity week').fill('2027-01-04');
+    await page.getByText(/2027-01-04 – 2027-01-10/).waitFor();
+    assert.equal(await allocation.locator('input').inputValue(),'');
+    await page.getByLabel('Capacity week').fill('2026-12-28');
+    await allocation.getByText('1.25 h over capacity').waitFor();
+    assert.equal(await allocation.locator('input').inputValue(),'60');
     assert.ok(scheduled.id);
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });
