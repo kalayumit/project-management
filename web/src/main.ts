@@ -9,6 +9,7 @@ interface Person { active:boolean; id:string; teamId:string; name:string; role:s
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Ticket {
+  requires?:string[]|null; repeatDays?:number|null; extras?:string|null; previousId?:string|null;
   startDate?:string|null; estimateMinutes?:number|null;
   parentId?:string|null; sprintId?:string|null; milestoneId?:string|null; rank?:number;
   blocker?:string|null; reason?:string|null; id?:string; teamId:string; areaId:string; title:string; description:string;
@@ -16,6 +17,9 @@ interface Ticket {
 }
 interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
 interface Work {
+  fields:{id:string;teamId:string;name:string;kind:string}[];
+  rules:{id:string;urgentBlocked:boolean;highBugs:boolean}[];
+  views:{name:string;id:string;filters:string}[];
   logs:{ticketId:string;memberId:string;day:string;minutes:number}[];
   allocations:{memberId:string;monday:string;minutes:number}[];
   plans:Plan[]; today:string;
@@ -251,7 +255,7 @@ class WorkApp {
     const w=this.work(), words=this.query.toLowerCase().trim().split(/\s+/);
     return w?.tickets.filter(t=>{
       const a=w.areas.find(x=>x.id===t.areaId);
-      const text=[t.title,t.description,t.id,t.kind,t.blocker,this.label(t),
+      const text=[t.title,t.description,t.id,t.kind,t.blocker,...Object.values(JSON.parse(t.extras||"{}")),this.label(t),
         w.areas.find(x=>x.id===a?.productId)?.name,w.members.find(m=>m.id===t.assignee)?.name].join(' ').toLowerCase();
       return words.every(word=>text.includes(word)) && (!this.byTeam||t.teamId===this.byTeam)
         && (!this.byArea||t.areaId===this.byArea||a?.productId===this.byArea)
@@ -319,6 +323,46 @@ class WorkApp {
     }catch{this.message.set('Unable to confirm entry. Retry without changing the values.');}
     finally{this.busy.set(false);}
   }
+  viewName=''; fieldName=''; fieldKind='Text';
+  get fields(){return this.work()?.fields.filter(f=>f.teamId===this.team)??[];}
+  get rules(){return this.work()?.rules.find(r=>r.id===this.team);}
+  get linked(){return this.work()?.tickets.filter(t=>t.teamId===this.team && t.id!==this.draft?.id)??[];}
+  dependents(id:string){return this.linked.filter(t=>t.requires?.includes(id));}
+  extra(t:Ticket,key:string){return JSON.parse(t.extras||'{}')[key]??'';}
+  setExtra(t:Ticket,key:string,value:unknown){
+    const data=JSON.parse(t.extras||'{}');
+    if(value==null||value==='')delete data[key];else data[key]=String(value);
+    t.extras=JSON.stringify(data);
+  }
+  saveView(){
+    const {query,byTeam,byArea,byOwner,byStage,byPriority,from,through,blockedOnly,month,view}=this;
+    void this.post('views',{name:this.viewName.trim(),filters:JSON.stringify({
+      query,byTeam,byArea,byOwner,byStage,byPriority,from,through,blockedOnly,month,view})});
+  }
+  restoreView(filters:string){
+    const x=JSON.parse(filters);
+    for(const key of ['query','byTeam','byArea','byOwner','byStage','byPriority','from','through'] as const)
+      this[key]=typeof x[key]==='string'?x[key]:'';
+    this.blockedOnly=x.blockedOnly===true;
+    if(/^[0-9]{4}-(0[1-9]|1[012])$/.test(x.month))this.month=x.month;
+    this.view=['Search','Calendar','Gantt'].includes(x.view)?x.view:'Search';
+  }
+  async exportRows(format:string){
+    this.busy.set(true);
+    try{
+      const r=await fetch('/api/work',{cache:'no-store'});
+      if(!r.ok)throw new Error();
+      const w:Work=await r.json();
+      this.work.set(w);
+      const items=this.results;
+      const rows=items.map(t=>[t.title,this.label(t),w.members.find(m=>m.id===t.assignee)?.name??'Unassigned',
+        t.status,t.priority,t.due??'',String(t.estimateMinutes??''),String(this.spent(t))]);
+      const {download}=await import('./export');
+      await download(format,this.metric+' · '+items.length+' tasks · '+w.today,
+        [['Task','Team / Area','Owner','Status','Priority','Due','Est. min','Actual min'],...rows]);
+    }catch{this.message.set('Could not export the report. Refresh and try again.');}
+    finally{this.busy.set(false);}
+  }
   constructor() {
     this.hub.on('InboxChanged',()=>void this.refresh(true));
     this.hub.onreconnecting(()=>this.live.set(false));
@@ -356,6 +400,9 @@ class WorkApp {
   async post(path:string, body:unknown) {
     try {
       const r = await fetch('/api/'+path, {method:'POST', headers:{'X-Work':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+      if (!r.ok && r.status===400 && path==='tickets'){
+        this.message.set((await r.json().catch(()=>null))?.toString() || 'Check required fields and workflow rules.');return;
+      }
       if (!r.ok) { this.message.set(r.status === 409 ? 'Work changed or was archived. Reload before editing.' : 'Unable to save. Check access and required fields.'); return; }
       if (path === 'logout') { location.reload(); return; }
       if (path==='plans') {const p:Plan=await r.json();this.planName='';if(p.kind==='Sprint')this.sprint=p.id;}

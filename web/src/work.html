@@ -14,6 +14,12 @@
 @if(view==='Search'||view==='Calendar'||view==='Gantt'){
 <header><h2>{{view}} · {{matches.length}} matches</h2>
 @if(view!=='Search'){<label>Month<input type="month" aria-label="Schedule month" [ngModel]="month" (ngModelChange)="month=$event||w.today.slice(0,7)"></label>}</header>
+<details><summary>My saved views · {{w.views.length}}</summary>
+<section><input aria-label="View name" placeholder="View name" maxlength="80" [(ngModel)]="viewName">
+<button [disabled]="!viewName.trim()" (click)="saveView()">Save view</button></section>
+<nav>@for(v of w.views;track v.id){<span><button (click)="restoreView(v.filters)">{{v.name}}</button>
+<button [attr.aria-label]="'Remove '+v.name" (click)="post('views/'+v.id+'/remove',{})">×</button></span>}</nav>
+</details>
 <section class="panel filters">
 <label>Team<select [(ngModel)]="byTeam"><option value="">All teams</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 <label>Product or project<select [(ngModel)]="byArea"><option value="">All areas</option>@for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
@@ -137,7 +143,9 @@
 <nav>@for(m of workload;track m.id){
 <button [class.primary]="owner===m.id" (click)="metric='Open';owner=m.id">{{m.team}} · {{m.name}} ({{m.count}})</button>
 } @empty {<p>No assigned open work.</p>}</nav>
-<h3>{{metric}} · {{results.length}}</h3>
+<header><h3>{{metric}} · {{results.length}}</h3>
+<nav><button [disabled]="busy()" (click)="exportRows('Excel')">Export Excel</button>
+<button [disabled]="busy()" (click)="exportRows('PDF')">Export PDF</button></nav></header>
 @for(t of results;track t.id){
 <button class="row report" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.status}}</span><span>{{t.blocker || '—'}}</span><span>{{t.due || 'Undated'}}</span></button>
 } @empty {<p>No matching work.</p>}
@@ -184,6 +192,17 @@
 @if(lead && area && !archived){<button (click)="post('areas/'+area+'/archive',{})">Archive</button>}
 </section>
 @if(lead){
+<details><summary>Automation and custom fields</summary>
+<section>
+<label><input #urgentRule type="checkbox" [checked]="rules?.urgentBlocked||false">Mark blocked work Urgent</label>
+<label><input #bugRule type="checkbox" [checked]="rules?.highBugs||false">Set bugs to at least High</label>
+<button (click)="post('rules',{id:team,urgentBlocked:urgentRule.checked,highBugs:bugRule.checked})">Save rules</button>
+</section>
+<section><label>Field name<input maxlength="60" [(ngModel)]="fieldName"></label>
+<label>Field type<select [(ngModel)]="fieldKind"><option>Text</option><option>Number</option><option>Date</option></select></label>
+<button [disabled]="!fieldName.trim()" (click)="post('fields',{teamId:team,name:fieldName,kind:fieldKind})">Add field</button></section>
+@for(f of fields;track f.id){<small>{{f.name}} · {{f.kind}}</small>}
+</details>
 <details><summary>Team workflow</summary>
 <section>
 <label><input #reopen type="checkbox" [checked]="policy?.allowReopen || false">Allow reopening with reason</label>
@@ -243,10 +262,24 @@
 @for(p of plans;track p.id){@if(p.kind==='Sprint'&&(!p.closed||p.id===d.sprintId)){<option [value]="p.id">{{p.name}}</option>}}</select></label>
 <label>Milestone<select [(ngModel)]="d.milestoneId"><option [ngValue]="null">None</option>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<option [value]="p.id">{{p.name}}</option>}}</select></label>}
+@for(f of fields;track f.id){
+<label>{{f.name}}<input [type]="f.kind.toLowerCase()" maxlength="500" [ngModel]="extra(d,f.id)" (ngModelChange)="setExtra(d,f.id,$event)"></label>}
+@if(lead){
+<label>Repeat every (days)<input type="number" min="1" max="365" placeholder="Once" [(ngModel)]="d.repeatDays"></label>
+<label>Prerequisites<select multiple aria-label="Prerequisites" [ngModel]="d.requires||[]" (ngModelChange)="d.requires=$event">
+@for(t of linked;track t.id){<option [value]="t.id">{{t.title}} · {{t.status}}</option>}</select></label>}
 <label>Blocker<input maxlength="500" placeholder="Clear when resolved" [(ngModel)]="d.blocker"></label>
 @if(needsReason){<label>Return reason<input maxlength="500" [(ngModel)]="d.reason"></label>}
 <button class="primary" [disabled]="(needsReason && !d.reason?.trim()) || (d.status==='Done' && !!d.blocker?.trim()) || !d.title.trim() || (!d.assignee && d.status!=='Backlog')" (click)="post('tickets',d)">Save</button>
 </section></fieldset>
+@if(d.repeatDays){<small>Completion creates the next task {{d.repeatDays}} days after its deadline.</small>}
+@if(d.requires?.length || (d.id && dependents(d.id).length)){
+<h3>Dependencies</h3>
+<div class="links">
+<div><b>Requires</b>@for(id of d.requires;track id){<p>{{ticket(id)?.title}}<small>{{ticket(id)?.status}}</small></p>}</div>
+<span aria-hidden="true">→</span><strong>{{d.title}}</strong><span aria-hidden="true">→</span>
+<div><b>Required by</b>@if(d.id){@for(t of dependents(d.id);track t.id){<p>{{t.title}}<small>{{t.status}}</small></p>}}</div>
+</div>}
 @if(d.id){
 <h3>Time tracked · {{spent(d)}} min</h3>
 @if(canMove(d)){

@@ -66,3 +66,13 @@ Calendar places tasks on their due dates. Gantt displays an inclusive span from 
 Estimates and manual entries use whole minutes. Save estimates in the task editor. Logging time is separate from saving the task. Leads can record their own time on team tasks. Members can record their own time on assigned tasks. Entries are append-only. The daily limit is 1,440 minutes per team membership. The pilot does not consolidate limits across teams.
 
 Select a date in Capacity to see its Monday–Sunday week. Leads and admins set available minutes for each active contributor on their team. Unset means no comparison is available. Zero represents no availability. Weekly load adds the member’s time recorded that week to outstanding estimates on open tasks assigned to that membership and due that week. Remaining effort is the estimate less all time recorded on that task, floored at zero. Done tasks contribute only recorded hours. Work is not spread across multiple weeks. Review missing estimates and undated work before using totals for planning. Team allocations for a shared contributor must be coordinated by the leads.
+
+## Dependencies, automation and views
+
+In List or Board, leads configure team rules and add optional text, number or date fields under Automation and custom fields. The rules apply on subsequent saves. A blocked task can be raised to Urgent and a bug to at least High. Clearing a blocker does not automatically lower priority.
+
+Leads can choose up to 50 same-team prerequisites in the drawer. Work can start before a prerequisite finishes. Closing requires all prerequisites to be done. A completed prerequisite cannot reopen while a completed task depends on it. The drawer shows direct links in both directions.
+
+Repeat every accepts 1–365 days and requires a due date. Completion creates one new backlog task with dates shifted from the previous schedule. The new task retains owner, estimate, custom values and repeat interval. It starts without sprint, milestone, parent, dependencies, comments or logged time. Clear the interval on the next open task to stop recurrence.
+
+Save a named view in Search, Calendar or Gantt. Saving the same name replaces that account’s filters. Reports downloads the selected metric and matching rows after refreshing access. Excel and PDF include title, team and area, owner, status, priority, deadline and estimated and actual minutes. The PDF uses the bundled Roboto font. Use Excel for scripts outside its character coverage.

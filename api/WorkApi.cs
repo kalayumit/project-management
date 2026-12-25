@@ -169,19 +169,21 @@ public static partial class WorkApi
         if(rules?.UrgentBlocked==true && input.Blocker!=null)
             input=input with { Priority="Urgent" };
         var ticket = input with { Id = old?.Id ?? Guid.NewGuid(), Revision = input.Revision + 1 };
+        var previousStatus=old?.Status;
+        var previousOwner=old?.Assignee;
         if (old == null) db.Tickets.Add(ticket);
         else db.Entry(old).CurrentValues.SetValues(ticket);
         // Flush the ticket before its dependent audit row, within the same transaction.
         await db.SaveChangesAsync();
-        if (ticket.Assignee is Guid recipient && recipient != old?.Assignee)
+        if (ticket.Assignee is Guid recipient && recipient != previousOwner)
             db.Alerts.Add(new Alert(Guid.NewGuid(), recipient, ticket.Id, "Assigned", DateTimeOffset.UtcNow, false));
         db.Changes.Add(new Change(Guid.NewGuid(), ticket.Id, actor.Id, DateTimeOffset.UtcNow,
             ticket.Revision, JsonSerializer.Serialize(ticket, JsonSerializerOptions.Web)));
         await db.SaveChangesAsync();
-        var recurring=ticket.Status=="Done" && old?.Status!="Done" && ticket.RepeatDays!=null;
+        var recurring=ticket.Status=="Done" && previousStatus!="Done" && ticket.RepeatDays!=null;
         if(recurring) await SpawnNext(db,ticket,actor);
         await tx.CommitAsync();
-        if (ticket.Assignee is Guid assigned && (assigned != old?.Assignee || recurring))
+        if (ticket.Assignee is Guid assigned && (assigned != previousOwner || recurring))
             await Notify(ctx, db, assigned);
         return Results.Ok(ticket);
     }
