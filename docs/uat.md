@@ -1,0 +1,35 @@
+# Internal pilot deployment and acceptance
+
+**Release status** • Awaiting staging verification. Record the build digest, environment, date, tester, expected and actual results and evidence for every case. Use synthetic data until access checks pass.
+
+## Deploy to a private test host
+
+1. Use the reviewed commit. Build with `docker build -t work-pilot:$(git rev-parse --short HEAD) .`. Set PILOT_IMAGE to this tag on the same host, or the immutable registry digest. Record the previous digest. Back up PostgreSQL and validate recovery before changing a populated database.
+2. Prepare a dedicated PostgreSQL 17 database. Supply MIGRATION_DB for a schema owner and RUNTIME_DB for a separate application login. The runtime login needs schema usage and table read/write access. Configure default privileges for tables created by the migration owner and grants on existing tables. Keep schema modification privileges with the migration account. Test both connections from the container network.
+3. Supply the absolute PFX_PATH readable by the non-root container, PFX_PASSWORD, OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET through the deployment environment. Keep secrets out of Git and logs. Use a certificate matching the internal hostname. Restrict PILOT_BIND_IP to the private interface or use the loopback default. Register the exact HTTPS callback including port 8443 and /signin-oidc. Set WORKSPACE_ZONE if the pilot uses a different time zone.
+4. Run `docker compose -f compose.pilot.yaml config --quiet` then `docker compose -f compose.pilot.yaml up -d`. Confirm the migration service exits successfully and the app remains healthy. This configuration uses an external database and direct HTTPS. Never combine it with compose.test.yaml.
+5. Check /health/live and /health/ready over HTTPS. Verify unauthenticated /api/work returns 401 and POST /test/lead returns 404. Bootstrap the first administrator using [the pilot setup](pilot.md). Verify the realm subject before granting any access.
+6. On a failed migration or failed smoke check, keep traffic closed. Follow [the recovery checklist](release.md). Record the recovered version and reconcile any writes before resuming.
+
+## Acceptance cases
+
+Use two teams with a shared developer, one lead per team, a viewer, an administrator and an unrelated account. Use a product with a linked project and a standalone project.
+
+| ID | Tester and action | Expected result |
+| --- | --- | --- |
+| U01 | IT signs in through Keycloak, signs out and lets a second session expire | The registered callback succeeds. Protected requests require sign-in again after logout or expiry. |
+| U02 | Admin creates teams, adds members and changes a viewer to a member | The directory and access reflect the saved role. A duplicate membership is rejected. |
+| U03 | Admin suspends a shared developer in one team and then restores them | The next request excludes that team's data. The other team remains available. Prior history survives restoration. |
+| U04 | Leads assign a product bug and an independent project task to the same developer | Both appear in My Tasks. Filters and reassignment remove only the expected rows. |
+| U05 | Developer blocks a bug, clears it and sends it through review and testing | Completion while blocked fails. Sending work back requires a reason. Activity shows each change. |
+| U06 | Viewer attempts an edit. An unrelated user attempts to open a known attachment | Neither action succeeds. A permitted user sees the discussion and downloads the correct file. |
+| U07 | Lead ranks work, links a subtask and closes a sprint | Finished items stay in the old sprint. Unfinished ones move once and retain history. |
+| U08 | Lead reconciles open, blocked, overdue, unassigned and done totals | Every count matches its rows. Product totals include each linked project item once. |
+| U09 | Operations restores a copy and starts the preceding image | Login, sample history and files are intact. Record elapsed recovery time and data loss window. |
+
+## Decision record
+
+- [ ] Both leads confirm the demonstration and name the teams for one delivery cycle.
+- [ ] Capture baseline reporting time and agreed thresholds for active use, ownership and reporting effort.
+- [ ] Attach test results, defects, severity, owners and retest dates. Resolve critical defects.
+- [ ] Operations and the product owner record the release decision, date and rollback owner.

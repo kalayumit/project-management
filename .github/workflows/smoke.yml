@@ -20,6 +20,7 @@ jobs:
           path: previous
           persist-credentials: false
       - run: docker build -t pilot-previous previous && bash scripts/rollback.sh
+      - run: bash scripts/pilot.sh
       - if: failure()
         run: docker compose logs
       - if: always()

@@ -33,11 +33,11 @@ For a new installation run the following once in psql after migrations. Set the 
 BEGIN;
 INSERT INTO workspaces VALUES (gen_random_uuid(),'Internal') RETURNING id AS workspace \gset
 INSERT INTO "Teams" VALUES (gen_random_uuid(), :'workspace','Engineering') RETURNING "Id" AS team \gset
-INSERT INTO "Members" VALUES (gen_random_uuid(), :'team', :'issuer', :'subject','Pilot administrator','Admin');
+INSERT INTO "Members" ("Id","TeamId","Issuer","Subject","Name","Role") VALUES (gen_random_uuid(), :'team', :'issuer', :'subject','Pilot administrator','Admin');
 COMMIT;
 ```
 
-Use authenticated JSON POST requests with X-Work set to 1. GET /api/work returns team and workspace IDs. POST /api/teams accepts workspace and name. POST /api/members accepts teamId, subject, name and role (Lead, Member or Viewer). Admins add members within their teams. Membership administration is API-only. Leads create areas with one or more team IDs via /api/areas. The UI creates one-team areas. Archiving is permanent in this release. Tickets use UUID keys and revision checks. Team workflow rules apply to all ticket updates.
+Use authenticated JSON POST requests with X-Work set to 1. GET /api/work returns team and workspace IDs. POST /api/teams accepts workspace and name. POST /api/members accepts teamId, subject, name and role (Lead, Member or Viewer). Admins add members within their teams. The Administration tab lists only teams you administer. Create a team within the selected workspace, then add members using their exact Keycloak subject IDs. Search by name, choose a role and select Save role. Suspend or restore access without deleting history. Suspension leaves existing assignments visible to the team. Reassign them before continuing work. Administrator accounts are protected from changes through this screen. Leads create areas with one or more team IDs via /api/areas. The UI creates one-team areas. Archiving is permanent in this release. Tickets use UUID keys and revision checks. Team workflow rules apply to all ticket updates.
 
 ## My Tasks, workflow and discussion
 

@@ -1,0 +1,30 @@
+name: work-pilot
+services:
+  migrate:
+    image: ${PILOT_IMAGE:?Set the approved application image}
+    command: ["--migrate-only"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Work: ${MIGRATION_DB:?Set the migration connection}
+    restart: "no"
+  app:
+    image: ${PILOT_IMAGE:?Set the approved application image}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      SkipMigrations: "true"
+      ASPNETCORE_URLS: https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/pilot.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${PFX_PASSWORD:?Supply the certificate password}
+      ConnectionStrings__Work: ${RUNTIME_DB:?Set the runtime connection}
+      Oidc__Authority: ${OIDC_ISSUER:?Set the HTTPS realm issuer}
+      Oidc__ClientId: ${OIDC_CLIENT_ID:?Set the client ID}
+      Oidc__ClientSecret: ${OIDC_CLIENT_SECRET:?Set the client secret}
+      WorkspaceZone: ${WORKSPACE_ZONE:-Africa/Addis_Ababa}
+    volumes:
+      - ${PFX_PATH:?Set a readable absolute PFX path}:/certs/pilot.pfx:ro
+    ports:
+      - "${PILOT_BIND_IP:-127.0.0.1}:8443:8443"
+    restart: unless-stopped
