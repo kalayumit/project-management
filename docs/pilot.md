@@ -1,0 +1,40 @@
+# Team workspace
+
+## Disposable test
+
+Use an isolated Compose project with port 8080 free. Never use IntegrationTest with real data. This environment accepts synthetic identities without a password. Normal startup disables the test endpoint.
+
+```sh
+cp -n .env.example .env
+export COMPOSE_FILE=compose.yaml:compose.test.yaml
+export COMPOSE_PROJECT_NAME=worktest
+bash scripts/smoke.sh
+python3 scripts/access.py
+docker compose down -v
+unset COMPOSE_FILE COMPOSE_PROJECT_NAME
+```
+
+Before teardown, open http://127.0.0.1:8080 and run the following in that page's developer console for a local lead session.
+
+```js
+await fetch('/test/lead',{method:'POST',headers:{'X-Work':'1'}})
+location.reload()
+```
+
+Select Alpha, create a product and add a bug assigned to developer. Edit the bug and reopen it to review both revisions. Repeat as developer or reader to compare access. The outside account belongs to Other.
+
+## Internal sign-in
+
+Supply Oidc__Authority (exact HTTPS Keycloak realm issuer), Oidc__ClientId and Oidc__ClientSecret to the app process through deployment secrets. Register the confidential client callback at the HTTPS app origin under /signin-oidc. Configure HTTPS before pilot use. The app uses the OIDC code flow and a local session cookie. Sign out clears the app cookie only. Without configuration the API stays closed. Confirm login, callback, session expiry and logout with IT.
+
+For a new installation run the following once in psql after migrations. Set the psql variables issuer and subject to the realm issuer and first administrator's Keycloak sub.
+
+```sql
+BEGIN;
+INSERT INTO workspaces VALUES (gen_random_uuid(),'Internal') RETURNING id AS workspace \gset
+INSERT INTO "Teams" VALUES (gen_random_uuid(), :'workspace','Engineering') RETURNING "Id" AS team \gset
+INSERT INTO "Members" VALUES (gen_random_uuid(), :'team', :'issuer', :'subject','Pilot administrator','Admin');
+COMMIT;
+```
+
+Use authenticated JSON POST requests with X-Work set to 1. GET /api/work returns team and workspace IDs. POST /api/teams accepts workspace and name. POST /api/members accepts teamId, subject, name and role (Lead, Member or Viewer). Admins add members within their teams. Membership administration is API-only. Leads create areas with one or more team IDs via /api/areas. The UI creates one-team areas. Archiving is permanent in this release. Tickets use UUID keys and revision checks. Transition rules follow in PM-08.
