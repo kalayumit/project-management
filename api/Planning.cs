@@ -86,6 +86,8 @@ public static partial class WorkApi
             db.Changes.Add(new Change(Guid.NewGuid(), item.Id, actor.Id, at, moved.Revision,
                 JsonSerializer.Serialize(moved, JsonSerializerOptions.Web)));
         }
+        db.SprintCloses.Add(new SprintClose(sprint.Id,at,
+            await db.Tickets.CountAsync(t=>t.SprintId==id && t.Status=="Done")));
         db.Entry(sprint).CurrentValues.SetValues(sprint with { Closed = true });
         await db.SaveChangesAsync();
         await tx.CommitAsync();

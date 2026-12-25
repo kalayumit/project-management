@@ -1,0 +1,106 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using System.Text.Json;
+
+public record SprintClose(Guid Id, DateTimeOffset At, int Completed);
+public record Delivery(Guid Id, Guid TeamId, Guid AreaId, string Kind, string Name,
+    string State, string Severity, Guid? Owner, DateOnly? Target, string Notes, int Revision);
+public record CodeLink(Guid Id, Guid TicketId, string Url, string Title, string State, DateTimeOffset At);
+
+[DbContext(typeof(WorkDb))]
+[Migration("20261225000800_Delivery")]
+public sealed class DeliveryMigration : Migration
+{
+    protected override void Up(MigrationBuilder m) => m.Sql("""
+        CREATE TABLE "SprintCloses" ("Id" uuid PRIMARY KEY REFERENCES "Plans",
+          "At" timestamptz, "Completed" integer NOT NULL);
+        CREATE TABLE "Deliveries" ("Id" uuid PRIMARY KEY, "TeamId" uuid NOT NULL REFERENCES "Teams",
+          "AreaId" uuid NOT NULL REFERENCES "Areas", "Kind" text NOT NULL, "Name" text NOT NULL,
+          "State" text NOT NULL, "Severity" text NOT NULL, "Owner" uuid REFERENCES "Members",
+          "Target" date, "Notes" text NOT NULL, "Revision" integer NOT NULL);
+        CREATE UNIQUE INDEX release_version ON "Deliveries" ("TeamId","AreaId",lower("Name")) WHERE "Kind"='Release';
+        ALTER TABLE "Tickets" ADD "ReleaseId" uuid REFERENCES "Deliveries";
+        CREATE TABLE "CodeLinks" ("Id" uuid PRIMARY KEY, "TicketId" uuid NOT NULL REFERENCES "Tickets",
+          "Url" text NOT NULL, "Title" text NOT NULL, "State" text NOT NULL, "At" timestamptz NOT NULL,
+          UNIQUE ("TicketId","Url"));
+        """);
+    protected override void Down(MigrationBuilder m) => m.Sql("""
+        ALTER TABLE "Tickets" DROP "ReleaseId";
+        DROP TABLE "Deliveries","CodeLinks","SprintCloses";
+        """);
+}
+
+public static partial class WorkApi
+{
+    static async Task<IResult> SaveDelivery(Delivery d, WorkDb db, HttpContext ctx)
+    {
+        if (!Mine(ctx).Any(m=>m.TeamId==d.TeamId && Lead(m))) return Results.StatusCode(403);
+        if (d.Kind is not ("Release" or "Risk" or "Issue") || string.IsNullOrWhiteSpace(d.Name) ||
+            d.Name.Length>100 || d.Notes==null || d.Notes.Length>4000 ||
+            d.Severity is not ("Low" or "Medium" or "High" or "Critical")) return Results.BadRequest();
+        var release=d.Kind=="Release";
+        if (release ? d.State is not ("Planned" or "Ready" or "Released") :
+            d.State is not ("Open" or "In progress" or "Resolved")) return Results.BadRequest();
+        await using var tx=await db.Database.BeginTransactionAsync();
+        await LockTeam(db,d.TeamId);
+        var area=await db.Areas.FindAsync(d.AreaId);
+        if (area==null || !area.Teams.Contains(d.TeamId)) return Results.NotFound();
+        if (area.Archived || await db.Areas.AnyAsync(a=>a.Id==area.ProductId && a.Archived)) return Results.Conflict();
+        if (d.Owner is Guid owner && !await db.Members.AnyAsync(m=>m.Id==owner && m.Active &&
+            m.TeamId==d.TeamId && m.Role!="Viewer")) return Results.BadRequest();
+        var old=await db.Deliveries.FindAsync(d.Id);
+        if (d.Id!=Guid.Empty && (old==null || old.TeamId!=d.TeamId || old.AreaId!=d.AreaId || old.Kind!=d.Kind))
+            return Results.NotFound();
+        if ((old?.Revision??0)!=d.Revision || old?.State=="Released") return Results.Conflict();
+        var name=d.Name.Trim();
+        if (release && await db.Deliveries.AnyAsync(x=>x.Id!=d.Id && x.TeamId==d.TeamId &&
+            x.AreaId==d.AreaId && x.Kind=="Release" && x.Name.ToLower()==name.ToLower())) return Results.Conflict();
+        if (d.State=="Released" && (old?.State!="Ready" ||
+            await db.Tickets.AnyAsync(t=>t.ReleaseId==d.Id && t.Status!="Done"))) return Results.Conflict();
+        var saved=d with { Id=old?.Id??Guid.NewGuid(), Name=name, Revision=d.Revision+1 };
+        if(old==null)db.Deliveries.Add(saved);
+        else db.Entry(old).CurrentValues.SetValues(saved);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Results.Ok(saved);
+    }
+
+    static async Task<IResult> SprintMetrics(Guid id, WorkDb db, HttpContext ctx, IConfiguration config)
+    {
+        if (!Mine(ctx).Any(m=>m.TeamId==id)) return Results.NotFound();
+        var zone=TimeZoneInfo.FindSystemTimeZoneById(config["WorkspaceZone"]??"Africa/Addis_Ababa");
+        DateOnly Day(DateTimeOffset at)=>DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at,zone).DateTime);
+        var today=Day(DateTimeOffset.UtcNow);
+        var plans=await db.Plans.Where(p=>p.TeamId==id && p.Kind=="Sprint").OrderBy(p=>p.Start).ToListAsync();
+        var history=await db.Changes.Where(c=>db.Tickets.Any(t=>t.Id==c.TicketId && t.TeamId==id))
+            .OrderBy(c=>c.At).ThenBy(c=>c.Revision).Select(c=>new {c.At,c.Snapshot}).ToListAsync();
+        var events=history.Select(c=>(day:Day(c.At),ticket:JsonSerializer.Deserialize<Ticket>(c.Snapshot,JsonSerializerOptions.Web)!)).ToList();
+        var closures=await db.SprintCloses.Where(c=>db.Plans.Any(p=>p.Id==c.Id && p.TeamId==id)).ToDictionaryAsync(c=>c.Id);
+        var result=new List<object>();
+        foreach(var p in plans)
+        {
+            var latest=new Dictionary<Guid,Ticket>();
+            var points=new List<object>();
+            var end=p.End<today?p.End:today;
+            var closure=closures.GetValueOrDefault(p.Id);
+            if(closure!=null && Day(closure.At)<end)end=Day(closure.At);
+            var cursor=0;
+            var stride=Math.Max(1,(end.DayNumber-p.Start.DayNumber+364)/365);
+            for(int n=p.Start.DayNumber;n<=end.DayNumber;n+=stride)
+            {
+                var day=DateOnly.FromDayNumber(Math.Min(n+stride-1,end.DayNumber));
+                while(cursor<events.Count && events[cursor].day<=day)
+                {
+                    var t=events[cursor++].ticket;
+                    latest[t.Id]=t;
+                }
+                var scope=latest.Values.Where(t=>t.SprintId==p.Id).ToArray();
+                points.Add(new {day,scope=scope.Length,remaining=scope.Count(t=>t.Status!="Done")});
+            }
+            result.Add(new {p.Id,p.Name,p.Closed,points,
+                completed=closure?.Completed ?? await db.Tickets.CountAsync(t=>t.SprintId==p.Id && t.Status=="Done")});
+        }
+        return Results.Ok(result);
+    }
+}

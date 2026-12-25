@@ -26,6 +26,15 @@ public static partial class WorkApi
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
+        api.MapPost("/delivery", SaveDelivery);
+        api.MapGet("/teams/{id:guid}/metrics", SprintMetrics);
+        api.MapGet("/tickets/{id:guid}/code", async Task<IResult> (Guid id, WorkDb db, HttpContext ctx) =>
+        {
+            if (await Access(id, db, ctx) == null) return Results.NotFound();
+            return Results.Ok(await db.CodeLinks.Where(l=>l.TicketId==id).OrderByDescending(l=>l.At).ToListAsync());
+        });
+        app.MapPost("/hooks/github", ReceiveGitHub)
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(5_242_880));
         api.MapPost("/members/{id:guid}/access", ChangeAccess);
         api.MapPost("/teams", async Task<IResult> (Team team, WorkDb db, HttpContext ctx) =>
         {
@@ -67,6 +76,7 @@ public static partial class WorkApi
             return Results.Ok(new {
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
                     app.Configuration["WorkspaceZone"] ?? "Africa/Addis_Ababa")),
+                deliveries = await db.Deliveries.Where(x=>ids.Contains(x.TeamId)).ToListAsync(),
                 fields = await db.Fields.Where(x=>ids.Contains(x.TeamId)).ToListAsync(),
                 rules = await db.Rules.Where(x=>ids.Contains(x.Id)).ToListAsync(),
                 views = await db.Views.Where(v=>v.Issuer==issuer && v.Subject==subjectId)
@@ -152,6 +162,10 @@ public static partial class WorkApi
             && m.TeamId == input.TeamId && m.Role != "Viewer")) return Results.BadRequest();
         if (input.EstimateMinutes is < 1 or > 1000000 || input.StartDate > input.Due)
             return Results.BadRequest();
+        if(input.ReleaseId != old?.ReleaseId && !Lead(actor)) return Results.StatusCode(403);
+        if(input.ReleaseId is Guid release && !await db.Deliveries.AnyAsync(d=>d.Id==release &&
+            d.Kind=="Release" && d.TeamId==input.TeamId && d.AreaId==input.AreaId &&
+            (d.State!="Released" || input.Status=="Done"))) return Results.BadRequest();
         if (!await ValidPlan(db, actor, input, old)) return Results.BadRequest();
         if (!Flow.Valid(old?.Status, input, await db.Policies.FindAsync(input.TeamId)))
             return Results.BadRequest();

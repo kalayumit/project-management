@@ -174,5 +174,21 @@ const assert = require('node:assert/strict');
         assert.ok(xml.includes('Weekly audit') && !xml.includes('Browser task'));
       }else assert.ok(bytes.subarray(-40).toString().includes('%%EOF'));
     }
+    await tab('Portfolio');
+    await page.locator('.portfolio').getByRole('button',{name:'Automation lab'}).click();
+    await page.getByText('Release · v1.0').waitFor();
+    await tab('New Risk');
+    await page.getByLabel('Record name').fill('Supplier availability');
+    await tab('Save record');
+    await page.getByText('Risk · Supplier availability').waitFor();
+    await tab('Sprints');
+    await page.locator('.burn circle').first().waitFor();
+    await page.locator('.velocity').filter({hasText:'Pilot one'}).waitFor();
+    await tab('Search');
+    await tab('Clear filters');
+    await page.getByLabel('Global task search').fill('Code demo');
+    await page.locator('.hit').filter({hasText:'Code demo'}).click();
+    await page.locator('dialog a[href="https://github.com/example/pilot/pull/12"]').waitFor();
+    await page.locator('dialog a[href*="/commit/"]').waitFor();
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });

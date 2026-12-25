@@ -14,6 +14,9 @@ services:
         condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      GitHub__Repository:
+      GitHub__TeamId:
+      GitHub__Secret:
       SkipMigrations: "true"
       ASPNETCORE_URLS: https://+:8443
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/pilot.pfx

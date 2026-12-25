@@ -76,3 +76,17 @@ Leads can choose up to 50 same-team prerequisites in the drawer. Work can start 
 Repeat every accepts 1–365 days and requires a due date. Completion creates one new backlog task with dates shifted from the previous schedule. The new task retains owner, estimate, custom values and repeat interval. It starts without sprint, milestone, parent, dependencies, comments or logged time. Clear the interval on the next open task to stop recurrence.
 
 Save a named view in Search, Calendar or Gantt. Saving the same name replaces that account’s filters. Reports downloads the selected metric and matching rows after refreshing access. Excel and PDF include title, team and area, owner, status, priority, deadline and estimated and actual minutes. The PDF uses the bundled Roboto font. Use Excel for scripts outside its character coverage.
+
+## Releases and executive portfolio
+
+Portfolio covers every visible area, including archived areas. Direct task totals keep linked projects separate from their parent product. When viewing all teams, select a specific team before drilling into a shared area or change the team in Delivery. Leads can record versions, issues and risks, set owners, target dates and response notes, and edit their status. Assign a version from the task drawer. Use Ready before Released. Finish or move outstanding linked tasks before releasing. Released records are read-only.
+
+Sprints reconstructs end-of-day remaining and total task counts from recorded revisions in the workspace time zone. For sprints over 365 elapsed days it samples intervals. Scope changes include transfers to another sprint. Velocity counts completed tickets, including subtasks, captured at closure. For older closed sprints without a snapshot it uses the finished items still linked to them.
+
+## GitHub integration
+
+The pilot supports one repository and one team. Leave the three optional variables unset to disable event ingestion. Deploy the public HTTPS route /hooks/github behind a gateway that forwards the original body and GitHub headers. Keep the rest of the pilot private. Set GitHub__Repository to the exact owner/repository name, GitHub__TeamId to the authorized team UUID, and GitHub__Secret to a unique random value from the deployment secret store. Restart the pilot app.
+
+A repository administrator must configure the same webhook secret, JSON payloads, SSL verification and push and pull_request events. Put PM: followed directly by the task UUID in a commit message or PR title or body. A signed event links the commit or PR in the task drawer. Only reference tasks whose team is permitted to see the linked repository metadata. The app stores the first line, link, state and event time. It never changes workflow status from a webhook. Payloads are limited to 5 MiB and 500 distinct links. No historical import is performed.
+
+For acceptance, push a test commit with a task reference, open and merge a referenced PR, then verify its state in the drawer after reopening. Redeliver an event and confirm a single link. Verify unrelated teams cannot open the task. CI uses synthetic signed deliveries only.
