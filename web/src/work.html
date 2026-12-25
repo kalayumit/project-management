@@ -11,9 +11,9 @@
 <label>Product or project<select [(ngModel)]="area" (change)="draft=null">
 @for(a of areas; track a.id){<option [value]="a.id">{{a.kind}} · {{a.name}}</option>}
 </select></label>
-@if(lead() && area && !archived){<button (click)="post('areas/'+area+'/archive',{})">Archive</button>}
+@if(lead && area && !archived){<button (click)="post('areas/'+area+'/archive',{})">Archive</button>}
 </section>
-@if(lead()){
+@if(lead){
 <details><summary>Create product or project</summary>
 <section><select aria-label="Type" [(ngModel)]="kind"><option>Product</option><option>Project</option></select>
 <input aria-label="Name" placeholder="Name" [(ngModel)]="name">
@@ -23,19 +23,19 @@
 </select>}
 <button [disabled]="!name.trim()" (click)="createArea()">Create</button></section></details>}
 <header><h2>{{selected?.name}} {{archived ? '· Archived' : ''}}</h2>
-@if(area && lead() && !archived){<button class="primary" (click)="edit()">+ New task</button>}</header>
+@if(area && lead && !archived){<button class="primary" (click)="edit()">+ New task</button>}</header>
 @for(t of tickets; track t.id){
 <button class="row" (click)="edit(t)"><b>{{t.kind}} · {{t.title}}</b><span>{{person(t.assignee)}}</span><span>{{t.status}}</span><span>{{t.due || 'No deadline'}}</span></button>
 } @empty {<p>{{area ? 'No tasks yet.' : 'Select or create a product or project.'}}</p>}
 @if(draft; as d){
 <article><header><strong>{{d.id || 'New work item'}}</strong><button (click)="draft=null">Close</button></header>
-<fieldset [disabled]="archived || (!lead() && !w.mine.includes(d.assignee || ''))">
+<fieldset [disabled]="archived || (!lead && !w.mine.includes(d.assignee || ''))">
 <label>Title<input maxlength="200" [(ngModel)]="d.title"></label>
 <label>Description<textarea [(ngModel)]="d.description"></textarea></label>
 <section>
 <label>Type<select [(ngModel)]="d.kind"><option>Task</option><option>Bug</option></select></label>
 <label>Priority<select [(ngModel)]="d.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
-<label>Owner<select [disabled]="!lead()" [(ngModel)]="d.assignee"><option [ngValue]="null">Unassigned</option>
+<label>Owner<select [disabled]="!lead" [(ngModel)]="d.assignee"><option [ngValue]="null">Unassigned</option>
 @for(m of people;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>Status<select [(ngModel)]="d.status"><option>Backlog</option><option>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Done</option></select></label>
 <label>Due date<input type="date" [ngModel]="d.due" (ngModelChange)="d.due=$event || null"></label>
