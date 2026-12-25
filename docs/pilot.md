@@ -21,7 +21,7 @@ await fetch('/test/lead',{method:'POST',headers:{'X-Work':'1'}})
 location.reload()
 ```
 
-Select Alpha, create a product and add a bug assigned to developer. Edit the bug and reopen it to review both revisions. Repeat as developer or reader to compare access. The outside account belongs to Other.
+Select List, choose Alpha, create a product and add a bug assigned to developer. Edit the bug and reopen it to review both revisions. Repeat as developer or reader to compare access. The outside account belongs to Other.
 
 ## Internal sign-in
 
@@ -37,4 +37,12 @@ INSERT INTO "Members" VALUES (gen_random_uuid(), :'team', :'issuer', :'subject',
 COMMIT;
 ```
 
-Use authenticated JSON POST requests with X-Work set to 1. GET /api/work returns team and workspace IDs. POST /api/teams accepts workspace and name. POST /api/members accepts teamId, subject, name and role (Lead, Member or Viewer). Admins add members within their teams. Membership administration is API-only. Leads create areas with one or more team IDs via /api/areas. The UI creates one-team areas. Archiving is permanent in this release. Tickets use UUID keys and revision checks. Transition rules follow in PM-08.
+Use authenticated JSON POST requests with X-Work set to 1. GET /api/work returns team and workspace IDs. POST /api/teams accepts workspace and name. POST /api/members accepts teamId, subject, name and role (Lead, Member or Viewer). Admins add members within their teams. Membership administration is API-only. Leads create areas with one or more team IDs via /api/areas. The UI creates one-team areas. Archiving is permanent in this release. Tickets use UUID keys and revision checks. Team workflow rules apply to all ticket updates.
+
+## My Tasks, workflow and discussion
+
+The landing view combines assignments across teams. Product filters include linked projects. Due by is inclusive and excludes undated items. Refresh manually or wait 30 seconds with the editor closed. Choose List or Board to create work. Select a card and change its status to move it. Team leads can enable reopening and direct review approval. Return to In Progress requires a reason. Clear the blocker before closing. The server rejects stale revisions.
+
+Each comment supports one team mention and one private attachment up to 2 MiB. Files are stored in PostgreSQL and downloaded as binary data. No malware scanning is configured. Use trusted pilot files only. The inbox shows unread assignments and mentions. Reading an alert does not change the task.
+
+CI runs scripts/browser.cjs in Chrome after the API tests on disposable data. Run the browser test once per fresh stack. Its test scenario creates an assignment, checks a date filter, moves the card, checks the inbox, posts a comment and removes the assignment.
