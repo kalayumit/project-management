@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
-public static class WorkApi
+public static partial class WorkApi
 {
     static bool Lead(Member m) => m.Role is "Admin" or "Lead";
 
@@ -22,6 +22,7 @@ public static class WorkApi
             http.Items["mine"] = mine;
             return await next(ctx);
         });
+        Collaboration(api);
         api.MapPost("/teams", async Task<IResult> (Team team, WorkDb db, HttpContext ctx) =>
         {
             var admin = Mine(ctx).FirstOrDefault(m => m.Role == "Admin" &&
@@ -57,8 +58,14 @@ public static class WorkApi
         api.MapGet("/work", async (WorkDb db, HttpContext ctx) =>
         {
             var mine = Mine(ctx);
+            var subjectId = mine[0].Subject;
             var ids = mine.Select(m => m.TeamId).ToArray();
             return Results.Ok(new {
+                policies = await db.Policies.Where(p => ids.Contains(p.Id)).ToListAsync(),
+                alerts = await db.Alerts.Where(a => !a.Seen && db.Members.Any(m =>
+                    m.Id == a.Recipient && m.Subject == subjectId && m.Issuer == issuer &&
+                    db.Tickets.Any(t => t.Id == a.TicketId && t.TeamId == m.TeamId)))
+                    .OrderByDescending(a => a.At).ToListAsync(),
                 mine = mine.Select(m => m.Id),
                 teams = await db.Teams.Where(t => ids.Contains(t.Id)).ToListAsync(),
                 members = await db.Members.Where(m => ids.Contains(m.TeamId))
@@ -127,11 +134,20 @@ public static class WorkApi
             || (input.Assignee == null && input.Status != "Backlog")) return Results.BadRequest();
         if (input.Assignee != null && !await db.Members.AnyAsync(m => m.Id == input.Assignee
             && m.TeamId == input.TeamId && m.Role != "Viewer")) return Results.BadRequest();
+        if (!Flow.Valid(old?.Status, input, await db.Policies.FindAsync(input.TeamId)))
+            return Results.BadRequest();
+        input = input with {
+            Blocker = string.IsNullOrWhiteSpace(input.Blocker) ? null : input.Blocker.Trim(),
+            BlockedAt = string.IsNullOrWhiteSpace(input.Blocker) ? null : old?.BlockedAt ?? DateTimeOffset.UtcNow,
+            Reason = old?.Status == input.Status ? null : input.Reason
+        };
         var ticket = input with { Id = old?.Id ?? Guid.NewGuid(), Revision = input.Revision + 1 };
         if (old == null) db.Tickets.Add(ticket);
         else db.Entry(old).CurrentValues.SetValues(ticket);
         // Flush the ticket before its dependent audit row, within the same transaction.
         await db.SaveChangesAsync();
+        if (ticket.Assignee is Guid recipient && recipient != old?.Assignee)
+            db.Alerts.Add(new Alert(Guid.NewGuid(), recipient, ticket.Id, "Assigned", DateTimeOffset.UtcNow, false));
         db.Changes.Add(new Change(Guid.NewGuid(), ticket.Id, actor.Id, DateTimeOffset.UtcNow,
             ticket.Revision, JsonSerializer.Serialize(ticket, JsonSerializerOptions.Web)));
         await db.SaveChangesAsync();
