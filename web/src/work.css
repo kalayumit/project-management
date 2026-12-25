@@ -69,3 +69,10 @@ dialog textarea{min-height:6rem;resize:vertical}
 .links>strong{background:#096856;color:white}.links p{margin-bottom:0}
 select[multiple]{width:100%;min-height:7rem}
 @media(max-width:550px){.links{grid-template-columns:1fr}.links>span{transform:rotate(90deg);justify-self:center}}
+
+.portfolio{width:100%;min-width:730px;border-collapse:collapse;text-align:left}
+.portfolio td,.portfolio th{padding:.8rem;border-bottom:1px solid #dbe5ea}
+.portfolio th{background:#edf4f7;font-size:.85rem}.portfolio td:first-child{width:22%}
+.burn{background:repeating-linear-gradient(0deg,#f6fafc,#f6fafc 24%,#dae5ed 25%);width:100%;max-height:340px}
+.velocity{display:grid;grid-template-columns:1fr 3fr 3rem;align-items:center;gap:1rem;margin:.7rem 0}
+.record p{white-space:pre-wrap}

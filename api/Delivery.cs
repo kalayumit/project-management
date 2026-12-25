@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using System.Text.Json;
 
+public record SprintClose(Guid Id, DateTimeOffset At, int Completed);
 public record Delivery(Guid Id, Guid TeamId, Guid AreaId, string Kind, string Name,
     string State, string Severity, Guid? Owner, DateOnly? Target, string Notes, int Revision);
 public record CodeLink(Guid Id, Guid TicketId, string Url, string Title, string State, DateTimeOffset At);
@@ -12,6 +13,8 @@ public record CodeLink(Guid Id, Guid TicketId, string Url, string Title, string 
 public sealed class DeliveryMigration : Migration
 {
     protected override void Up(MigrationBuilder m) => m.Sql("""
+        CREATE TABLE "SprintCloses" ("Id" uuid PRIMARY KEY REFERENCES "Plans",
+          "At" timestamptz, "Completed" integer NOT NULL);
         CREATE TABLE "Deliveries" ("Id" uuid PRIMARY KEY, "TeamId" uuid NOT NULL REFERENCES "Teams",
           "AreaId" uuid NOT NULL REFERENCES "Areas", "Kind" text NOT NULL, "Name" text NOT NULL,
           "State" text NOT NULL, "Severity" text NOT NULL, "Owner" uuid REFERENCES "Members",
@@ -24,7 +27,7 @@ public sealed class DeliveryMigration : Migration
         """);
     protected override void Down(MigrationBuilder m) => m.Sql("""
         ALTER TABLE "Tickets" DROP "ReleaseId";
-        DROP TABLE "Deliveries","CodeLinks";
+        DROP TABLE "Deliveries","CodeLinks","SprintCloses";
         """);
 }
 
@@ -73,12 +76,15 @@ public static partial class WorkApi
         var history=await db.Changes.Where(c=>db.Tickets.Any(t=>t.Id==c.TicketId && t.TeamId==id))
             .OrderBy(c=>c.At).ThenBy(c=>c.Revision).Select(c=>new {c.At,c.Snapshot}).ToListAsync();
         var events=history.Select(c=>(day:Day(c.At),ticket:JsonSerializer.Deserialize<Ticket>(c.Snapshot,JsonSerializerOptions.Web)!)).ToList();
+        var closures=await db.SprintCloses.Where(c=>db.Plans.Any(p=>p.Id==c.Id && p.TeamId==id)).ToDictionaryAsync(c=>c.Id);
         var result=new List<object>();
         foreach(var p in plans)
         {
             var latest=new Dictionary<Guid,Ticket>();
             var points=new List<object>();
             var end=p.End<today?p.End:today;
+            var closure=closures.GetValueOrDefault(p.Id);
+            if(closure!=null && Day(closure.At)<end)end=Day(closure.At);
             var cursor=0;
             var stride=Math.Max(1,(end.DayNumber-p.Start.DayNumber+364)/365);
             for(int n=p.Start.DayNumber;n<=end.DayNumber;n+=stride)
@@ -93,7 +99,7 @@ public static partial class WorkApi
                 points.Add(new {day,scope=scope.Length,remaining=scope.Count(t=>t.Status!="Done")});
             }
             result.Add(new {p.Id,p.Name,p.Closed,points,
-                completed=await db.Tickets.CountAsync(t=>t.SprintId==p.Id && t.Status=="Done")});
+                completed=closure?.Completed ?? await db.Tickets.CountAsync(t=>t.SprintId==p.Id && t.Status=="Done")});
         }
         return Results.Ok(result);
     }

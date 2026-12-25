@@ -267,3 +267,10 @@ for snapshot in [pr,dict(pr,merged=True,updated_at="2026-01-02T00:00:00Z"),pr]:
 path="api/tickets/"+target["id"]+"/code"
 assert sorted(x["state"] for x in dev(path))==["Committed","Merged"]
 other(path,status=404)
+
+today=lead("api/work")["today"]
+live_plan=lead("api/plans",plan("Today cycle",today,today))
+scheduled_item=lead("api/tickets",dict(template,repeatDays=None,sprintId=live_plan["id"],title="Chart sample"))
+metrics=lead("api/teams/"+a+"/metrics")
+series=next(x["points"] for x in metrics if x["id"]==live_plan["id"])
+assert series==[dict(day=today,scope=1,remaining=1)]

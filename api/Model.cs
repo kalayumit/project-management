@@ -7,6 +7,7 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
     public DbSet<FieldSpec> Fields => Set<FieldSpec>();
     public DbSet<Rules> Rules => Set<Rules>();
     public DbSet<PersonalView> Views => Set<PersonalView>();
+    public DbSet<SprintClose> SprintCloses => Set<SprintClose>();
     public DbSet<Delivery> Deliveries => Set<Delivery>();
     public DbSet<CodeLink> CodeLinks => Set<CodeLink>();
     public DbSet<Plan> Plans => Set<Plan>();

@@ -8,7 +8,16 @@ interface Team { id:string; name:string; workspace:string }
 interface Person { active:boolean; id:string; teamId:string; name:string; role:string }
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
+interface Delivery {
+  id?:string;teamId:string;areaId:string;kind:string;name:string;state:string;
+  severity:string;owner:string|null;target:string|null;notes:string;revision:number;
+}
+interface SprintResult {
+  id:string;name:string;completed:number;closed:boolean;
+  points:{day:string;scope:number;remaining:number}[];
+}
 interface Ticket {
+  releaseId?:string|null;
   requires?:string[]|null; repeatDays?:number|null; extras?:string|null; previousId?:string|null;
   startDate?:string|null; estimateMinutes?:number|null;
   parentId?:string|null; sprintId?:string|null; milestoneId?:string|null; rank?:number;
@@ -17,6 +26,7 @@ interface Ticket {
 }
 interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
 interface Work {
+  deliveries:Delivery[];
   fields:{id:string;teamId:string;name:string;kind:string}[];
   rules:{id:string;urgentBlocked:boolean;highBugs:boolean}[];
   views:{name:string;id:string;filters:string}[];
@@ -162,7 +172,7 @@ class WorkApp {
   }
   get recipients(){return this.people.filter(m=>m.active);}
   get tabs(){
-    const tabs=['Dashboard','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox'];
+    const tabs=['Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox'];
     if(this.adminTeams.length) tabs.push('Administration');
     return tabs;
   }
@@ -363,6 +373,67 @@ class WorkApp {
     }catch{this.message.set('Could not export the report. Refresh and try again.');}
     finally{this.busy.set(false);}
   }
+  entry:Delivery|null=null;
+  code=signal<{title:string;url:string;state:string}[]>([]);
+  trend=signal<SprintResult[]>([]);
+  trendId=''; trendTeam=''; portfolioTeam='';
+  get portfolio(){
+    const w=this.work()!;
+    return w.areas.filter(a=>!this.portfolioTeam||a.teams.includes(this.portfolioTeam)).map(a=>{
+      const items=w.tickets.filter(t=>t.areaId===a.id&&(!this.portfolioTeam||t.teamId===this.portfolioTeam));
+      const open=items.filter(t=>t.status!=='Done');
+      const records=w.deliveries.filter(d=>d.areaId===a.id&&(!this.portfolioTeam||d.teamId===this.portfolioTeam));
+      return {a,total:items.length,done:items.length-open.length,blocked:open.filter(t=>t.blocker).length,
+        late:open.filter(t=>t.due&&t.due<w.today).length,risks:records.filter(d=>d.kind==='Risk'&&d.state!=='Resolved').length,
+        issues:records.filter(d=>d.kind==='Issue'&&d.state!=='Resolved').length,
+        releases:records.filter(d=>d.kind==='Release'&&d.state!=='Released').length};
+    }).sort((a,b)=>b.late-a.late||b.blocked-a.blocked);
+  }
+  openDelivery(a:Area){
+    this.team=this.portfolioTeam||a.teams[0];this.area=a.id;this.entry=null;this.sprint='';this.view='Delivery';
+  }
+  get register(){return this.work()?.deliveries.filter(d=>d.teamId===this.team && d.areaId===this.area)??[];}
+  get releases(){return this.register.filter(d=>d.kind==='Release');}
+  linkedWork(id?:string){return this.tickets.filter(t=>t.releaseId===id);}
+  newDelivery(kind:string){
+    this.entry={teamId:this.team,areaId:this.area,name:'',kind,state:kind==='Release'?'Planned':'Open',
+      owner:null,target:null,severity:'Medium',notes:'',revision:0};
+  }
+  editDelivery(d:Delivery){this.entry={...d};}
+  async saveDelivery(){
+    if(!this.entry || this.busy())return;
+    this.busy.set(true);
+    try{
+      const r=await fetch('/api/delivery',{method:'POST',headers:{'Content-Type':'application/json','X-Work':'1'},body:JSON.stringify(this.entry)});
+      if(!r.ok){this.message.set(r.status===409?'Check version uniqueness, readiness, unfinished work or concurrent changes.':'Check the entry and your access.');return;}
+      this.entry=null;await this.refresh();
+    }finally{this.busy.set(false);}
+  }
+  async loadTrend(){
+    const team=this.team;this.trendTeam=team;this.trendId='';this.trend.set([]);
+    if(!team)return;
+    const r=await fetch('/api/teams/'+team+'/metrics');
+    if(this.team!==team||!r.ok)return;
+    const data:SprintResult[]=await r.json();
+    this.trendId=data.find(s=>!s.closed)?.id??data.at(-1)?.id??'';
+    this.trend.set(data);
+  }
+  get finishedSprints(){return this.trend().filter(t=>t.closed);}
+  get peak(){return Math.max(1,...this.finishedSprints.map(t=>t.completed));}
+  get series(){return this.trend().find(t=>t.id===this.trendId)?.points??[];}
+  get scale(){return Math.max(1,...this.series.map(p=>p.scope));}
+  line(key:'scope'|'remaining'){
+    const data=this.series, max=this.scale;
+    return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
+  }
+  navigate(tab:string){
+    this.view=tab;this.draft=null;this.entry=null;this.message.set('');
+    if(tab==='Sprints')void this.loadTrend();
+  }
+  async loadCode(id:string){
+    const r=await fetch('/api/tickets/'+id+'/code');
+    if(r.ok && this.draft?.id===id)this.code.set(await r.json());
+  }
   constructor() {
     this.hub.on('InboxChanged',()=>void this.refresh(true));
     this.hub.onreconnecting(()=>this.live.set(false));
@@ -394,6 +465,7 @@ class WorkApp {
       this.work.set(updated);
       if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
       if (!this.work()?.teams.some(t=>t.id===this.team)) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
+      if(this.view==='Sprints' && (this.trendTeam!==this.team || !background))void this.loadTrend();
       if(!background)this.message.set('');
     } catch { this.message.set('Unable to connect.'); }
   }
@@ -420,6 +492,7 @@ class WorkApp {
     if(t){if(this.team!==t.teamId){this.sprint='';this.nextId=null;}this.team=t.teamId;this.area=t.areaId;this.parent=null;}
     this.draft = t ? {...t,reason:null} : {title:'',description:'',rank:0,parentId:null,sprintId:null,milestoneId:null,teamId:this.team,areaId:this.area,kind:'Task',priority:'Normal',status:'Backlog',assignee:null,due:null,revision:0};
     if (!t?.id) return;
+    this.code.set([]);void this.loadCode(t.id);
     void this.loadNotes(t.id);
     const r = await fetch('/api/tickets/'+t.id+'/history');
     if (r.ok && this.draft?.id === t.id) this.history.set((await r.json()).map((c:{snapshot:string;actor:string;at:string}) => {
