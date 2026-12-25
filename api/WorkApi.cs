@@ -24,6 +24,7 @@ public static partial class WorkApi
         });
         Collaboration(api);
         MapPlans(api);
+        MapExtensions(api);
         MapEffort(api);
         api.MapPost("/members/{id:guid}/access", ChangeAccess);
         api.MapPost("/teams", async Task<IResult> (Team team, WorkDb db, HttpContext ctx) =>
@@ -66,6 +67,10 @@ public static partial class WorkApi
             return Results.Ok(new {
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
                     app.Configuration["WorkspaceZone"] ?? "Africa/Addis_Ababa")),
+                fields = await db.Fields.Where(x=>ids.Contains(x.TeamId)).ToListAsync(),
+                rules = await db.Rules.Where(x=>ids.Contains(x.Id)).ToListAsync(),
+                views = await db.Views.Where(v=>v.Issuer==issuer && v.Subject==subjectId)
+                    .OrderBy(v=>v.Name).Select(v=>new {v.Id,v.Name,v.Filters}).ToListAsync(),
                 allocations = await db.Allocations.Where(a => db.Members.Any(m =>
                     m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
                 logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
@@ -155,18 +160,30 @@ public static partial class WorkApi
             BlockedAt = string.IsNullOrWhiteSpace(input.Blocker) ? null : old?.BlockedAt ?? DateTimeOffset.UtcNow,
             Reason = old?.Status == input.Status ? null : input.Reason
         };
+        if(!await CheckLinks(db,input,old,actor))
+            return Results.BadRequest("Check dependencies, repeat interval and custom fields. Finish prerequisites before closing.");
+        var rules=await db.Rules.FindAsync(input.TeamId);
+        input=input with { PreviousId=old?.PreviousId };
+        if(rules?.HighBugs==true && input.Kind=="Bug" && input.Priority is "Normal" or "Low")
+            input=input with { Priority="High" };
+        if(rules?.UrgentBlocked==true && input.Blocker!=null)
+            input=input with { Priority="Urgent" };
         var ticket = input with { Id = old?.Id ?? Guid.NewGuid(), Revision = input.Revision + 1 };
+        var previousStatus=old?.Status;
+        var previousOwner=old?.Assignee;
         if (old == null) db.Tickets.Add(ticket);
         else db.Entry(old).CurrentValues.SetValues(ticket);
         // Flush the ticket before its dependent audit row, within the same transaction.
         await db.SaveChangesAsync();
-        if (ticket.Assignee is Guid recipient && recipient != old?.Assignee)
+        if (ticket.Assignee is Guid recipient && recipient != previousOwner)
             db.Alerts.Add(new Alert(Guid.NewGuid(), recipient, ticket.Id, "Assigned", DateTimeOffset.UtcNow, false));
         db.Changes.Add(new Change(Guid.NewGuid(), ticket.Id, actor.Id, DateTimeOffset.UtcNow,
             ticket.Revision, JsonSerializer.Serialize(ticket, JsonSerializerOptions.Web)));
         await db.SaveChangesAsync();
+        var recurring=ticket.Status=="Done" && previousStatus!="Done" && ticket.RepeatDays!=null;
+        if(recurring) await SpawnNext(db,ticket,actor);
         await tx.CommitAsync();
-        if (ticket.Assignee is Guid assigned && assigned != old?.Assignee)
+        if (ticket.Assignee is Guid assigned && (assigned != previousOwner || recurring))
             await Notify(ctx, db, assigned);
         return Results.Ok(ticket);
     }

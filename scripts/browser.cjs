@@ -143,5 +143,36 @@ const assert = require('node:assert/strict');
     await allocation.getByText('1.25 h over capacity').waitFor();
     assert.equal(await allocation.locator('input').inputValue(),'60');
     assert.ok(scheduled.id);
+    await tab('Search');
+    await page.locator('summary').filter({hasText:'My saved views'}).click();
+    await page.getByLabel('View name').fill('Audit filter');
+    await tab('Save view');
+    await page.getByText('Audit filter',{exact:true}).waitFor();
+    await tab('Clear filters');
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Global task search"]').value==='');
+    await tab('Audit filter');
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Global task search"]').value==='cross-month');
+    await hit.waitFor();
+    assert.equal(await page.getByLabel('Global task search').inputValue(),'cross-month');
+    await tab('Clear filters');
+    await page.getByLabel('Global task search').fill('Weekly audit');
+    await page.locator('.hit').filter({hasText:'Done'}).click();
+    await page.locator('.links').getByText('Prepare',{exact:false}).waitFor();
+    await tab('Close');
+    await tab('Reports');
+    await page.getByLabel('Report product').selectOption('');
+    await page.getByLabel('Report project').selectOption(work.areas.find(x=>x.name==='Automation lab').id);
+    await page.locator('.metrics button').filter({hasText:'Done'}).click();
+    await page.getByRole('heading',{name:'Done · 2',exact:true}).waitFor();
+    for(const format of ['Excel','PDF']){
+      const [file]=await Promise.all([page.waitForEvent('download',{timeout:20000}),tab('Export '+format)]);
+      const path=await file.path();
+      const bytes=require('node:fs').readFileSync(path);
+      assert.equal(bytes.subarray(0,2).toString(),format==='PDF'?'%P':'PK');
+      if(format==='Excel'){
+        const xml=require('node:child_process').execFileSync('unzip',['-p',path,'xl/sharedStrings.xml']).toString();
+        assert.ok(xml.includes('Weekly audit') && !xml.includes('Browser task'));
+      }else assert.ok(bytes.subarray(-40).toString().includes('%%EOF'));
+    }
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });
