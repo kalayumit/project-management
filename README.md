@@ -6,7 +6,9 @@
 
 [Team workspace setup and integration tests](docs/pilot.md)
 
-**Status** • Team workspace in review. The checkboxes track delivery. No application features have shipped.
+[Planning, reporting and release checklist](docs/release.md)
+
+**Status** • Planning and reports in review. The checkboxes track delivery. No application features have shipped.
 
 Our first users are software teams working across several products and projects. A developer should see all their assignments in one place. A lead should be able to identify overdue, blocked and unassigned work without collecting separate team reports.
 

@@ -5,12 +5,15 @@ import { bootstrapApplication } from '@angular/platform-browser';
 interface Team { id:string; name:string; workspace:string }
 interface Person { id:string; teamId:string; name:string; role:string }
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
+interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Ticket {
+  parentId?:string|null; sprintId?:string|null; milestoneId?:string|null; rank?:number;
   blocker?:string|null; reason?:string|null; id?:string; teamId:string; areaId:string; title:string; description:string;
   kind:string; priority:string; status:string; due:string|null; assignee:string|null; revision:number;
 }
 interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
 interface Work {
+  plans:Plan[]; today:string;
   alerts:{id:string;ticketId:string;kind:string}[];
   policies:{id:string;allowReopen:boolean;allowDirectApproval:boolean}[]; teams:Team[]; mine:string[]; members:Person[]; areas:Area[]; tickets:Ticket[] }
 
@@ -93,6 +96,47 @@ class WorkApp {
     const r=await fetch('/api/tickets/'+id+'/notes');
     if(r.ok && this.draft?.id===id) this.notes.set(await r.json());
   }
+  planName=''; planKind='Sprint'; start=''; end=''; sprint=''; nextId:string|null=null;
+  reportTeam=''; reportProduct=''; reportProject=''; reportPlan=''; metric='Open'; owner='';
+  metrics=['Open','Blocked','Overdue','Unassigned','Done'];
+  get plans(){return this.work()?.plans.filter(p=>p.teamId===this.team)??[];}
+  get current(){return this.plans.find(p=>p.id===this.sprint);}
+  get backlog(){
+    return this.work()?.tickets.filter(t=>t.teamId===this.team &&
+      (this.sprint ? t.sprintId===this.sprint : !t.sprintId && t.status!=='Done'))
+      .sort((a,b)=>(a.rank??0)-(b.rank??0)||a.title.localeCompare(b.title))??[];
+  }
+  get scope(){
+    const w=this.work();
+    return w?.tickets.filter(t=>(!this.reportTeam||t.teamId===this.reportTeam)
+      && (!this.reportProject||t.areaId===this.reportProject)
+      && (!this.reportPlan||t.sprintId===this.reportPlan||t.milestoneId===this.reportPlan)
+      && (!this.reportProduct||t.areaId===this.reportProduct||
+          w.areas.find(a=>a.id===t.areaId)?.productId===this.reportProduct))??[];
+  }
+  matching(metric:string){
+    const today=this.work()?.today??'';
+    return this.scope.filter(t=>metric==='Done'?t.status==='Done':t.status!=='Done'&&
+      (metric==='Open'||(metric==='Blocked'&&!!t.blocker)||(metric==='Overdue'&&!!t.due&&t.due<today)
+        ||(metric==='Unassigned'&&!t.assignee)));
+  }
+  get workload(){
+    const w=this.work();
+    const open=this.matching('Open');
+    return (w?.members??[]).map(m=>({id:m.id,name:m.name,team:w?.teams.find(t=>t.id===m.teamId)?.name,
+      count:open.filter(t=>t.assignee===m.id).length})).filter(m=>m.count).sort((a,b)=>b.count-a.count);
+  }
+  get results(){return this.matching(this.metric).filter(t=>!this.owner||t.assignee===this.owner);}
+  get parents(){return this.tickets.filter(t=>!t.parentId&&t.id!==this.draft?.id);}
+  async addPlan(){
+    await this.post('plans',{teamId:this.team,kind:this.planKind,name:this.planName,
+      start:this.planKind==='Sprint'?this.start:this.end,end:this.end});
+  }
+  async closeSprint(){
+    if(!this.current || !confirm('Close '+this.current.name+' and move its unfinished tasks?'))return;
+    await this.post('plans/'+this.sprint+'/close',{nextId:this.nextId});
+    this.nextId=null;
+  }
   constructor() {
     void this.refresh();
     setInterval(()=>{ if(!document.hidden && !this.draft) void this.refresh(); },30000);
@@ -120,6 +164,7 @@ class WorkApp {
       const r = await fetch('/api/'+path, {method:'POST', headers:{'X-Work':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
       if (!r.ok) { this.message.set(r.status === 409 ? 'Work changed or was archived. Reload before editing.' : 'Unable to save. Check access and required fields.'); return; }
       if (path === 'logout') { location.reload(); return; }
+      if (path==='plans') {const p:Plan=await r.json();this.planName='';if(p.kind==='Sprint')this.sprint=p.id;}
       if (path === 'areas') { this.area = (await r.json()).id; this.name = ''; }
       this.draft = null;
       await this.refresh();
@@ -129,14 +174,14 @@ class WorkApp {
   async edit(t?:Ticket) {
     this.history.set([]); this.notes.set([]);
     this.comment=''; this.mention=null; this.file=null; this.noteId=crypto.randomUUID();
-    if(t){this.team=t.teamId;this.area=t.areaId;this.parent=null;}
-    this.draft = t ? {...t,reason:null} : {title:'',description:'',teamId:this.team,areaId:this.area,kind:'Task',priority:'Normal',status:'Backlog',assignee:null,due:null,revision:0};
+    if(t){if(this.team!==t.teamId){this.sprint='';this.nextId=null;}this.team=t.teamId;this.area=t.areaId;this.parent=null;}
+    this.draft = t ? {...t,reason:null} : {title:'',description:'',rank:0,parentId:null,sprintId:null,milestoneId:null,teamId:this.team,areaId:this.area,kind:'Task',priority:'Normal',status:'Backlog',assignee:null,due:null,revision:0};
     if (!t?.id) return;
     void this.loadNotes(t.id);
     const r = await fetch('/api/tickets/'+t.id+'/history');
     if (r.ok && this.draft?.id === t.id) this.history.set((await r.json()).map((c:{snapshot:string;actor:string;at:string}) => {
       const v:Ticket = JSON.parse(c.snapshot);
-      return [new Date(c.at).toLocaleString(), this.person(c.actor),v.title,v.status,this.person(v.assignee),v.priority,v.due,v.blocker,v.reason].filter(Boolean).join(' · ');
+      return [new Date(c.at).toLocaleString(), this.person(c.actor),v.title,v.status,this.person(v.assignee),v.priority,v.due,v.blocker,v.reason,this.plans.find(p=>p.id===v.sprintId)?.name].filter(Boolean).join(' · ');
     }));
   }
 }
