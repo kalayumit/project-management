@@ -23,6 +23,7 @@ public static partial class WorkApi
             return await next(ctx);
         });
         Collaboration(api);
+        MapPlans(api);
         api.MapPost("/teams", async Task<IResult> (Team team, WorkDb db, HttpContext ctx) =>
         {
             var admin = Mine(ctx).FirstOrDefault(m => m.Role == "Admin" &&
@@ -61,6 +62,9 @@ public static partial class WorkApi
             var subjectId = mine[0].Subject;
             var ids = mine.Select(m => m.TeamId).ToArray();
             return Results.Ok(new {
+                today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
+                    app.Configuration["WorkspaceZone"] ?? "Africa/Addis_Ababa")),
+                plans = await db.Plans.Where(p => ids.Contains(p.TeamId)).OrderBy(p => p.Start).ToListAsync(),
                 policies = await db.Policies.Where(p => ids.Contains(p.Id)).ToListAsync(),
                 alerts = await db.Alerts.Where(a => !a.Seen && db.Members.Any(m =>
                     m.Id == a.Recipient && m.Subject == subjectId && m.Issuer == issuer &&
@@ -118,6 +122,7 @@ public static partial class WorkApi
         var actor = Mine(ctx).SingleOrDefault(m => m.TeamId == input.TeamId);
         if (actor == null || actor.Role == "Viewer") return Results.StatusCode(403);
         await using var tx = await db.Database.BeginTransactionAsync();
+        await LockTeam(db, input.TeamId);
         var area = await db.Areas.FromSqlInterpolated(
             $"""SELECT * FROM "Areas" WHERE "Id" = {input.AreaId} FOR UPDATE""").SingleOrDefaultAsync();
         if (area == null || !area.Teams.Contains(input.TeamId)) return Results.NotFound();
@@ -134,6 +139,7 @@ public static partial class WorkApi
             || (input.Assignee == null && input.Status != "Backlog")) return Results.BadRequest();
         if (input.Assignee != null && !await db.Members.AnyAsync(m => m.Id == input.Assignee
             && m.TeamId == input.TeamId && m.Role != "Viewer")) return Results.BadRequest();
+        if (!await ValidPlan(db, actor, input, old)) return Results.BadRequest();
         if (!Flow.Valid(old?.Status, input, await db.Policies.FindAsync(input.TeamId)))
             return Results.BadRequest();
         input = input with {

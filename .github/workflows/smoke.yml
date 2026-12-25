@@ -1,4 +1,4 @@
-name: Foundation smoke test
+name: Pilot integration and recovery
 on: [push, pull_request]
 permissions:
   contents: read
@@ -13,6 +13,13 @@ jobs:
       - run: cp .env.example .env && bash scripts/smoke.sh
       - run: python3 scripts/access.py
       - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 && node scripts/browser.cjs
+      - run: bash scripts/recovery.sh
+      - uses: actions/checkout@v4
+        with:
+          ref: 6ba0cd61c99db69120f0bd54e4727ec9ff4a92f3
+          path: previous
+          persist-credentials: false
+      - run: docker build -t pilot-previous previous && bash scripts/rollback.sh
       - if: failure()
         run: docker compose logs
       - if: always()

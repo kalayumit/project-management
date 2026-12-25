@@ -5,7 +5,7 @@
 <p role="status">{{message()}}</p>
 @if (work(); as w) {
 <nav>
-@for(tab of ['My Tasks','List','Board','Inbox'];track tab){
+@for(tab of ['My Tasks','List','Board','Planning','Reports','Inbox'];track tab){
 <button [class.primary]="view===tab" (click)="view=tab;draft=null">{{tab}} {{tab==='Inbox'?w.alerts.length:''}}</button>}
 <button (click)="draft=null;refresh()">Refresh</button></nav>
 @if(view==='My Tasks'){
@@ -21,6 +21,56 @@
 @for(t of personal;track t.id){
 <button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.priority}}</span><span>{{t.status}} {{t.blocker?'· Blocked':''}}</span><span>{{t.due||'No deadline'}}</span></button>
 } @empty {<p>No assignments match these filters.</p>}
+} @else if(view==='Reports'){
+<h2>Delivery report</h2>
+<section (change)="owner=''">
+<label>Team<select aria-label="Report team" [(ngModel)]="reportTeam"><option value="">All teams</option>
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<label>Product<select aria-label="Report product" [(ngModel)]="reportProduct"><option value="">All products</option>
+@for(a of w.areas;track a.id){@if(a.kind==='Product'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
+<label>Project<select aria-label="Report project" [(ngModel)]="reportProject"><option value="">All projects</option>
+@for(a of w.areas;track a.id){@if(a.kind==='Project'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
+<label>Sprint or milestone<select [(ngModel)]="reportPlan"><option value="">All periods</option>
+@for(p of w.plans;track p.id){<option [value]="p.id">{{p.name}}</option>}</select></label>
+</section>
+<p>{{scope.length}} work items as of {{w.today}} · Includes archived history and subtasks</p>
+<div class="metrics">
+@for(m of metrics;track m){<button [class.active]="metric===m && !owner" (click)="metric=m;owner=''">{{m}}<b>{{matching(m).length}}</b></button>}
+</div>
+<h3>Open work by team member</h3>
+<nav>@for(m of workload;track m.id){
+<button [class.primary]="owner===m.id" (click)="metric='Open';owner=m.id">{{m.team}} · {{m.name}} ({{m.count}})</button>
+} @empty {<p>No assigned open work.</p>}</nav>
+<h3>{{metric}} · {{results.length}}</h3>
+@for(t of results;track t.id){
+<button class="row report" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.status}}</span><span>{{t.blocker || '—'}}</span><span>{{t.due || 'Undated'}}</span></button>
+} @empty {<p>No matching work.</p>}
+} @else if(view==='Planning'){
+<h2>Team planning</h2>
+<section>
+<label>Team<select aria-label="Planning team" [(ngModel)]="team" (change)="sprint='';nextId=null;reset()">
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<label>View<select aria-label="Planning sprint" [(ngModel)]="sprint" (change)="nextId=null;draft=null"><option value="">Unscheduled backlog</option>
+@for(p of plans;track p.id){@if(p.kind==='Sprint'){<option [value]="p.id">{{p.name}} {{p.closed?'· Closed':''}}</option>}}</select></label>
+</section>
+@if(lead){
+<details><summary>Add sprint or milestone</summary>
+<section><label>Type<select [(ngModel)]="planKind"><option>Sprint</option><option>Milestone</option></select></label>
+<label>Name<input [(ngModel)]="planName" maxlength="120"></label>
+@if(planKind==='Sprint'){<label>Starts<input type="date" [(ngModel)]="start"></label>}
+<label>Target date<input type="date" [(ngModel)]="end"></label>
+<button (click)="addPlan()" [disabled]="!planName.trim()||!end||(planKind==='Sprint'&&(!start||end<start))">Create</button></section></details>}
+@if(current;as c){
+<p>{{c.start}} – {{c.end}} · {{c.closed?'Closed':'Open'}}</p>
+@if(lead&&!c.closed){
+<section><label>Carry unfinished work to<select [(ngModel)]="nextId"><option [ngValue]="null">Unscheduled backlog</option>
+@for(p of plans;track p.id){@if(p.kind==='Sprint'&&!p.closed&&p.start>c.end){<option [value]="p.id">{{p.name}}</option>}}</select></label>
+<button (click)="closeSprint()">Close sprint</button></section>}}
+<h3>{{backlog.length}} items · lowest rank first</h3>
+@for(t of backlog;track t.id){<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}}<small>{{label(t)}}</small></b>
+<span>{{t.status}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||'Undated'}}</span></button>}
+<h3>Milestones</h3>
+@for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
 } @else if(view==='Inbox'){
 <h2>Unread notifications</h2>
 @for(a of w.alerts;track a.id){
@@ -80,6 +130,14 @@
 @for(m of people;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>Status<select aria-label="Status" [(ngModel)]="d.status">@for(s of options;track s){<option [value]="s">{{s}}</option>}</select></label>
 <label>Due date<input type="date" [ngModel]="d.due" (ngModelChange)="d.due=$event || null"></label>
+@if(lead){
+<label>Parent task<select [(ngModel)]="d.parentId"><option [ngValue]="null">None</option>
+@for(t of parents;track t.id){<option [value]="t.id">{{t.title}}</option>}</select></label>
+<label>Rank<input aria-label="Backlog rank" type="number" min="0" step="1" [(ngModel)]="d.rank"></label>
+<label>Sprint<select [(ngModel)]="d.sprintId"><option [ngValue]="null">Unscheduled</option>
+@for(p of plans;track p.id){@if(p.kind==='Sprint'&&(!p.closed||p.id===d.sprintId)){<option [value]="p.id">{{p.name}}</option>}}</select></label>
+<label>Milestone<select [(ngModel)]="d.milestoneId"><option [ngValue]="null">None</option>
+@for(p of plans;track p.id){@if(p.kind==='Milestone'){<option [value]="p.id">{{p.name}}</option>}}</select></label>}
 <label>Blocker<input maxlength="500" placeholder="Clear when resolved" [(ngModel)]="d.blocker"></label>
 @if(needsReason){<label>Return reason<input maxlength="500" [(ngModel)]="d.reason"></label>}
 <button class="primary" [disabled]="(needsReason && !d.reason?.trim()) || (d.status==='Done' && !!d.blocker?.trim()) || !d.title.trim() || (!d.assignee && d.status!=='Backlog')" (click)="post('tickets',d)">Save</button>

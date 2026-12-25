@@ -45,5 +45,22 @@ const assert = require('node:assert/strict');
     await page.reload();
     await page.getByRole('button',{name:/My Tasks/}).waitFor();
     assert.equal(await row.count(),0);
+    await page.getByRole('button',{name:'Planning',exact:true}).click();
+    await page.getByLabel('Planning team').selectOption(teamId);
+    await page.locator('.planning').filter({hasText:'Planned delivery'}).waitFor();
+    await page.getByRole('button',{name:'Reports',exact:true}).click();
+    await page.getByLabel('Report product').selectOption(product.id);
+    // The linked project, three planned items and the browser task each count once.
+    for (const [metric,count] of Object.entries({Open:4,Blocked:2,Overdue:2,Unassigned:2,Done:1})) {
+      const button=page.locator('.metrics button').filter({hasText:metric});
+      await button.click();
+      await page.getByRole('heading',{name:metric+' · '+count,exact:true}).waitFor();
+      assert.equal(Number(await button.locator('b').innerText()),count,metric);
+      assert.equal(await page.locator('.report').count(),count,metric);
+    }
+    await page.getByLabel('Report project').selectOption(work.areas.find(a=>a.productId===product.id).id);
+    await page.locator('.metrics button').filter({hasText:'Open'}).click();
+    await page.getByRole('heading',{name:'Open · 1',exact:true}).waitFor();
+    assert.equal(await page.locator('.report').count(),1);
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });

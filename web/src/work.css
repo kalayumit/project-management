@@ -13,3 +13,7 @@ nav{display:flex;gap:.5rem;flex-wrap:wrap}small{display:block;color:#53667c;marg
 .board>div{background:#eff4f8;padding:.8rem;border-radius:.75rem;min-height:16rem}
 .card{display:block;text-align:left;width:100%;margin-top:.8rem;box-shadow:0 2px 4px #15354b0a}
 em{color:#9d3712;font-style:normal}details{margin:.8rem 0}summary{color:#075f56}
+
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.75rem}
+.metrics button{text-align:left;padding:1rem}.metrics b{display:block;font-size:1.65rem;margin-top:.4rem}
+.metrics .active{border-color:#087a68;background:#e3f6f0;color:#07564c}
