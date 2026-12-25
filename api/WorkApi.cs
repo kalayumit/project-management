@@ -17,13 +17,14 @@ public static partial class WorkApi
             var subject = http.User.FindFirst("sub")?.Value;
             if (subject == null || issuer == null) return Results.Unauthorized();
             var db = http.RequestServices.GetRequiredService<WorkDb>();
-            var mine = await db.Members.Where(m => m.Issuer == issuer && m.Subject == subject).ToArrayAsync();
+            var mine = await db.Members.Where(m => m.Active && m.Issuer == issuer && m.Subject == subject).ToArrayAsync();
             if (mine.Length == 0) return Results.StatusCode(403);
             http.Items["mine"] = mine;
             return await next(ctx);
         });
         Collaboration(api);
         MapPlans(api);
+        api.MapPost("/members/{id:guid}/access", ChangeAccess);
         api.MapPost("/teams", async Task<IResult> (Team team, WorkDb db, HttpContext ctx) =>
         {
             var admin = Mine(ctx).FirstOrDefault(m => m.Role == "Admin" &&
@@ -46,7 +47,7 @@ public static partial class WorkApi
                 || member.Role is not ("Lead" or "Viewer" or "Member")) return Results.BadRequest();
             if (await db.Members.AnyAsync(m => m.TeamId == member.TeamId && m.Issuer == issuer
                 && m.Subject == member.Subject)) return Results.Conflict();
-            var created = member with { Id = Guid.NewGuid(), Issuer = issuer! };
+            var created = member with { Active = true, Id = Guid.NewGuid(), Issuer = issuer! };
             db.Members.Add(created);
             await db.SaveChangesAsync();
             return Results.Ok(created.Id);
@@ -67,13 +68,13 @@ public static partial class WorkApi
                 plans = await db.Plans.Where(p => ids.Contains(p.TeamId)).OrderBy(p => p.Start).ToListAsync(),
                 policies = await db.Policies.Where(p => ids.Contains(p.Id)).ToListAsync(),
                 alerts = await db.Alerts.Where(a => !a.Seen && db.Members.Any(m =>
-                    m.Id == a.Recipient && m.Subject == subjectId && m.Issuer == issuer &&
+                    m.Active && m.Id == a.Recipient && m.Subject == subjectId && m.Issuer == issuer &&
                     db.Tickets.Any(t => t.Id == a.TicketId && t.TeamId == m.TeamId)))
                     .OrderByDescending(a => a.At).ToListAsync(),
                 mine = mine.Select(m => m.Id),
                 teams = await db.Teams.Where(t => ids.Contains(t.Id)).ToListAsync(),
                 members = await db.Members.Where(m => ids.Contains(m.TeamId))
-                    .Select(m => new { m.Id, m.TeamId, m.Name, m.Role }).ToListAsync(),
+                    .Select(m => new { m.Id, m.TeamId, m.Name, m.Role, m.Active }).ToListAsync(),
                 areas = (await db.Areas.Where(a => a.Teams.Any(id => ids.Contains(id))).ToListAsync())
                     .Select(a => a with { Teams = a.Teams.Intersect(ids).ToArray() }),
                 tickets = await db.Tickets.Where(t => ids.Contains(t.TeamId)).ToListAsync()
@@ -137,7 +138,7 @@ public static partial class WorkApi
             || input.Kind is not ("Task" or "Bug") || input.Priority is not ("Low" or "Normal" or "High" or "Urgent")
             || input.Status is not ("Backlog" or "To Do" or "In Progress" or "In Review" or "Testing" or "Done")
             || (input.Assignee == null && input.Status != "Backlog")) return Results.BadRequest();
-        if (input.Assignee != null && !await db.Members.AnyAsync(m => m.Id == input.Assignee
+        if (input.Assignee != null && !await db.Members.AnyAsync(m => m.Active && m.Id == input.Assignee
             && m.TeamId == input.TeamId && m.Role != "Viewer")) return Results.BadRequest();
         if (!await ValidPlan(db, actor, input, old)) return Results.BadRequest();
         if (!Flow.Valid(old?.Status, input, await db.Policies.FindAsync(input.TeamId)))

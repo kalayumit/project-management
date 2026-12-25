@@ -58,7 +58,7 @@ public static partial class WorkApi
             || (note.Filename != null && (string.IsNullOrWhiteSpace(note.Filename) || note.Filename.Length > 128
                 || note.Filename.Any(c => char.IsControl(c) || c == '/' || c == '\\'))))
             return Results.BadRequest();
-        if (note.Mention != null && !await db.Members.AnyAsync(m => m.Id == note.Mention && m.TeamId == actor.TeamId))
+        if (note.Mention != null && !await db.Members.AnyAsync(m => m.Active && m.Id == note.Mention && m.TeamId == actor.TeamId))
             return Results.BadRequest();
         await using var tx = await db.Database.BeginTransactionAsync();
         var ticket = await db.Tickets.FindAsync(id);

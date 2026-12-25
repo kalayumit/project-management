@@ -29,11 +29,14 @@ if (!test && issuer != null)
 builder.Services.AddAuthorization();
 var app = builder.Build();
 
+var migrateOnly = args.Contains("--migrate-only");
+if (migrateOnly || !builder.Configuration.GetValue<bool>("SkipMigrations"))
 using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<WorkDb>().Database.MigrateAsync();
 }
 
+if (migrateOnly) return;
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/health/live", () => Results.Ok());

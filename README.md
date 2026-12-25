@@ -8,7 +8,9 @@
 
 [Planning, reporting and release checklist](docs/release.md)
 
-**Status** • Planning and reports in review. The checkboxes track delivery. No application features have shipped.
+[Pilot deployment and user acceptance tests](docs/uat.md)
+
+**Status** • Core implementation merged. Internal sign-in and pilot acceptance remain open.
 
 Our first users are software teams working across several products and projects. A developer should see all their assignments in one place. A lead should be able to identify overdue, blocked and unassigned work without collecting separate team reports.
 
@@ -24,21 +26,21 @@ Work in order unless a dependency indicates otherwise. Each row is a proposed pu
 
 - [ ] **PM-01 · Product owner and team leads** — Select two pilot teams with a shared contributor. Walk through one bug and one project task. Record current reporting time, ownership gaps and the stages used by QA. Confirm the demonstration above with both teams.
 - [ ] **PM-02 · Engineering lead** — Record the stack, hosting, identity provider and deployment process in a short architecture decision. Evaluate a modular web application with a relational database first. Confirm whether internal sign-in is available. Document the rationale and local development prerequisites.
-- [ ] **PM-03 · Engineering** — After PM-02, scaffold the web application, database migrations, health check and CI. A clean checkout starts with documented commands and sample configuration. CI builds, applies migrations to an empty database and runs a smoke test.
+- [x] **PM-03 · Engineering** — After PM-02, scaffold the web application, database migrations, health check and CI. A clean checkout starts with documented commands and sample configuration. CI builds, applies migrations to an empty database and runs a smoke test.
 
 ### M1 · Assign and find work
 
 - [ ] **PM-04 · Access and teams** — After PM-01 and PM-03, implement sign-in, workspace membership, teams and scoped roles. Seed two teams, a shared developer and an unrelated user. Verify that direct requests for inaccessible records fail.
-- [ ] **PM-05 · Products and projects** — Allow leads to create a product, a project under a product and a standalone project. Link each to one or more teams. Archiving preserves existing work and prevents new assignments.
-- [ ] **PM-06 · Tasks** — Create, edit and assign tasks and bugs with a stable key, description, priority, status and optional due date. Allow unassigned backlog items. Reject assignments outside the responsible team. Save each change and its history together.
-- [ ] **PM-07 · My Tasks** — List the signed-in member’s accessible assignments across teams. Filter by product, project, priority and due date. Reassignment removes the item from the former assignee’s list. Run the assignment portion of the demonstration.
+- [x] **PM-05 · Products and projects** — Allow leads to create a product, a project under a product and a standalone project. Link each to one or more teams. Archiving preserves existing work and prevents new assignments.
+- [x] **PM-06 · Tasks** — Create, edit and assign tasks and bugs with a stable key, description, priority, status and optional due date. Allow unassigned backlog items. Reject assignments outside the responsible team. Save each change and its history together.
+- [x] **PM-07 · My Tasks** — List the signed-in member’s accessible assignments across teams. Filter by product, project, priority and due date. Reassignment removes the item from the former assignee’s list. Run the assignment portion of the demonstration.
 
 ### M2 · Coordinate delivery
 
-- [ ] **PM-08 · Workflow and board** — After PM-07, implement the transitions below in the service and expose them in list and Kanban views. Refreshing either view preserves changes. Reject stale edits with a reload prompt.
-- [ ] **PM-09 · Collaboration** — After PM-06, add comments, mentions, private attachments and in-app assignment alerts. Check access on download and notification delivery. Retrying an event must not duplicate alerts.
-- [ ] **PM-10 · Planning** — After PM-08, add subtasks, ranked team backlogs, milestones and optional sprints. Closing a sprint moves unfinished work to the backlog or next sprint without losing history. Teams can continue using the board without sprints.
-- [ ] **PM-11 · Lead reporting** — After PM-08, show open, blocked, overdue and unassigned work by team, product and project. Each count opens the matching list. Verify counts with shared contributors and product-linked projects.
+- [x] **PM-08 · Workflow and board** — After PM-07, implement the transitions below in the service and expose them in list and Kanban views. Refreshing either view preserves changes. Reject stale edits with a reload prompt.
+- [x] **PM-09 · Collaboration** — After PM-06, add comments, mentions, private attachments and in-app assignment alerts. Check access on download and notification delivery. Retrying an event must not duplicate alerts.
+- [x] **PM-10 · Planning** — After PM-08, add subtasks, ranked team backlogs, milestones and optional sprints. Closing a sprint moves unfinished work to the backlog or next sprint without losing history. Teams can continue using the board without sprints.
+- [x] **PM-11 · Lead reporting** — After PM-08, show open, blocked, overdue and unassigned work by team, product and project. Each count opens the matching list. Verify counts with shared contributors and product-linked projects.
 
 ### M3 · Internal release
 
