@@ -53,7 +53,7 @@
 <label>View<select aria-label="Planning sprint" [(ngModel)]="sprint" (change)="nextId=null;draft=null"><option value="">Unscheduled backlog</option>
 @for(p of plans;track p.id){@if(p.kind==='Sprint'){<option [value]="p.id">{{p.name}} {{p.closed?'· Closed':''}}</option>}}</select></label>
 </section>
-@if(lead()){
+@if(lead){
 <details><summary>Add sprint or milestone</summary>
 <section><label>Type<select [(ngModel)]="planKind"><option>Sprint</option><option>Milestone</option></select></label>
 <label>Name<input [(ngModel)]="planName" maxlength="120"></label>
@@ -62,7 +62,7 @@
 <button (click)="addPlan()" [disabled]="!planName.trim()||!end||(planKind==='Sprint'&&(!start||end<start))">Create</button></section></details>}
 @if(current;as c){
 <p>{{c.start}} – {{c.end}} · {{c.closed?'Closed':'Open'}}</p>
-@if(lead()&&!c.closed){
+@if(lead&&!c.closed){
 <section><label>Carry unfinished work to<select [(ngModel)]="nextId"><option [ngValue]="null">Unscheduled backlog</option>
 @for(p of plans;track p.id){@if(p.kind==='Sprint'&&!p.closed&&p.start>c.end){<option [value]="p.id">{{p.name}}</option>}}</select></label>
 <button (click)="closeSprint()">Close sprint</button></section>}}
@@ -130,7 +130,7 @@
 @for(m of people;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>Status<select aria-label="Status" [(ngModel)]="d.status">@for(s of options;track s){<option [value]="s">{{s}}</option>}</select></label>
 <label>Due date<input type="date" [ngModel]="d.due" (ngModelChange)="d.due=$event || null"></label>
-@if(lead()){
+@if(lead){
 <label>Parent task<select [(ngModel)]="d.parentId"><option [ngValue]="null">None</option>
 @for(t of parents;track t.id){<option [value]="t.id">{{t.title}}</option>}</select></label>
 <label>Rank<input aria-label="Backlog rank" type="number" min="0" step="1" [(ngModel)]="d.rank"></label>
