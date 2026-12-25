@@ -184,3 +184,39 @@ dev("api/time", dict(log, minutes=80), 409)
 dev("api/time", dict(log, id=str(uuid.uuid4()), minutes=1440), 400)
 assert len(dev("api/work")["logs"]) == 1
 assert not other("api/work")["logs"] and not other("api/work")["allocations"]
+
+# Isolate the extension cases from the product used by reporting tests.
+area = lead("api/areas", dict(name="Automation lab", kind="Project", teams=[a]))
+rule = dict(id=a, urgentBlocked=True, highBugs=True)
+dev("api/rules", rule, 403)
+lead("api/rules", rule, 204)
+field = dict(teamId=a, name="Points", kind="Number")
+other("api/fields", field, 403)
+spec = lead("api/fields", field)
+template = dict(item, areaId=area["id"], title="Weekly audit", due="2027-01-01",
+                repeatDays=7, priority="Low", extras=json.dumps({spec["id"]:"3"}))
+lead("api/tickets",dict(template, extras=json.dumps({spec["id"]:"invalid"})),400)
+lead("api/tickets",dict(template, repeatDays=0),400)
+one = lead("api/tickets", dict(template, title="Prepare", repeatDays=None, blocker="Check"))
+assert one["priority"] == "Urgent"
+two = lead("api/tickets", dict(template, requires=[one["id"]]))
+assert two["priority"] == "High"
+lead("api/tickets",dict(one, requires=[two["id"]]),400)
+lead("api/tickets",dict(two, requires=[two["id"]]),400)
+lead("api/tickets",dict(template, teamId=b, areaId=product["id"], assignee=developer(b), extras=None, requires=[one["id"]]),400)
+def testing(t):
+    for stage in ["To Do","In Progress","In Review","Testing"]:
+        t=lead("api/tickets",dict(t,status=stage,blocker=None))
+    return t
+two=testing(two)
+lead("api/tickets",dict(two,status="Done"),400)
+one=lead("api/tickets",dict(testing(one),status="Done"))
+lead("api/tickets",dict(two,status="Done"))
+lead("api/tickets",dict(two,status="Done"),409)
+copies=[t for t in lead("api/work")["tickets"] if t["previousId"]==two["id"]]
+assert len(copies)==1 and copies[0]["due"]=="2027-01-08" and copies[0]["status"]=="Backlog"
+lead("api/views",dict(name="Mine",filters='{"query":"Weekly audit"}'),204)
+view=lead("api/work")["views"][0]
+assert not dev("api/work")["views"]
+dev("api/views/"+view["id"]+"/remove",{},404)
+lead("api/views/"+view["id"]+"/remove",{},204)
