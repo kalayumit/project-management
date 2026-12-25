@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options)
 {
+    public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<Policy> Policies => Set<Policy>();
@@ -19,7 +20,7 @@ public record Member(Guid Id, Guid TeamId, string Issuer, string Subject, string
 public record Area(Guid Id, string Kind, string Name, Guid? ProductId, Guid[] Teams, bool Archived);
 public record Ticket(Guid Id, Guid AreaId, Guid TeamId, string Kind, string Title,
     string Description, string Priority, string Status, Guid? Assignee, DateOnly? Due, int Revision,
-    string? Blocker, DateTimeOffset? BlockedAt, string? Reason);
+    string? Blocker, DateTimeOffset? BlockedAt, string? Reason, Guid? ParentId, Guid? SprintId, Guid? MilestoneId, int Rank);
 public record Change(Guid Id, Guid TicketId, Guid Actor, DateTimeOffset At, int Revision, string Snapshot);
 
 [DbContext(typeof(WorkDb))]

@@ -90,3 +90,43 @@ lead("api/members", member)
 lead("api/members", member, 409)
 assert len(client("reviewer")("api/work")["teams"]) == 1
 dev("api/members", dict(member, teamId=a), 403)
+
+# PM-10. Plan independent of workflow status.
+def plan(name, start, end, kind="Sprint"):
+    return dict(teamId=a, kind=kind, name=name, start=start, end=end)
+first = plan("Pilot one", "2027-01-01", "2027-01-10")
+dev("api/plans", first, 403)
+s1 = lead("api/plans", first)["id"]
+s2 = lead("api/plans", plan("Pilot two", "2027-01-11", "2027-01-20"))["id"]
+ms = lead("api/plans", plan("Release", "2027-01-20", "2027-01-20", "Milestone"))["id"]
+assert not other("api/work")["plans"]
+base = dict(item, areaId=product["id"], sprintId=s1, milestoneId=ms, rank=10,
+            title="Planned delivery", due="2020-01-01", blocker="Review needed")
+root = lead("api/tickets", base)
+child = lead("api/tickets", dict(base, title="Subtask", parentId=root["id"], rank=20, assignee=None))
+lead("api/tickets", dict(root, parentId=child["id"]), 400)
+lead("api/tickets", dict(base, parentId=child["id"]), 400)
+dev("api/tickets", dict(root, rank=5), 400)
+lead("api/tickets", dict(base, teamId=b, assignee=developer(b)), 400)
+done = lead("api/tickets", dict(base, title="Delivered", blocker=None))
+for stage in ["To Do", "In Progress", "In Review", "Testing", "Done"]:
+    done = lead("api/tickets", dict(done, status=stage))
+close = "api/plans/" + s1 + "/close"
+other(close, {}, 404)
+lead(close, dict(nextId=s1), 400)
+assert lead(close, dict(nextId=s2))["moved"] == 2
+lead(close, {}, 409)
+lead("api/tickets", base, 400)
+lead("api/tickets", root, 409)
+rows = {t["id"]:t for t in lead("api/work")["tickets"]}
+assert rows[done["id"]]["sprintId"] == s1
+assert rows[child["id"]]["sprintId"] == s2
+assert lead("api/plans/" + s2 + "/close", {})["moved"] == 2
+assert len(lead("api/tickets/" + root["id"] + "/history")) == 3
+# Revoke access while the session is still valid.
+import subprocess
+reviewer = client("reviewer")
+assert reviewer("api/work")["teams"]
+subprocess.run(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                "-v","ON_ERROR_STOP=1","-c", """DELETE FROM "Members" WHERE "Subject"='reviewer'"""],check=True)
+reviewer("api/work", status=403)
