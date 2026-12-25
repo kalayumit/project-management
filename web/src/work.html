@@ -4,6 +4,30 @@
 </header>
 <p role="status">{{message()}}</p>
 @if (work(); as w) {
+<nav>
+@for(tab of ['My Tasks','List','Board','Inbox'];track tab){
+<button [class.primary]="view===tab" (click)="view=tab;draft=null">{{tab}} {{tab==='Inbox'?w.alerts.length:''}}</button>}
+<button (click)="draft=null;refresh()">Refresh</button></nav>
+@if(view==='My Tasks'){
+<h2>My Tasks · {{personal.length}}</h2>
+<section>
+<label>Product<select [(ngModel)]="product"><option value="">All products</option>
+@for(a of w.areas;track a.id){@if(a.kind==='Product'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
+<label>Project<select [(ngModel)]="project"><option value="">All projects</option>
+@for(a of w.areas;track a.id){@if(a.kind==='Project'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
+<label>Priority<select [(ngModel)]="priority"><option value="">All priorities</option><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
+<label>Due by<input type="date" [(ngModel)]="until"></label>
+<button (click)="product='';project='';priority='';until=''">Clear</button></section>
+@for(t of personal;track t.id){
+<button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.priority}}</span><span>{{t.status}} {{t.blocker?'· Blocked':''}}</span><span>{{t.due||'No deadline'}}</span></button>
+} @empty {<p>No assignments match these filters.</p>}
+} @else if(view==='Inbox'){
+<h2>Unread notifications</h2>
+@for(a of w.alerts;track a.id){
+@if(ticket(a.ticketId);as t){<section><button (click)="edit(t)">{{a.kind}} · {{t.title}}</button>
+<button (click)="post('alerts/'+a.id+'/read',{})">Mark read</button></section>}
+} @empty {<p>You’re caught up.</p>}
+} @else {
 <section>
 <label>Team<select [(ngModel)]="team" (change)="reset()">
 @for(t of w.teams; track t.id){<option [value]="t.id">{{t.name}}</option>}
@@ -14,6 +38,12 @@
 @if(lead && area && !archived){<button (click)="post('areas/'+area+'/archive',{})">Archive</button>}
 </section>
 @if(lead){
+<details><summary>Team workflow</summary>
+<section>
+<label><input #reopen type="checkbox" [checked]="policy?.allowReopen || false">Allow reopening with reason</label>
+<label><input #direct type="checkbox" [checked]="policy?.allowDirectApproval || false">Allow In Review → Done</label>
+<button (click)="post('policy',{id:team,allowReopen:reopen.checked,allowDirectApproval:direct.checked})">Save workflow</button>
+</section></details>
 <details><summary>Create product or project</summary>
 <section><select aria-label="Type" [(ngModel)]="kind"><option>Product</option><option>Project</option></select>
 <input aria-label="Name" placeholder="Name" [(ngModel)]="name">
@@ -24,9 +54,20 @@
 <button [disabled]="!name.trim()" (click)="createArea()">Create</button></section></details>}
 <header><h2>{{selected?.name}} {{archived ? '· Archived' : ''}}</h2>
 @if(area && lead && !archived){<button class="primary" (click)="edit()">+ New task</button>}</header>
+@if(view==='Board'){
+<div class="board">
+@for(stage of stages;track stage){
+<div><strong>{{stage}} · {{column(stage).length}}</strong>
+@for(t of column(stage);track t.id){
+<button class="card" (click)="edit(t)"><small>{{t.kind}} · {{t.priority}}</small>
+<b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||'Undated'}}</small>
+@if(t.blocker){<em>Blocked · {{t.blocker}}</em>}</button>}
+</div>}</div>
+} @else {
 @for(t of tickets; track t.id){
 <button class="row" (click)="edit(t)"><b>{{t.kind}} · {{t.title}}</b><span>{{person(t.assignee)}}</span><span>{{t.status}}</span><span>{{t.due || 'No deadline'}}</span></button>
 } @empty {<p>{{area ? 'No tasks yet.' : 'Select or create a product or project.'}}</p>}
+}}
 @if(draft; as d){
 <article><header><strong>{{d.id || 'New work item'}}</strong><button (click)="draft=null">Close</button></header>
 <fieldset [disabled]="archived || (!lead && !w.mine.includes(d.assignee || ''))">
@@ -37,10 +78,23 @@
 <label>Priority<select [(ngModel)]="d.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
 <label>Owner<select [disabled]="!lead" [(ngModel)]="d.assignee"><option [ngValue]="null">Unassigned</option>
 @for(m of people;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
-<label>Status<select [(ngModel)]="d.status"><option>Backlog</option><option>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Done</option></select></label>
+<label>Status<select [(ngModel)]="d.status">@for(s of options;track s){<option [value]="s">{{s}}</option>}</select></label>
 <label>Due date<input type="date" [ngModel]="d.due" (ngModelChange)="d.due=$event || null"></label>
-<button class="primary" [disabled]="!d.title.trim() || (!d.assignee && d.status!=='Backlog')" (click)="post('tickets',d)">Save</button>
+<label>Blocker<input maxlength="500" placeholder="Clear when resolved" [(ngModel)]="d.blocker"></label>
+@if(needsReason){<label>Return reason<input maxlength="500" [(ngModel)]="d.reason"></label>}
+<button class="primary" [disabled]="(needsReason && !d.reason?.trim()) || (d.status==='Done' && !!d.blocker?.trim()) || !d.title.trim() || (!d.assignee && d.status!=='Backlog')" (click)="post('tickets',d)">Save</button>
 </section></fieldset>
+@if(d.id){
+<h3>Discussion</h3>
+@for(n of notes();track n.id){
+<p><b>{{person(n.author)}}</b> {{n.at}} @if(n.mention){<strong> · {{person(n.mention)}}</strong>}<br>{{n.body}}
+@if(n.filename){<br><a [href]="'/api/files/'+n.id">Download {{n.filename}}</a>}</p>}
+@if(!archived && role!=='Viewer'){
+<label>Comment<textarea maxlength="4000" [(ngModel)]="comment"></textarea></label>
+<section><label>Notify<select [(ngModel)]="mention"><option [ngValue]="null">No mention</option>
+@for(m of people;track m.id){<option [value]="m.id">{{m.name}}</option>}</select></label>
+@for(key of [noteId];track key){<label>Attachment · up to 2 MiB<input #upload type="file" (change)="file=upload.files?.item(0) || null"></label>}
+<button [disabled]="sending() || !comment.trim()" (click)="send()">Post comment</button></section>}}
 @if(history().length){<h3>Activity</h3>@for(h of history();track $index){<p>{{h}}</p>}}
 </article>}
 } @else {<a href="/login">Sign in with Keycloak</a>}

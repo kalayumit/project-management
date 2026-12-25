@@ -6,10 +6,13 @@ interface Team { id:string; name:string; workspace:string }
 interface Person { id:string; teamId:string; name:string; role:string }
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Ticket {
-  id?:string; teamId:string; areaId:string; title:string; description:string;
+  blocker?:string|null; reason?:string|null; id?:string; teamId:string; areaId:string; title:string; description:string;
   kind:string; priority:string; status:string; due:string|null; assignee:string|null; revision:number;
 }
-interface Work { teams:Team[]; mine:string[]; members:Person[]; areas:Area[]; tickets:Ticket[] }
+interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
+interface Work {
+  alerts:{id:string;ticketId:string;kind:string}[];
+  policies:{id:string;allowReopen:boolean;allowDirectApproval:boolean}[]; teams:Team[]; mine:string[]; members:Person[]; areas:Area[]; tickets:Ticket[] }
 
 @Component({
   selector:'work-root', imports:[FormsModule],
@@ -25,7 +28,75 @@ class WorkApp {
   kind = 'Product';
   parent:string|null = null;
   draft:Ticket|null = null;
-  constructor() { void this.refresh(); }
+  view = 'My Tasks';
+  stages = ['Backlog','To Do','In Progress','In Review','Testing','Done'];
+  product = ''; project = ''; priority = ''; until = '';
+  notes = signal<Note[]>([]);
+  comment = ''; mention:string|null = null;
+  file:File|null = null;
+  noteId = ''; sending = signal(false);
+  get policy() { return this.work()?.policies.find(p=>p.id===this.team); }
+  get personal() {
+    const w = this.work();
+    return w?.tickets.filter(t => t.assignee && w.mine.includes(t.assignee)
+      && (!this.product || t.areaId === this.product || w.areas.find(a=>a.id===t.areaId)?.productId===this.product)
+      && (!this.project || t.areaId===this.project)
+      && (!this.priority || t.priority===this.priority)
+      && (!this.until || (t.due && t.due<=this.until)))
+      .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')) ?? [];
+  }
+  column(stage:string) { return this.tickets.filter(t=>t.status===stage); }
+  label(t:Ticket) {
+    const w = this.work();
+    return w?.teams.find(x=>x.id===t.teamId)?.name+' / '+w?.areas.find(x=>x.id===t.areaId)?.name;
+  }
+  ticket(id:string) { return this.work()?.tickets.find(t=>t.id===id); }
+  get options() {
+    const s = this.draft?.id ? this.ticket(this.draft.id)?.status : 'Backlog';
+    const next:Record<string,string[]> = {
+      'Backlog':['To Do'], 'To Do':['Backlog','In Progress'], 'In Progress':['In Review'],
+      'In Review':['In Progress','Testing',...(this.policy?.allowDirectApproval ? ['Done'] : [])],
+      'Testing':['In Progress','Done'], 'Done':this.policy?.allowReopen ? ['In Progress'] : []
+    };
+    return s ? [s,...next[s]] : [];
+  }
+  get needsReason() {
+    return this.draft?.status==='In Progress' && !!this.draft.id &&
+      ['In Review','Testing','Done'].includes(this.ticket(this.draft.id)?.status || '');
+  }
+  async send() {
+    const d = this.draft, file = this.file;
+    if (!d?.id || this.sending()) return;
+    if (file && file.size>2097152) { this.message.set('Choose a file up to 2 MiB.'); return; }
+    this.sending.set(true);
+    try {
+      let data:string|null=null;
+      if (file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary='';
+        for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        data=btoa(binary);
+      }
+      if(this.draft!==d) return;
+      const r=await fetch('/api/tickets/'+d.id+'/notes',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Work':'1'},
+        body:JSON.stringify({id:this.noteId,body:this.comment,mention:this.mention,filename:file?.name??null,data})});
+      if(!r.ok) throw new Error();
+      if(this.draft===d) {
+        this.comment=''; this.file=null; this.mention=null; this.noteId=crypto.randomUUID();
+        this.message.set(''); await this.loadNotes(d.id);
+      }
+    } catch { this.message.set('Unable to confirm comment. Retry with the same content.'); }
+    finally { this.sending.set(false); }
+  }
+  async loadNotes(id:string) {
+    const r=await fetch('/api/tickets/'+id+'/notes');
+    if(r.ok && this.draft?.id===id) this.notes.set(await r.json());
+  }
+  constructor() {
+    void this.refresh();
+    setInterval(()=>{ if(!document.hidden && !this.draft) void this.refresh(); },30000);
+  }
   get people() { return this.work()?.members.filter(m => m.teamId === this.team) ?? []; }
   get role() { return this.people.find(m => this.work()?.mine.includes(m.id))?.role; }
   get lead() { return this.role === 'Admin' || this.role === 'Lead'; }
@@ -56,13 +127,16 @@ class WorkApp {
   }
   createArea() { void this.post('areas',{name:this.name, kind:this.kind, teams:[this.team], productId:this.kind === 'Project' ? this.parent : null}); }
   async edit(t?:Ticket) {
-    this.history.set([]);
-    this.draft = t ? {...t} : {title:'',description:'',teamId:this.team,areaId:this.area,kind:'Task',priority:'Normal',status:'Backlog',assignee:null,due:null,revision:0};
-    if (!t) return;
+    this.history.set([]); this.notes.set([]);
+    this.comment=''; this.mention=null; this.file=null; this.noteId=crypto.randomUUID();
+    if(t){this.team=t.teamId;this.area=t.areaId;this.parent=null;}
+    this.draft = t ? {...t,reason:null} : {title:'',description:'',teamId:this.team,areaId:this.area,kind:'Task',priority:'Normal',status:'Backlog',assignee:null,due:null,revision:0};
+    if (!t?.id) return;
+    void this.loadNotes(t.id);
     const r = await fetch('/api/tickets/'+t.id+'/history');
     if (r.ok && this.draft?.id === t.id) this.history.set((await r.json()).map((c:{snapshot:string;actor:string;at:string}) => {
       const v:Ticket = JSON.parse(c.snapshot);
-      return [new Date(c.at).toLocaleString(), this.person(c.actor),v.title,v.status,this.person(v.assignee),v.priority,v.due].filter(Boolean).join(' · ');
+      return [new Date(c.at).toLocaleString(), this.person(c.actor),v.title,v.status,this.person(v.assignee),v.priority,v.due,v.blocker,v.reason].filter(Boolean).join(' · ');
     }));
   }
 }
