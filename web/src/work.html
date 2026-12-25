@@ -154,7 +154,7 @@
 <header><h2>{{selected?.name}} {{archived ? '· Archived' : ''}}</h2>
 @if(area && lead && !archived){<button class="primary" (click)="edit()">+ New task</button>}</header>
 @if(view==='Board'){
-<div class="board">
+<div class="board" (dragover)="scrollBoard($event)">
 @for(stage of stages;track stage){
 <div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{stage}} · {{column(stage).length}}</strong>
 @for(t of column(stage);track t.id){

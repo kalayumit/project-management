@@ -211,6 +211,13 @@ class WorkApp {
   canMove(t:Ticket){
     return !this.archived && (this.lead || (this.role==='Member' && !!t.assignee && !!this.work()?.mine.includes(t.assignee)));
   }
+  scrollBoard(e:DragEvent){
+    if(!this.dragging())return;
+    const board=e.currentTarget as HTMLElement;
+    const rect=board.getBoundingClientRect();
+    if(e.clientX<rect.left+48) board.scrollLeft-=36;
+    else if(e.clientX>rect.right-48) board.scrollLeft+=36;
+  }
   startDrag(e:DragEvent,t:Ticket){
     if(!this.canMove(t)){e.preventDefault();return;}
     this.dragging.set(t);
