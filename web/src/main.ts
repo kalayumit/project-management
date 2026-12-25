@@ -1,3 +1,5 @@
+import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
+import { ElementRef, ViewChild } from '@angular/core';
 import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
@@ -56,6 +58,9 @@ class WorkApp {
   ticket(id:string) { return this.work()?.tickets.find(t=>t.id===id); }
   get options() {
     const s = this.draft?.id ? this.ticket(this.draft.id)?.status : 'Backlog';
+    return s ? this.transitions(s) : [];
+  }
+  transitions(s:string){
     const next:Record<string,string[]> = {
       'Backlog':['To Do'], 'To Do':['Backlog','In Progress'], 'In Progress':['In Review'],
       'In Review':['In Progress','Testing',...(this.policy?.allowDirectApproval ? ['Done'] : [])],
@@ -150,7 +155,7 @@ class WorkApp {
   }
   get recipients(){return this.people.filter(m=>m.active);}
   get tabs(){
-    const tabs=['My Tasks','List','Board','Planning','Reports','Inbox'];
+    const tabs=['Dashboard','My Tasks','List','Board','Planning','Reports','Inbox'];
     if(this.adminTeams.length) tabs.push('Administration');
     return tabs;
   }
@@ -174,9 +179,76 @@ class WorkApp {
     if(active!==m.active&&!confirm((active?'Restore':'Suspend')+' team access for '+m.name+'?'))return;
     void this.manage('members/'+m.id+'/access',{role,active,previousRole:m.role,previousActive:m.active});
   }
+  @ViewChild('drawer') set drawer(el:ElementRef<HTMLDialogElement>|undefined) {
+    if(el && !el.nativeElement.open) el.nativeElement.showModal();
+  }
+  live=signal(false);
+  private hub=new HubConnectionBuilder().withUrl('/live/inbox').withAutomaticReconnect().build();
+  private sequence=0;
+  private async connect(){
+    if(!this.work() || this.hub.state!==HubConnectionState.Disconnected)return;
+    try{await this.hub.start(); this.live.set(true); await this.refresh(true);}
+    catch{this.live.set(false);}
+  }
+  jump(id:string){document.getElementById(id)?.scrollIntoView({block:'start'});}
+  stageCount(stage:string){return this.work()?.tickets.filter(t=>t.status===stage).length??0;}
+  get urgent(){
+    const w=this.work();
+    return w?.tickets.filter(t=>t.status!=='Done' && (t.blocker || (t.due && t.due<=w.today)))
+      .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).slice(0,8)??[];
+  }
+  count(metric:string){
+    const w=this.work();
+    return w?.tickets.filter(t=>metric==='Done'?t.status==='Done':t.status!=='Done'&&
+      (metric==='Open'||(metric==='Blocked'&&!!t.blocker)||(metric==='Overdue'&&!!t.due&&t.due<w.today)
+        ||(metric==='Unassigned'&&!t.assignee))).length??0;
+  }
+  drill(metric:string){
+    this.owner=this.reportTeam=this.reportProduct=this.reportProject=this.reportPlan='';
+    this.metric=metric; this.view='Reports';
+  }
+  dragging=signal<Ticket|null>(null);
+  canMove(t:Ticket){
+    return !this.archived && (this.lead || (this.role==='Member' && !!t.assignee && !!this.work()?.mine.includes(t.assignee)));
+  }
+  scrollBoard(e:DragEvent){
+    if(!this.dragging())return;
+    const board=e.currentTarget as HTMLElement;
+    const rect=board.getBoundingClientRect();
+    if(e.clientX<rect.left+48) board.scrollLeft-=36;
+    else if(e.clientX>rect.right-48) board.scrollLeft+=36;
+  }
+  startDrag(e:DragEvent,t:Ticket){
+    if(!this.canMove(t)){e.preventDefault();return;}
+    this.dragging.set(t);
+    e.dataTransfer?.setData('text/plain',t.id!);
+  }
+  target(stage:string){
+    const t=this.dragging();
+    return !!t && stage!==t.status && this.transitions(t.status).includes(stage);
+  }
+  async drop(e:DragEvent,stage:string){
+    e.preventDefault();
+    const t=this.dragging(), allowed=this.target(stage);
+    this.dragging.set(null);
+    if(!t || !this.canMove(t) || t.status===stage)return;
+    if(!allowed){this.message.set('This move is outside the team workflow.');return;}
+    if(!t.assignee || (stage==='Done' && t.blocker) ||
+       (stage==='In Progress' && t.status!=='To Do')){
+      void this.edit(t);
+      if(this.draft)this.draft.status=stage;
+      this.message.set(!t.assignee?'Choose an owner first.':t.blocker && stage==='Done'?'Resolve the blocker first.':'Enter a reason for returning this task.');
+      return;
+    }
+    await this.post('tickets',{...t,status:stage,reason:null});
+  }
   constructor() {
-    void this.refresh();
-    setInterval(()=>{ if(!document.hidden && !this.draft) void this.refresh(); },30000);
+    this.hub.on('InboxChanged',()=>void this.refresh(true));
+    this.hub.onreconnecting(()=>this.live.set(false));
+    this.hub.onclose(()=>this.live.set(false));
+    this.hub.onreconnected(()=>{this.live.set(true);void this.refresh(true);});
+    void this.refresh().then(()=>this.connect());
+    setInterval(()=>{if(!document.hidden)void this.refresh(true).then(()=>this.connect());},30000);
   }
   get people() { return this.work()?.members.filter(m => m.teamId === this.team) ?? []; }
   get role() { return this.people.find(m => this.work()?.mine.includes(m.id))?.role; }
@@ -187,14 +259,19 @@ class WorkApp {
   get tickets() { return this.work()?.tickets.filter(t => t.teamId === this.team && t.areaId === this.area) ?? []; }
   person(id:string|null) { return this.people.find(m => m.id === id)?.name ?? 'Unassigned'; }
   reset() { this.area = this.areas[0]?.id ?? ''; this.parent = null; this.draft = null; }
-  async refresh() {
+  async refresh(background=false) {
+    const seq=++this.sequence;
     try {
       const r = await fetch('/api/work');
-      if (!r.ok) { this.work.set(null); this.message.set(r.status === 403 ? 'Ask your administrator for team access.' : 'Sign in to view your teams.'); return; }
-      this.work.set(await r.json());
+      if(seq!==this.sequence)return;
+      if (!r.ok) { this.draft=null;this.work.set(null); this.message.set(r.status === 403 ? 'Ask your administrator for team access.' : 'Sign in to view your teams.'); return; }
+      const updated:Work=await r.json();
+      if(seq!==this.sequence)return;
+      if(this.draft && !updated.teams.some(t=>t.id===this.draft?.teamId))this.draft=null;
+      this.work.set(updated);
       if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
       if (!this.work()?.teams.some(t=>t.id===this.team)) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
-      this.message.set('');
+      if(!background)this.message.set('');
     } catch { this.message.set('Unable to connect.'); }
   }
   async post(path:string, body:unknown) {
@@ -210,6 +287,7 @@ class WorkApp {
   }
   createArea() { void this.post('areas',{name:this.name, kind:this.kind, teams:[this.team], productId:this.kind === 'Project' ? this.parent : null}); }
   async edit(t?:Ticket) {
+    this.message.set("");
     this.history.set([]); this.notes.set([]);
     this.comment=''; this.mention=null; this.file=null; this.noteId=crypto.randomUUID();
     if(t){if(this.team!==t.teamId){this.sprint='';this.nextId=null;}this.team=t.teamId;this.area=t.areaId;this.parent=null;}

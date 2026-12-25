@@ -81,6 +81,7 @@ public static partial class WorkApi
             db.Alerts.Add(new Alert(Guid.NewGuid(), recipient, id, "Mentioned", at, false));
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        if (note.Mention is Guid mentioned) await Notify(ctx, db, mentioned);
         return Results.NoContent();
     }
 }
