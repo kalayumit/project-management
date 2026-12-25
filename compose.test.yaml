@@ -1,0 +1,4 @@
+services:
+  app:
+    environment:
+      ASPNETCORE_ENVIRONMENT: IntegrationTest

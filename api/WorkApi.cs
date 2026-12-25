@@ -1,0 +1,139 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+
+public static class WorkApi
+{
+    static bool Lead(Member m) => m.Role is "Admin" or "Lead";
+
+    public static void Map(WebApplication app, string? issuer)
+    {
+        var api = app.MapGroup("/api").RequireAuthorization();
+        api.AddEndpointFilter(async (ctx, next) =>
+        {
+            var http = ctx.HttpContext;
+            if (http.Request.Method != "GET" && http.Request.Headers["X-Work"] != "1")
+                return Results.BadRequest();
+            var subject = http.User.FindFirst("sub")?.Value;
+            if (subject == null || issuer == null) return Results.Unauthorized();
+            var db = http.RequestServices.GetRequiredService<WorkDb>();
+            var mine = await db.Members.Where(m => m.Issuer == issuer && m.Subject == subject).ToArrayAsync();
+            if (mine.Length == 0) return Results.StatusCode(403);
+            http.Items["mine"] = mine;
+            return await next(ctx);
+        });
+        api.MapPost("/teams", async Task<IResult> (Team team, WorkDb db, HttpContext ctx) =>
+        {
+            var admin = Mine(ctx).FirstOrDefault(m => m.Role == "Admin" &&
+                db.Teams.Any(t => t.Id == m.TeamId && t.Workspace == team.Workspace));
+            if (admin == null) return Results.StatusCode(403);
+            if (string.IsNullOrWhiteSpace(team.Name)) return Results.BadRequest();
+            var created = team with { Id = Guid.NewGuid() };
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Teams.Add(created);
+            await db.SaveChangesAsync();
+            db.Members.Add(admin with { Id = Guid.NewGuid(), TeamId = created.Id });
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Results.Ok(created);
+        });
+        api.MapPost("/members", async Task<IResult> (Member member, WorkDb db, HttpContext ctx) =>
+        {
+            if (!Mine(ctx).Any(m => m.Role == "Admin" && m.TeamId == member.TeamId)) return Results.StatusCode(403);
+            if (string.IsNullOrWhiteSpace(member.Subject) || string.IsNullOrWhiteSpace(member.Name)
+                || member.Role is not ("Lead" or "Viewer" or "Member")) return Results.BadRequest();
+            if (await db.Members.AnyAsync(m => m.TeamId == member.TeamId && m.Issuer == issuer
+                && m.Subject == member.Subject)) return Results.Conflict();
+            var created = member with { Id = Guid.NewGuid(), Issuer = issuer! };
+            db.Members.Add(created);
+            await db.SaveChangesAsync();
+            return Results.Ok(created.Id);
+        });
+        api.MapPost("/logout", async (HttpContext ctx) =>
+        {
+            await ctx.SignOutAsync("Cookies");
+            return Results.Ok();
+        });
+        api.MapGet("/work", async (WorkDb db, HttpContext ctx) =>
+        {
+            var mine = Mine(ctx);
+            var ids = mine.Select(m => m.TeamId).ToArray();
+            return Results.Ok(new {
+                mine = mine.Select(m => m.Id),
+                teams = await db.Teams.Where(t => ids.Contains(t.Id)).ToListAsync(),
+                members = await db.Members.Where(m => ids.Contains(m.TeamId))
+                    .Select(m => new { m.Id, m.TeamId, m.Name, m.Role }).ToListAsync(),
+                areas = (await db.Areas.Where(a => a.Teams.Any(id => ids.Contains(id))).ToListAsync())
+                    .Select(a => a with { Teams = a.Teams.Intersect(ids).ToArray() }),
+                tickets = await db.Tickets.Where(t => ids.Contains(t.TeamId)).ToListAsync()
+            });
+        });
+        api.MapPost("/areas", async Task<IResult> (Area a, WorkDb db, HttpContext ctx) =>
+        {
+            if (a.Kind is not ("Product" or "Project") || string.IsNullOrWhiteSpace(a.Name)
+                || a.Teams is not { Length: > 0 } || a.Name.Length > 160) return Results.BadRequest();
+            if (a.Teams.Except(Mine(ctx).Where(Lead).Select(m => m.TeamId)).Any()) return Results.StatusCode(403);
+            if (await db.Teams.Where(t => a.Teams.Contains(t.Id)).Select(t => t.Workspace).Distinct().CountAsync() != 1)
+                return Results.BadRequest();
+            if (a.ProductId != null)
+            {
+                var parent = await db.Areas.FindAsync(a.ProductId);
+                if (a.Kind != "Project" || parent is not { Kind: "Product", Archived: false }
+                    || a.Teams.Except(parent.Teams).Any()) return Results.BadRequest();
+            }
+            var area = a with { Id = Guid.NewGuid(), Archived = false, Teams = a.Teams.Distinct().ToArray() };
+            db.Areas.Add(area);
+            await db.SaveChangesAsync();
+            return Results.Ok(area);
+        });
+        api.MapPost("/areas/{id:guid}/archive", async Task<IResult> (Guid id, WorkDb db, HttpContext ctx) =>
+        {
+            var area = await db.Areas.FindAsync(id);
+            if (area == null || area.Teams.Except(Mine(ctx).Where(Lead).Select(m => m.TeamId)).Any())
+                return Results.NotFound();
+            db.Entry(area).CurrentValues.SetValues(area with { Archived = true });
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+        api.MapPost("/tickets", Save);
+        api.MapGet("/tickets/{id:guid}/history", async Task<IResult> (Guid id, WorkDb db, HttpContext ctx) =>
+        {
+            var ticket = await db.Tickets.FindAsync(id);
+            if (ticket == null || !Mine(ctx).Any(m => m.TeamId == ticket.TeamId)) return Results.NotFound();
+            return Results.Ok(await db.Changes.Where(c => c.TicketId == id).OrderBy(c => c.Revision).ToListAsync());
+        });
+    }
+
+    static Member[] Mine(HttpContext ctx) => (Member[])ctx.Items["mine"]!;
+
+    static async Task<IResult> Save(Ticket input, WorkDb db, HttpContext ctx)
+    {
+        var actor = Mine(ctx).SingleOrDefault(m => m.TeamId == input.TeamId);
+        if (actor == null || actor.Role == "Viewer") return Results.StatusCode(403);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var area = await db.Areas.FromSqlInterpolated(
+            $"""SELECT * FROM "Areas" WHERE "Id" = {input.AreaId} FOR UPDATE""").SingleOrDefaultAsync();
+        if (area == null || !area.Teams.Contains(input.TeamId)) return Results.NotFound();
+        if (area.Archived || await db.Areas.AnyAsync(a => a.Id == area.ProductId && a.Archived))
+            return Results.Conflict();
+        var old = input.Id == Guid.Empty ? null : await db.Tickets.FindAsync(input.Id);
+        if (input.Id != Guid.Empty && (old == null || old.TeamId != input.TeamId || old.AreaId != input.AreaId))
+            return Results.NotFound();
+        if (!Lead(actor) && (old?.Assignee != actor.Id || input.Assignee != actor.Id)) return Results.StatusCode(403);
+        if (input.Revision != (old?.Revision ?? 0)) return Results.Conflict();
+        if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 200 || input.Description == null
+            || input.Kind is not ("Task" or "Bug") || input.Priority is not ("Low" or "Normal" or "High" or "Urgent")
+            || input.Status is not ("Backlog" or "To Do" or "In Progress" or "In Review" or "Testing" or "Done")
+            || (input.Assignee == null && input.Status != "Backlog")) return Results.BadRequest();
+        if (input.Assignee != null && !await db.Members.AnyAsync(m => m.Id == input.Assignee
+            && m.TeamId == input.TeamId && m.Role != "Viewer")) return Results.BadRequest();
+        var ticket = input with { Id = old?.Id ?? Guid.NewGuid(), Revision = input.Revision + 1 };
+        if (old == null) db.Tickets.Add(ticket);
+        else db.Entry(old).CurrentValues.SetValues(ticket);
+        db.Changes.Add(new Change(Guid.NewGuid(), ticket.Id, actor.Id, DateTimeOffset.UtcNow,
+            ticket.Revision, JsonSerializer.Serialize(ticket, JsonSerializerOptions.Web)));
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Results.Ok(ticket);
+    }
+}

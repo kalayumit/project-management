@@ -1,8 +1,32 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<WorkDb>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Work")));
+var test = builder.Environment.IsEnvironment("IntegrationTest");
+var auth = builder.Services.AddAuthentication("Cookies").AddCookie(options =>
+{
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+    options.SlidingExpiration = false;
+    options.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+});
+var issuer = builder.Configuration["Oidc:Authority"];
+if (!test && issuer != null)
+    auth.AddOpenIdConnect("oidc", options =>
+    {
+        options.Authority = issuer;
+        options.ClientId = builder.Configuration["Oidc:ClientId"]!;
+        options.ClientSecret = builder.Configuration["Oidc:ClientSecret"];
+        options.ResponseType = "code";
+        options.UsePkce = true;
+        options.MapInboundClaims = false;
+    });
+builder.Services.AddAuthorization();
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -25,6 +49,25 @@ app.MapGet("/health/ready", async (WorkDb db, CancellationToken token) =>
         return Results.StatusCode(503);
     }
 });
+app.UseAuthentication();
+app.UseAuthorization();
+if (test)
+{
+    using var scope = app.Services.CreateScope();
+    await Fixtures.Seed(scope.ServiceProvider.GetRequiredService<WorkDb>());
+    app.MapPost("/test/{id}", async (string id, HttpContext ctx) =>
+    {
+        if (!ctx.Request.Headers.ContainsKey("X-Work")) return Results.BadRequest();
+        var identity = new ClaimsIdentity(new[] { new Claim("sub", id) }, "Cookies");
+        await ctx.SignInAsync("Cookies", new ClaimsPrincipal(identity));
+        return Results.Ok();
+    });
+}
+else if (issuer != null)
+    app.MapGet("/login", () => Results.Challenge(new AuthenticationProperties { RedirectUri = "/" }, new[] { "oidc" }));
+else
+    app.MapGet("/login", () => Results.Problem("Configure OIDC before signing in.", statusCode: 503));
+
+WorkApi.Map(app, test ? "fixture" : issuer);
 app.Run();
 
-public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options) { }
