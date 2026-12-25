@@ -54,11 +54,13 @@ const assert = require('node:assert/strict');
     for (const [metric,count] of Object.entries({Open:4,Blocked:2,Overdue:2,Unassigned:2,Done:1})) {
       const button=page.locator('.metrics button').filter({hasText:metric});
       await button.click();
+      await page.getByRole('heading',{name:metric+' · '+count,exact:true}).waitFor();
       assert.equal(Number(await button.locator('b').innerText()),count,metric);
       assert.equal(await page.locator('.report').count(),count,metric);
     }
     await page.getByLabel('Report project').selectOption(work.areas.find(a=>a.productId===product.id).id);
     await page.locator('.metrics button').filter({hasText:'Open'}).click();
+    await page.getByRole('heading',{name:'Open · 1',exact:true}).waitFor();
     assert.equal(await page.locator('.report').count(),1);
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });
