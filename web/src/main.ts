@@ -9,12 +9,15 @@ interface Person { active:boolean; id:string; teamId:string; name:string; role:s
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Ticket {
+  startDate?:string|null; estimateMinutes?:number|null;
   parentId?:string|null; sprintId?:string|null; milestoneId?:string|null; rank?:number;
   blocker?:string|null; reason?:string|null; id?:string; teamId:string; areaId:string; title:string; description:string;
   kind:string; priority:string; status:string; due:string|null; assignee:string|null; revision:number;
 }
 interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
 interface Work {
+  logs:{ticketId:string;memberId:string;day:string;minutes:number}[];
+  allocations:{memberId:string;monday:string;minutes:number}[];
   plans:Plan[]; today:string;
   alerts:{id:string;ticketId:string;kind:string}[];
   policies:{id:string;allowReopen:boolean;allowDirectApproval:boolean}[]; teams:Team[]; mine:string[]; members:Person[]; areas:Area[]; tickets:Ticket[] }
@@ -155,7 +158,7 @@ class WorkApp {
   }
   get recipients(){return this.people.filter(m=>m.active);}
   get tabs(){
-    const tabs=['Dashboard','My Tasks','List','Board','Planning','Reports','Inbox'];
+    const tabs=['Dashboard','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox'];
     if(this.adminTeams.length) tabs.push('Administration');
     return tabs;
   }
@@ -242,6 +245,80 @@ class WorkApp {
     }
     await this.post('tickets',{...t,status:stage,reason:null});
   }
+  query=''; byTeam=''; byArea=''; byOwner=''; byStage=''; byPriority=''; from=''; through=''; blockedOnly=false;
+  month=''; week=''; logDay=''; minutes:number|null=null; logId='';
+  get matches(){
+    const w=this.work(), words=this.query.toLowerCase().trim().split(/\s+/);
+    return w?.tickets.filter(t=>{
+      const a=w.areas.find(x=>x.id===t.areaId);
+      const text=[t.title,t.description,t.id,t.kind,t.blocker,this.label(t),
+        w.areas.find(x=>x.id===a?.productId)?.name,w.members.find(m=>m.id===t.assignee)?.name].join(' ').toLowerCase();
+      return words.every(word=>text.includes(word)) && (!this.byTeam||t.teamId===this.byTeam)
+        && (!this.byArea||t.areaId===this.byArea||a?.productId===this.byArea)
+        && (!this.byOwner||(t.assignee??'none')===this.byOwner) && (!this.byStage||t.status===this.byStage)
+        && (!this.byPriority||t.priority===this.byPriority) && (!this.blockedOnly||t.blocker)
+        && (!this.from||(t.due&&t.due>=this.from)) && (!this.through||(t.due&&t.due<=this.through));
+    }).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))??[];
+  }
+  clearSearch(){
+    this.query=this.byTeam=this.byArea=this.byOwner=this.byStage=this.byPriority=this.from=this.through='';
+    this.blockedOnly=false;
+  }
+  shift(day:string,n:number){
+    const d=new Date(day+'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate()+n);
+    return d.toISOString().slice(0,10);
+  }
+  monday(day:string){return this.shift(day,-((new Date(day+'T00:00:00Z').getUTCDay()+6)%7));}
+  get days(){
+    const start=this.month+'-01';
+    const d=new Date(start+'T00:00:00Z');
+    d.setUTCMonth(d.getUTCMonth()+1,0);
+    return Array.from({length:d.getUTCDate()},(_,i)=>this.shift(start,i));
+  }
+  teamNameFor(id:string){return this.work()?.teams.find(t=>t.id===id)?.name;}
+  weekday(day:string){return (new Date(day+'T00:00:00Z').getUTCDay()+6)%7+1;}
+  get calendar(){
+    const tickets=this.matches;
+    return this.days.map(day=>({day,items:tickets.filter(t=>t.due===day)}));
+  }
+  get bars(){
+    const days=this.days;
+    return this.matches.filter(t=>t.due && t.due>=days[0] && (t.startDate||t.due)<=days[days.length-1])
+      .map(t=>{
+        const left=Math.max(0,days.indexOf(t.startDate||t.due!));
+        const end=days.indexOf(t.due!);
+        return {t,left:100*left/days.length,width:100*((end<0?days.length:end)-left)/days.length};
+      });
+  }
+  entries(t:Ticket){return this.work()?.logs.filter(l=>l.ticketId===t.id)??[];}
+  spent(t:Ticket){return this.entries(t).reduce((sum,l)=>sum+l.minutes,0);}
+  hours(n:number){return +(n/60).toFixed(2);}
+  get capacity(){
+    const w=this.work()!, end=this.shift(this.week,6);
+    return w.members.filter(m=>m.active && m.role!=='Viewer' && (!this.byTeam||this.byTeam===m.teamId))
+      .map(m=>{
+        const open=w.tickets.filter(t=>t.status!=='Done'&&t.assignee===m.id);
+        const due=open.filter(t=>t.due&&t.due>=this.week&&t.due<=end);
+        const remaining=due.reduce((n,t)=>n+Math.max(0,(t.estimateMinutes??0)-this.spent(t)),0);
+        const logged=w.logs.filter(l=>l.memberId===m.id&&l.day>=this.week&&l.day<=end).reduce((n,l)=>n+l.minutes,0);
+        const limit=w.allocations.find(a=>a.memberId===m.id&&a.monday===this.week)?.minutes;
+        return {m,team:w.teams.find(t=>t.id===m.teamId)?.name,remaining,logged,limit,
+          load:remaining+logged,missing:open.filter(t=>!t.due||!t.estimateMinutes).length,
+          admin:w.members.some(p=>p.teamId===m.teamId&&w.mine.includes(p.id)&&['Admin','Lead'].includes(p.role))};
+      });
+  }
+  async record(t:Ticket){
+    if(this.busy())return;
+    this.busy.set(true);
+    try{
+      const r=await fetch('/api/time',{method:'POST',headers:{'Content-Type':'application/json','X-Work':'1'},
+        body:JSON.stringify({id:this.logId,ticketId:t.id,day:this.logDay,minutes:this.minutes})});
+      if(!r.ok){this.message.set('Check the date, daily total and task access.');return;}
+      this.logId=crypto.randomUUID();this.minutes=null;await this.refresh();
+    }catch{this.message.set('Unable to confirm entry. Retry without changing the values.');}
+    finally{this.busy.set(false);}
+  }
   constructor() {
     this.hub.on('InboxChanged',()=>void this.refresh(true));
     this.hub.onreconnecting(()=>this.live.set(false));
@@ -268,6 +345,8 @@ class WorkApp {
       const updated:Work=await r.json();
       if(seq!==this.sequence)return;
       if(this.draft && !updated.teams.some(t=>t.id===this.draft?.teamId))this.draft=null;
+      if(!this.month)this.month=updated.today.slice(0,7);
+      if(!this.week)this.week=this.monday(updated.today);
       this.work.set(updated);
       if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
       if (!this.work()?.teams.some(t=>t.id===this.team)) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
@@ -287,6 +366,7 @@ class WorkApp {
   }
   createArea() { void this.post('areas',{name:this.name, kind:this.kind, teams:[this.team], productId:this.kind === 'Project' ? this.parent : null}); }
   async edit(t?:Ticket) {
+    this.logDay=this.work()?.today??'';this.logId=crypto.randomUUID();this.minutes=null;
     this.message.set("");
     this.history.set([]); this.notes.set([]);
     this.comment=''; this.mention=null; this.file=null; this.noteId=crypto.randomUUID();

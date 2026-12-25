@@ -167,3 +167,20 @@ lead("api/tickets", dict(base, sprintId=None, assignee=member_id), 400)
 lead(path, dict(pause, previousActive=False, active=True, role="Viewer"), 204)
 assert user("api/work")["mine"] == [member_id]
 lead("api/members/" + work["mine"][0] + "/access", pause, 403)
+
+# Effort, scheduling and team isolation
+capacity = dict(memberId=developer(a), monday="2026-12-21", minutes=1800)
+dev("api/capacity", capacity, 404)
+other("api/capacity", capacity, 404)
+lead("api/capacity", dict(capacity, monday="2026-12-22"), 400)
+lead("api/capacity", capacity, 204)
+lead("api/tickets", dict(current, revision=4, startDate="2021-01-01"), 400)
+log = dict(id=str(uuid.uuid4()), ticketId=root["id"], day="2026-01-05", minutes=75)
+reader("api/time", log, 403)
+other("api/time", log, 404)
+dev("api/time", log, 204)
+dev("api/time", log, 204)
+dev("api/time", dict(log, minutes=80), 409)
+dev("api/time", dict(log, id=str(uuid.uuid4()), minutes=1440), 400)
+assert len(dev("api/work")["logs"]) == 1
+assert not other("api/work")["logs"] and not other("api/work")["allocations"]

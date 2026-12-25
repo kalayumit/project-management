@@ -24,6 +24,7 @@ public static partial class WorkApi
         });
         Collaboration(api);
         MapPlans(api);
+        MapEffort(api);
         api.MapPost("/members/{id:guid}/access", ChangeAccess);
         api.MapPost("/teams", async Task<IResult> (Team team, WorkDb db, HttpContext ctx) =>
         {
@@ -65,6 +66,10 @@ public static partial class WorkApi
             return Results.Ok(new {
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
                     app.Configuration["WorkspaceZone"] ?? "Africa/Addis_Ababa")),
+                allocations = await db.Allocations.Where(a => db.Members.Any(m =>
+                    m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
+                logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
+                    t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
                 plans = await db.Plans.Where(p => ids.Contains(p.TeamId)).OrderBy(p => p.Start).ToListAsync(),
                 policies = await db.Policies.Where(p => ids.Contains(p.Id)).ToListAsync(),
                 alerts = await db.Alerts.Where(a => !a.Seen && db.Members.Any(m =>
@@ -140,6 +145,8 @@ public static partial class WorkApi
             || (input.Assignee == null && input.Status != "Backlog")) return Results.BadRequest();
         if (input.Assignee != null && !await db.Members.AnyAsync(m => m.Active && m.Id == input.Assignee
             && m.TeamId == input.TeamId && m.Role != "Viewer")) return Results.BadRequest();
+        if (input.EstimateMinutes is < 1 or > 1000000 || input.StartDate > input.Due)
+            return Results.BadRequest();
         if (!await ValidPlan(db, actor, input, old)) return Results.BadRequest();
         if (!Flow.Valid(old?.Status, input, await db.Policies.FindAsync(input.TeamId)))
             return Results.BadRequest();

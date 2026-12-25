@@ -54,3 +54,15 @@ My Tasks remains the landing view. Dashboard summarizes every accessible task, i
 Open a task to review details, discussion and history in the side drawer. Escape closes the drawer and discards unsaved edits. Drag cards between workflow columns or use the Status selector for keyboard and touch input. Moves requiring a reason, owner or blocker resolution open the drawer. Invalid transitions do not save.
 
 SignalR uses the signed-in session at /live/inbox. An assignment or mention sends a refresh signal to the recipient after commit. The client fetches the authorized workspace again. Live indicates a connected hub. Periodic sync checks every 30 seconds while visible and retries the connection. The current pilot assumes one application instance.
+
+## Search and scheduling
+
+Type in the header to search accessible tasks by title, task UUID, description, blocker, type, team, area or assignee. Every word must match. Filters intersect and follow you between Search, Calendar and Gantt. Selecting a product includes linked projects. Date bounds include both endpoints and apply to deadlines.
+
+Calendar places tasks on their due dates. Gantt displays an inclusive span from start to deadline, clipped to the selected month. A missing start becomes a one-day marker. Tasks without deadlines remain searchable. Open a result, date entry or bar to edit the task.
+
+## Time and capacity
+
+Estimates and manual entries use whole minutes. Save estimates in the task editor. Logging time is separate from saving the task. Leads can record their own time on team tasks. Members can record their own time on assigned tasks. Entries are append-only. The daily limit is 1,440 minutes per team membership. The pilot does not consolidate limits across teams.
+
+Select a date in Capacity to see its Monday–Sunday week. Leads and admins set available minutes for each active contributor on their team. Unset means no comparison is available. Zero represents no availability. Weekly load adds the member’s time recorded that week to outstanding estimates on open tasks assigned to that membership and due that week. Remaining effort is the estimate less all time recorded on that task, floored at zero. Done tasks contribute only recorded hours. Work is not spread across multiple weeks. Review missing estimates and undated work before using totals for planning. Team allocations for a shared contributor must be coordinated by the leads.

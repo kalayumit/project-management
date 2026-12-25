@@ -1,6 +1,7 @@
 <main [class.shell]="work()">
 <header class="mast"><strong><span class="mark" aria-hidden="true">✓</span> Project Management</strong>
-@if (work()) { <div class="session"><span [class.online]="live()">{{live()?'Live':'Periodic sync'}}</span><button (click)="post('logout',{})">Sign out</button></div> }
+@if (work()) { <input class="global" type="search" aria-label="Global task search" placeholder="Search tasks across teams" [(ngModel)]="query" (input)="view='Search'" (keydown.enter)="view='Search'">
+<div class="session"><span [class.online]="live()">{{live()?'Live':'Periodic sync'}}</span><button (click)="post('logout',{})">Sign out</button></div> }
 </header>
 @if(!work()){<p role="status">{{message()}}</p>}
 @if (work(); as w) {
@@ -10,7 +11,53 @@
 <button (click)="draft=null;refresh()">Refresh</button></nav>
 <div class="content">
 @if(!draft && message()){<p role="status">{{message()}}</p>}
-@if(view==='Dashboard'){
+@if(view==='Search'||view==='Calendar'||view==='Gantt'){
+<header><h2>{{view}} · {{matches.length}} matches</h2>
+@if(view!=='Search'){<label>Month<input type="month" aria-label="Schedule month" [ngModel]="month" (ngModelChange)="month=$event||w.today.slice(0,7)"></label>}</header>
+<section class="panel filters">
+<label>Team<select [(ngModel)]="byTeam"><option value="">All teams</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<label>Product or project<select [(ngModel)]="byArea"><option value="">All areas</option>@for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
+<label>Owner<select [(ngModel)]="byOwner"><option value="">Anyone</option><option value="none">Unassigned</option>@for(m of w.members;track m.id){<option [value]="m.id">{{m.name}} · {{teamNameFor(m.teamId)}}</option>}</select></label>
+<label>Stage<select [(ngModel)]="byStage"><option value="">All stages</option>@for(s of stages;track s){<option>{{s}}</option>}</select></label>
+<label>Priority<select aria-label="Search priority" [(ngModel)]="byPriority"><option value="">All priorities</option><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
+<label>Due from<input type="date" [(ngModel)]="from"></label><label>Due through<input type="date" [(ngModel)]="through"></label>
+<label><input type="checkbox" [(ngModel)]="blockedOnly">Blocked only</label>
+<button (click)="clearSearch()">Clear filters</button></section>
+@if(view==='Search'){
+@for(t of matches;track t.id){<button class="row hit" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.status}}</span><span>{{t.priority}}</span><span>{{t.due||'Undated'}}</span></button>}
+@empty{<p>No matching tasks.</p>}
+} @else if(view==='Calendar'){
+<p>Deadlines in {{month}} · Undated tasks appear in Search.</p>
+<div class="scroll"><div class="calendar">
+@for(day of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];track day){<b>{{day}}</b>}
+@for(cell of calendar;track cell.day){
+<div [style.grid-column-start]="$first ? weekday(cell.day) : null" [class.today]="cell.day===w.today">
+<strong>{{cell.day.slice(8)}}</strong>
+@for(t of cell.items;track t.id){<button (click)="edit(t)">{{t.title}}</button>}</div>}
+</div></div>
+} @else {
+<p>Start through deadline · A single day marks a deadline without a start date.</p>
+<div class="scroll"><div class="timeline">
+<div class="axis"><b>{{month}}</b><div>@for(day of days;track day){<small>{{day.slice(8)}}</small>}</div></div>
+@for(b of bars;track b.t.id){<button class="bar" (click)="edit(b.t)"><span>{{b.t.title}}<small>{{b.t.startDate||b.t.due}} – {{b.t.due}}</small></span>
+<span class="track"><i [style.left.%]="b.left" [style.width.%]="b.width" [class.finished]="b.t.status==='Done'"></i></span></button>}
+@empty{<p>No matching tasks scheduled this month.</p>}</div></div>}
+} @else if(view==='Capacity'){
+<h2>Weekly capacity</h2>
+<section><label>Week containing<input type="date" aria-label="Capacity week" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
+<label>Team<select [(ngModel)]="byTeam"><option value="">All teams</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
+<p>{{week}} – {{shift(week,6)}} · Hours logged this week plus remaining estimates due this week. Capacity is set per team membership.</p>
+@for(c of capacity;track week + c.m.id){
+<section class="panel allocation">
+<div><b>{{c.m.name}} · {{c.team}}</b><small>{{hours(c.logged)}} h logged · {{hours(c.remaining)}} h remaining</small>
+@if(c.missing){<small>{{c.missing}} open tasks missing estimate or deadline</small>}</div>
+<div><strong>{{hours(c.load)}} h / {{c.limit===undefined?'Unset':hours(c.limit)+' h'}}</strong>
+@if(c.limit!==undefined){<progress [max]="c.limit||1" [value]="c.load" aria-label="Allocated workload"></progress>
+@if(c.load>c.limit){<em>{{hours(c.load-c.limit)}} h over capacity</em>}}</div>
+@if(c.admin){<label>Available minutes<input #limit type="number" min="0" max="10080" required [value]="c.limit??''"></label>
+<button (click)="limit.reportValidity() && post('capacity',{memberId:c.m.id,monday:week,minutes:limit.valueAsNumber})">Set capacity</button>}
+</section>}
+} @else if(view==='Dashboard'){
 <header><h2>Workspace overview</h2><small>{{w.today}} · {{w.teams.length}} teams</small></header>
 <div class="metrics">
 @for(m of metrics;track m){<button (click)="drill(m)">{{m}}<b>{{count(m)}}</b></button>}
@@ -185,6 +232,8 @@
 <label>Owner<select [disabled]="!lead" [(ngModel)]="d.assignee"><option [ngValue]="null">Unassigned</option>
 @for(m of people;track m.id){@if(m.active && m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>Status<select aria-label="Status" [(ngModel)]="d.status">@for(s of options;track s){<option [value]="s">{{s}}</option>}</select></label>
+<label>Start date<input type="date" [ngModel]="d.startDate" (ngModelChange)="d.startDate=$event||null"></label>
+<label>Estimate (minutes)<input type="number" min="1" max="1000000" [(ngModel)]="d.estimateMinutes"></label>
 <label>Due date<input type="date" [ngModel]="d.due" (ngModelChange)="d.due=$event || null"></label>
 @if(lead){
 <label>Parent task<select [(ngModel)]="d.parentId"><option [ngValue]="null">None</option>
@@ -199,6 +248,12 @@
 <button class="primary" [disabled]="(needsReason && !d.reason?.trim()) || (d.status==='Done' && !!d.blocker?.trim()) || !d.title.trim() || (!d.assignee && d.status!=='Backlog')" (click)="post('tickets',d)">Save</button>
 </section></fieldset>
 @if(d.id){
+<h3>Time tracked · {{spent(d)}} min</h3>
+@if(canMove(d)){
+<section><label>Work date<input type="date" [max]="w.today" [(ngModel)]="logDay"></label>
+<label>Minutes worked<input type="number" min="1" max="1440" [(ngModel)]="minutes"></label>
+<button [disabled]="busy()||!minutes||minutes<1||minutes>1440||!logDay||logDay>w.today" (click)="record(d)">Log time</button></section>}
+@for(l of entries(d);track $index){<small>{{l.day}} · {{person(l.memberId)}} · {{l.minutes}} min</small>}
 <h3 id="discussion">Discussion</h3>
 @for(n of notes();track n.id){
 <p><b>{{person(n.author)}}</b> {{n.at}} @if(n.mention){<strong> · {{person(n.mention)}}</strong>}<br>{{n.body}}
