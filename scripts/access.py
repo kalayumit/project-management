@@ -130,3 +130,22 @@ assert reviewer("api/work")["teams"]
 subprocess.run(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
                 "-v","ON_ERROR_STOP=1","-c", """DELETE FROM "Members" WHERE "Subject"='reviewer'"""],check=True)
 reviewer("api/work", status=403)
+
+# Two writers use the same revision. Exactly one change may commit.
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+race = Barrier(2)
+current = next(t for t in lead("api/work")["tickets"] if t["id"] == root["id"])
+def write(rank):
+    session = client("lead")
+    race.wait(timeout=10)
+    try:
+        session("api/tickets", dict(current, rank=rank))
+        return 200
+    except AssertionError as error:
+        if error.args[0][1] != 409:
+            raise
+        return 409
+with ThreadPoolExecutor(max_workers=2) as pool:
+    assert sorted(pool.map(write, [11,12])) == [200,409]
+assert len(lead("api/tickets/" + root["id"] + "/history")) == 4

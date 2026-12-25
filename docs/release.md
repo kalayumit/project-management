@@ -8,7 +8,7 @@ Reports use the signed-in member's visible tickets. Team, product, project and p
 
 ## Automated checks
 
-Use the disposable environment in pilot.md. The API tests exercise simultaneous use of stale revisions, denied access after membership removal, cross-team assignments, planning and sprint close. Chrome checks the board, inbox, date filter, planning list and report totals against drill-down rows. CI also restores a PostgreSQL dump into a separate database, compares every public table's contents and rolls back a transactional schema change. This does not exercise application image rollback.
+Use the disposable environment in pilot.md. The API tests exercise simultaneous use of stale revisions, denied access after membership removal, cross-team assignments, planning and sprint close. Chrome checks the board, inbox, date filter, planning list and report totals against drill-down rows. CI also restores a PostgreSQL dump into a separate database, compares every public table's contents and rolls back a transactional schema change. A second rehearsal builds the previous PR #3 image from a pinned commit, upgrades a disposable database, verifies test login is disabled in production mode and boots the previous image against a restored pre-upgrade copy. The pinned baseline must be updated when the release baseline changes.
 
 ## Staging gates still open
 
