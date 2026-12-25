@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 interface Team { id:string; name:string; workspace:string }
-interface Person { id:string; teamId:string; name:string; role:string }
+interface Person { active:boolean; id:string; teamId:string; name:string; role:string }
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Ticket {
@@ -137,6 +137,43 @@ class WorkApp {
     await this.post('plans/'+this.sprint+'/close',{nextId:this.nextId});
     this.nextId=null;
   }
+  adminTeam=''; teamName=''; memberName=''; subject=''; accessRole='Member'; search='';
+  busy=signal(false);
+  get adminTeams(){
+    const w=this.work();
+    return w?.teams.filter(t=>w.members.some(m=>w.mine.includes(m.id)&&m.role==='Admin'&&m.teamId===t.id))??[];
+  }
+  get managed(){return this.adminTeams.find(t=>t.id===this.adminTeam)??this.adminTeams[0];}
+  get directory(){
+    return this.work()?.members.filter(m=>m.teamId===this.managed?.id &&
+      m.name.toLowerCase().includes(this.search.trim().toLowerCase()))??[];
+  }
+  get recipients(){return this.people.filter(m=>m.active);}
+  get tabs(){
+    const tabs=['My Tasks','List','Board','Planning','Reports','Inbox'];
+    if(this.adminTeams.length) tabs.push('Administration');
+    return tabs;
+  }
+  async manage(path:string, payload:unknown){
+    if(this.busy())return;
+    this.busy.set(true);
+    try{
+      const r=await fetch('/api/'+path,{method:'POST',headers:{'X-Work':'1','Content-Type':'application/json'},body:JSON.stringify(payload)});
+      if(!r.ok){
+        this.message.set(r.status===409 ? (path==='members'?'Already a member of this team.':'Membership changed. Refresh and retry.'):'Could not save. Check the fields and your access.');
+        return;
+      }
+      if(path==='teams'){this.adminTeam=(await r.json()).id;this.teamName='';}
+      this.memberName='';this.subject='';this.search='';this.accessRole='Member';
+      await this.refresh();
+      if(this.work())this.message.set('Changes saved.');
+    }catch{this.message.set('Connection interrupted. Refresh before retrying.');}
+    finally{this.busy.set(false);}
+  }
+  updateMember(m:Person,role:string,active:boolean){
+    if(active!==m.active&&!confirm((active?'Restore':'Suspend')+' team access for '+m.name+'?'))return;
+    void this.manage('members/'+m.id+'/access',{role,active,previousRole:m.role,previousActive:m.active});
+  }
   constructor() {
     void this.refresh();
     setInterval(()=>{ if(!document.hidden && !this.draft) void this.refresh(); },30000);
@@ -155,7 +192,8 @@ class WorkApp {
       const r = await fetch('/api/work');
       if (!r.ok) { this.work.set(null); this.message.set(r.status === 403 ? 'Ask your administrator for team access.' : 'Sign in to view your teams.'); return; }
       this.work.set(await r.json());
-      if (!this.team) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
+      if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
+      if (!this.work()?.teams.some(t=>t.id===this.team)) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
       this.message.set('');
     } catch { this.message.set('Unable to connect.'); }
   }

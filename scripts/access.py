@@ -149,3 +149,21 @@ def write(rank):
 with ThreadPoolExecutor(max_workers=2) as pool:
     assert sorted(pool.map(write, [11,12])) == [200,409]
 assert len(lead("api/tickets/" + root["id"] + "/history")) == 4
+
+# Membership administration must respect team boundaries and current sessions.
+new = dict(teamId=a, name="Pilot user", subject="pilot-user", role="Member")
+member_id = lead("api/members", new)
+user = client("pilot-user")
+assert user("api/work")["mine"] == [member_id]
+path = "api/members/" + member_id + "/access"
+pause = dict(role="Member", active=False, previousRole="Member", previousActive=True)
+other(path, pause, 404)
+dev(path, pause, 404)
+lead(path, dict(pause, role="Admin"), 400)
+lead(path, pause, 204)
+user("api/work", status=403)
+lead(path, pause, 409)
+lead("api/tickets", dict(base, sprintId=None, assignee=member_id), 400)
+lead(path, dict(pause, previousActive=False, active=True, role="Viewer"), 204)
+assert user("api/work")["mine"] == [member_id]
+lead("api/members/" + work["mine"][0] + "/access", pause, 403)
