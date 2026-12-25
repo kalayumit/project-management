@@ -2,7 +2,9 @@
 
 ## Implementation plan for the internal pilot
 
-**Status** • Planning. The checkboxes track delivery. No application features have shipped.
+[Run the development environment and review architecture decisions](docs/foundation.md)
+
+**Status** • Engineering setup. The checkboxes track delivery. No application features have shipped.
 
 Our first users are software teams working across several products and projects. A developer should see all their assignments in one place. A lead should be able to identify overdue, blocked and unassigned work without collecting separate team reports.
 

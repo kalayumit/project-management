@@ -1,0 +1,9 @@
+**
+!api/
+!api/**
+!web/
+!web/**
+**/bin
+**/obj
+**/node_modules
+**/dist
