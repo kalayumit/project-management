@@ -2,3 +2,5 @@ services:
   app:
     environment:
       ASPNETCORE_ENVIRONMENT: IntegrationTest
+      GitHub__Secret: disposable-test-key
+      GitHub__Repository: example/pilot

@@ -7,6 +7,8 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
     public DbSet<FieldSpec> Fields => Set<FieldSpec>();
     public DbSet<Rules> Rules => Set<Rules>();
     public DbSet<PersonalView> Views => Set<PersonalView>();
+    public DbSet<Delivery> Deliveries => Set<Delivery>();
+    public DbSet<CodeLink> CodeLinks => Set<CodeLink>();
     public DbSet<Plan> Plans => Set<Plan>();
     protected override void OnModelCreating(ModelBuilder model) =>
         model.Entity<Allocation>().HasKey(a => new { a.MemberId, a.Monday });
@@ -33,6 +35,7 @@ public record Ticket(Guid Id, Guid AreaId, Guid TeamId, string Kind, string Titl
     string? Blocker, DateTimeOffset? BlockedAt, string? Reason, Guid? ParentId, Guid? SprintId, Guid? MilestoneId, int Rank, DateOnly? StartDate, int? EstimateMinutes,
     Guid[]? Requires, int? RepeatDays, string? Extras)
 {
+    public Guid? ReleaseId { get; init; }
     public Guid? PreviousId { get; init; }
 }
 public record Change(Guid Id, Guid TicketId, Guid Actor, DateTimeOffset At, int Revision, string Snapshot);

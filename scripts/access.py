@@ -220,3 +220,50 @@ view=lead("api/work")["views"][0]
 assert not dev("api/work")["views"]
 dev("api/views/"+view["id"]+"/remove",{},404)
 lead("api/views/"+view["id"]+"/remove",{},204)
+
+# Release readiness and issue ownership
+delivery=dict(teamId=a,areaId=area["id"],kind="Release",name="v1.0",state="Planned",
+              severity="Medium",owner=developer(a),target="2027-01-01",notes="Pilot")
+dev("api/delivery",delivery,403)
+version=lead("api/delivery",delivery)
+lead("api/delivery",delivery,409)
+issue=lead("api/delivery",dict(delivery,kind="Issue",name="Missing field",state="Open"))
+lead("api/delivery",dict(issue,state="Resolved"))
+lead("api/delivery",dict(delivery,kind="Risk",name="Schedule",state="Open",owner=developer(b)),400)
+lead("api/delivery",dict(delivery,kind="Risk",name="Schedule",state="Open",severity="High"))
+assert not other("api/work")["deliveries"]
+ready=lead("api/delivery",dict(version,state="Ready"))
+pending=lead("api/tickets",dict(copies[0],releaseId=version["id"]))
+lead("api/delivery",dict(ready,state="Released"),409)
+lead("api/tickets",dict(pending,releaseId=None))
+lead("api/tickets",dict(one,releaseId=version["id"]))
+lead("api/delivery",dict(ready,state="Released"))
+other("api/teams/"+a+"/metrics",status=404)
+assert any(p["closed"] and p["completed"]==1 for p in lead("api/teams/"+a+"/metrics"))
+import hmac, hashlib
+def hook(event,payload,status=204,key=b"disposable-test-key"):
+    data=json.dumps(payload).encode()
+    signature=hmac.new(key,data,hashlib.sha256).hexdigest()
+    req=Request("http://127.0.0.1:8080/hooks/github",data,{"Content-Type":"application/json",
+        "X-GitHub-Event":event,"X-Hub-Signature-256":"sha256="+signature})
+    try:
+        response=build_opener().open(req,timeout=10)
+    except HTTPError as e:
+        response=e
+    assert response.code==status,(response.code,response.read()[:300])
+alpha=next(t["id"] for t in work["teams"] if t["name"]=="Alpha")
+code_area=lead("api/areas",dict(name="Code demo",kind="Project",teams=[alpha]))
+target=lead("api/tickets",dict(item,areaId=code_area["id"],teamId=alpha,assignee=developer(alpha),title="Code demo"))
+ref="PM:"+target["id"]
+repo=dict(full_name="example/pilot")
+push=dict(repository=repo,commits=[dict(id="a"*40,message="Change "+ref,timestamp="2026-01-01T00:00:00Z")])
+hook("push",push,401,b"invalid")
+hook("push",dict(push,repository=dict(full_name="other/repo")),403)
+hook("push",push)
+hook("push",push)
+pr=dict(number=12,merged=False,state="open",title="Fix",body=ref,updated_at="2026-01-01T00:00:00Z")
+for snapshot in [pr,dict(pr,merged=True,updated_at="2026-01-02T00:00:00Z"),pr]:
+    hook("pull_request",dict(repository=repo,pull_request=snapshot))
+path="api/tickets/"+target["id"]+"/code"
+assert sorted(x["state"] for x in dev(path))==["Committed","Merged"]
+other(path,status=404)

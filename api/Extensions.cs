@@ -119,7 +119,7 @@ public static partial class WorkApi
             await db.Tickets.AnyAsync(x=>x.PreviousId==t.Id)) return;
         var next=t with { Id=Guid.NewGuid(), PreviousId=t.Id, Status="Backlog", Revision=1,
             Due=t.Due?.AddDays(days), StartDate=t.StartDate?.AddDays(days), SprintId=null,
-            MilestoneId=null, ParentId=null, Requires=null, Reason=null, Blocker=null, BlockedAt=null };
+            ReleaseId=null, MilestoneId=null, ParentId=null, Requires=null, Reason=null, Blocker=null, BlockedAt=null };
         db.Tickets.Add(next);
         await db.SaveChangesAsync();
         db.Changes.Add(new Change(Guid.NewGuid(),next.Id,actor.Id,DateTimeOffset.UtcNow,1,
