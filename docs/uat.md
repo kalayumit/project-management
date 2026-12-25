@@ -27,6 +27,14 @@ Use two teams with a shared developer, one lead per team, a viewer, an administr
 | U08 | Lead reconciles open, blocked, overdue, unassigned and done totals | Every count matches its rows. Product totals include each linked project item once. |
 | U09 | Operations restores a copy and starts the preceding image | Login, sample history and files are intact. Record elapsed recovery time and data loss window. |
 
+## Governance and notifications
+
+| ID | Tester and action | Expected result |
+| --- | --- | --- |
+| U10 | Lead disables a shortcut and requires a reason on another transition. Test the form, board and direct request. | The server rejects the disabled path, missing reasons and disconnected designs. A concurrent publish prompts a reload. |
+| U11 | Admin restricts comments, time and completion. Delegate delivery on one team only. | Direct requests follow grants. An unrelated team cannot read the audit trail. The administrator can identify each change. |
+| U12 | Use an approved test mailbox with verified identity. Enable all options, assign a due task and mention the tester. Disable mail and repeat. | Assignment, mention and one deadline reminder arrive. New events after opt-out do not send email. In-app alerts still work. |
+
 ## Decision record
 
 - [ ] Both leads confirm the demonstration and name the teams for one delivery cycle.

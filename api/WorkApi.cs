@@ -125,6 +125,8 @@ public static partial class WorkApi
             }
             var area = a with { Id = Guid.NewGuid(), Archived = false, Teams = a.Teams.Distinct().ToArray() };
             db.Areas.Add(area);
+            foreach(var team in area.Teams)
+                Audit(db,Mine(ctx).Single(m=>m.TeamId==team),area.Kind+" created",area.Id,area.Name);
             await db.SaveChangesAsync();
             return Results.Ok(area);
         });
@@ -133,6 +135,8 @@ public static partial class WorkApi
             var area = await db.Areas.FindAsync(id);
             if (area == null || area.Teams.Except(Mine(ctx).Where(Lead).Select(m => m.TeamId)).Any())
                 return Results.NotFound();
+            foreach(var team in area.Teams)
+                Audit(db,Mine(ctx).Single(m=>m.TeamId==team),area.Kind+" archived",area.Id,area.Name);
             db.Entry(area).CurrentValues.SetValues(area with { Archived = true });
             await db.SaveChangesAsync();
             return Results.NoContent();

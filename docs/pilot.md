@@ -90,3 +90,13 @@ The pilot supports one repository and one team. Leave the three optional variabl
 A repository administrator must configure the same webhook secret, JSON payloads, SSL verification and push and pull_request events. Put PM: followed directly by the task UUID in a commit message or PR title or body. A signed event links the commit or PR in the task drawer. Only reference tasks whose team is permitted to see the linked repository metadata. The app stores the first line, link, state and event time. It never changes workflow status from a webhook. Payloads are limited to 5 MiB and 500 distinct links. No historical import is performed.
 
 For acceptance, push a test commit with a task reference, open and merge a referenced PR, then verify its state in the drawer after reopening. Redeliver an event and confirm a single link. Verify unrelated teams cannot open the task. CI uses synthetic signed deliveries only.
+
+## Governance and notification setup
+
+Use Workflow to publish a team transition matrix. Admins and leads can edit the six existing stages’ connections. Off forbids a move, Allow permits it and Reason requires a transition note. Every stage must be reachable from Backlog and have a path to Done. Existing ownership, blocker and dependency rules still apply. Until first publication the original workflow policy applies.
+
+Under Administration, expand Permissions for a member or lead. Comments, time logging and completion can be restricted. Members may receive delivery register access. Leads retain delivery access. Viewers remain read-only. Only team admins can load that team's latest 200 audit events. Task revision history remains available in each task drawer.
+
+Email is opt-in per team. The identity provider must include email and email_verified in the ID token. The server ignores submitted destination addresses. Supply Mail__Host, Mail__Port, Mail__From and Mail__AppUrl with the internal HTTPS URL. Use Mail__User and Mail__Password if required. Use STARTTLS in the pilot. Leave the host unset to disable the worker. The disposable test stack uses Mailpit on loopback port 18025.
+
+Notification scans run every minute in the pilot. A reminder is sent once per membership, task and deadline when the open task falls within the selected 0–14 day window. Updating preferences starts a new eligibility window for assignment and mention alerts. Sign in again and save preferences after a verified address changes. Use a single replica. See [readiness assessment](readiness.md).

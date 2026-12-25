@@ -29,7 +29,7 @@ public static partial class WorkApi
             return Results.Conflict();
         Audit(db,Mine(ctx).Single(m=>m.TeamId==team),"Access changed",id,
             $"{current.Role} active={current.Active} to {input.Role} active={input.Active}");
-        db.Entry(current).CurrentValues.SetValues(current with { Role = input.Role, Active = input.Active });
+        db.Entry(current).CurrentValues.SetValues(current with { Role = input.Role, Active = input.Active, CanDelivery = current.Role==input.Role && current.CanDelivery });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Results.NoContent();
