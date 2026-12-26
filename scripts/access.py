@@ -339,3 +339,18 @@ assert personal["revision"]==1 and personal["language"]=="am" and "subject" not 
 assert lead("api/work")["personal"] is None
 worker("api/profile",dict(profile_input,theme="System",revision=1),204)
 assert worker("api/work")["personal"]["revision"]==2
+
+# Only verified team managers can subscribe. A receipt suppresses repeat scans.
+worker("api/brief-subscriptions",dict(id=staff,enabled=True),403)
+sub=dict(id=work["mine"][0],enabled=True)
+lead("api/brief-subscriptions",sub,204)
+def reports():
+    return [m for m in mail() if m["Subject"].endswith("Weekly executive report")]
+for _ in range(15):
+    if reports(): break
+    time.sleep(1)
+time.sleep(3)
+assert len(reports())==1
+assert reports()[0]["To"][0]["Address"]=="demo@example.invalid"
+lead("api/brief-subscriptions",dict(sub,enabled=False),204)
+assert not lead("api/work")["subscriptions"]

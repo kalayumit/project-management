@@ -50,7 +50,10 @@ interface Objective {
   reviewers:string[];state:string;feedback:string;step:number;revision:number;
 }
 interface Budget {teamId:string;areaId:string;amount:number;rate:number;revision:number}
+interface PageNote {pageId?:string;teamId:string;areaId:string;title:string;body:string;revision:number;author?:string;at?:string}
+interface ProjectKit {id?:string;teamId:string;name:string;steps:string[];sequential:boolean;revision:number}
 interface Work {
+  pools:string[][];subscriptions:string[];pages:PageNote[];kits:ProjectKit[];
   briefs:{teamId:string;monday:string;generated:string;completed:number;logged:number;open:number;overdue:number;risks:number;pending:number;labor:number;other:number;conflicts:number}[];
   forecasts:{warningPercent:number;graceDays:number;teamId:string;areaId:string;originalLabor:number;originalOther:number;originalFinish:string;other:number;finish:string;revision:number}[];
   expenses:{actor:string;state:string;reviewer:string|null;decision:string|null;id:string;areaId:string;teamId:string;amount:number;category:string;day:string;reference:string;voidReason:string|null}[];
@@ -294,8 +297,8 @@ class WorkApp {
   get groups(){
     const sections=[
       {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
-      {title:'Execution',items:['Timesheets','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
-      {title:'Insights',items:['Portfolio','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
+      {title:'Execution',items:['Timesheets','Knowledge','Templates','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
+      {title:'Insights',items:['Portfolio','Availability','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
     ];
     return sections.map(s=>({...s,items:s.items.filter(x=>this.tabs.includes(x))}));
@@ -314,6 +317,9 @@ class WorkApp {
     Delivery:'M5 22V3h15l-4 5 4 5H5',
     Meetings:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 15h5',
     Roadmap:'M3 4h8v4H3z M8 11h9v4H8z M14 18h7v3h-7z',
+    Availability:'M3 4h18v16H3z M3 10h18 M8 13v4 M16 13v4',
+    Knowledge:'M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3z M12 6v15',
+    Templates:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
     Timesheets:'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 6v6l4 3',
     'Weekly reports':'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h5',
     'Project controls':'M3 5h18M3 12h18M3 19h18M8 2v6M16 9v6M10 16v6',
@@ -352,8 +358,8 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
-    if(this.managedTeams.length)tabs.push('Budgets','Weekly reports','Project controls');
+    const tabs=['Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
+    if(this.managedTeams.length)tabs.push('Templates','Availability','Budgets','Weekly reports','Project controls');
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
     return tabs;
@@ -559,6 +565,39 @@ class WorkApp {
   code=signal<{title:string;url:string;state:string}[]>([]);
   trend=signal<SprintResult[]>([]);
   trendId=''; trendTeam=''; portfolioTeam='';
+  noteDraft:PageNote|null=null;
+  noteSearch='';
+  kitDraft:ProjectKit|null=null;
+  launchProduct:string|null=null;
+  get pages(){
+    const latest=new Map<string,PageNote>();
+    for(const p of this.work()!.pages){
+      if(p.teamId===this.team&&p.areaId===this.area&&p.revision>(latest.get(p.pageId!)?.revision??0))latest.set(p.pageId!,p);
+    }
+    return [...latest.values()].filter(p=>(p.title+' '+p.body).toLowerCase().includes(this.noteSearch.trim().toLowerCase()));
+  }
+  editPage(p?:PageNote){
+    this.noteDraft=p?{...p}:{teamId:this.team,areaId:this.area,title:'',body:'',revision:0};
+  }
+  get kits(){return this.work()!.kits.filter(k=>k.teamId===this.team);}
+  kitName(id:string){return this.templates.find(t=>t.id===id)?.name;}
+  editKit(k?:ProjectKit){
+    this.kitDraft=k?structuredClone(k):{teamId:this.team,name:'',steps:[],sequential:true,revision:0};
+  }
+  get poolRows(){
+    const w=this.work()!;
+    return w.pools.map(ids=>{
+      const entries=w.members.filter(m=>ids.includes(m.id)).map(m=>{
+        const capacity=w.allocations.find(a=>a.memberId===m.id&&a.monday===this.week)?.minutes;
+        const bookings=w.reservations.filter(r=>r.memberId===m.id&&r.monday===this.week&&r.minutes>0);
+        return {m,capacity,bookings,minutes:bookings.reduce((sum,b)=>sum+b.minutes,0)};
+      });
+      const minutes=entries.reduce((sum,e)=>sum+e.minutes,0);
+      const capacity=entries.reduce((sum,e)=>sum+(e.capacity??0),0);
+      return {entries,minutes,capacity,missing:entries.some(e=>e.capacity==null),
+        over:entries.some(e=>e.capacity!=null&&e.capacity<e.minutes)};
+    }).filter(p=>p.entries.length>1);
+  }
   reportMonday='';
   get reportWeeks(){return [...new Set(this.work()!.briefs.map(b=>b.monday))];}
   get selectedBriefs(){return this.work()!.briefs.filter(b=>b.monday===(this.reportMonday||this.reportWeeks[0]));}
@@ -837,7 +876,7 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
-    this.view=tab;this.budgetDraft=null;this.placement=null;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
+    this.view=tab;this.noteDraft=null;this.kitDraft=null;this.launchProduct=null;this.budgetDraft=null;this.placement=null;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
     if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
@@ -983,6 +1022,9 @@ class WorkApp {
       if (!r.ok) { this.message.set(r.status === 409 ? 'Work changed or was archived. Reload before editing.' : 'Unable to save. Check access and required fields.'); return; }
       if(path==='planning/cards')this.card=null;
       if(path==='budgets')this.budgetDraft=null;
+      if(path==='knowledge')this.noteDraft=null;
+      if(path==='kits')this.kitDraft=null;
+      if(path==='kits/create'){this.area=(await r.json()).id;this.view='List';this.sprint='';}
       if(path==='structure'){this.departmentName='';this.placement=null;}
       if(path==='meetings')this.meeting=null;
       if(path==='preferences'){await this.refresh();this.message.set('Email preferences saved.');return;}

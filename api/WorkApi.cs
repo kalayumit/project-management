@@ -35,6 +35,10 @@ public static partial class WorkApi
         api.MapPost("/budgets", SaveBudget);
         api.MapPost("/sheets", ChangeSheet);
         api.MapPost("/controls", SaveControl);
+        api.MapPost("/brief-subscriptions", SubscribeBrief);
+        api.MapPost("/knowledge", SavePage);
+        api.MapPost("/kits", SaveKit);
+        api.MapPost("/kits/create", LaunchKit);
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
@@ -120,6 +124,10 @@ public static partial class WorkApi
                     m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
                 logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
                     t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
+                subscriptions=await db.BriefSubscriptions.Where(s=>myIds.Contains(s.Id)&&s.Enabled).Select(s=>s.Id).ToListAsync(),
+                pools=await ResourcePools(db,leadIds),
+                pages=await db.KnowledgePages.Where(p=>ids.Contains(p.TeamId)).OrderByDescending(p=>p.At).ToListAsync(),
+                kits=await db.ProjectKits.Where(k=>leadIds.Contains(k.TeamId)).OrderBy(k=>k.Name).ToListAsync(),
                 briefs=await db.WeeklyBriefs.Where(x=>leadIds.Contains(x.TeamId)).OrderByDescending(x=>x.Monday).ToListAsync(),
                 forecasts=await db.Forecasts.Where(x=>leadIds.Contains(x.TeamId)).ToListAsync(),
                 expenses=await db.Expenses.Where(x=>leadIds.Contains(x.TeamId)).OrderByDescending(x=>x.Day).ToListAsync(),
