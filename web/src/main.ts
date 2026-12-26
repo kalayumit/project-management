@@ -2,7 +2,7 @@ import { am } from './am';
 
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
 import { ElementRef, ViewChild } from '@angular/core';
-import { Component, signal } from '@angular/core';
+import { Component, signal, inject, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
 
@@ -143,12 +143,14 @@ class WorkApp {
   waiting(t:Ticket){return (t.requires??[]).filter(id=>this.ticket(id)?.status!=='Done').length;}
   children(id:string){return this.tickets.filter(t=>t.parentId===id);}
   completed(items:Ticket[]){return items.filter(t=>t.status==='Done').length;}
+  private readonly changes=inject(ChangeDetectorRef);
   related(t:Ticket,child=false){
     this.closeTask();
     if(this.draft)return;
-    this.edit(child?undefined:t);
-    if(child)Object.assign(this.draft!,{parentId:t.id});
-    setTimeout(()=>document.querySelector<HTMLDialogElement>('dialog[open]')?.scrollTo(0,0));
+    // Tear down the previous form before binding controls to the related task.
+    this.changes.detectChanges();
+    void this.edit(child?undefined:t);
+    if(child && this.draft)Object.assign(this.draft,{parentId:t.id});
   }
   get scopeStats(){
     const open=this.backlog.filter(t=>t.status!=='Done');
