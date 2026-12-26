@@ -16,7 +16,9 @@ Run `docker compose -f compose.demo.yaml up --build -d` from the repository root
 
 [Pilot deployment and user acceptance tests](docs/uat.md)
 
-**Status** • Core implementation merged. Internal sign-in and pilot acceptance remain open.
+**Pilot decision pending.** Read the [implementation audit](docs/pilot-audit.md) and [deployment and acceptance checklist](docs/uat.md). Internal identity, staging recovery and both teams’ acceptance remain open.
+
+[Objectives and reviews](docs/objectives.md) · [Labor costs and weekly reporting](docs/labor-costs.md) · [Project knowledge and templates](docs/project-knowledge.md)
 
 Our first users are software teams working across several products and projects. A developer should see all their assignments in one place. A lead should be able to identify overdue, blocked and unassigned work without collecting separate team reports.
 
@@ -71,4 +73,4 @@ Compare weekly reporting minutes per lead with the PM-01 baseline. Track the sha
 
 For every implementation pull request, link the PM identifier, include positive and permission-denial tests where relevant, document setup or migration changes and provide verification steps. Mark a checkbox complete only after merge and verification.
 
-**Deferred until pilot feedback** • Custom workflows and work types, calendar view, email alerts, time tracking, capacity planning, GitHub synchronization, portfolio reporting, AI assistance and external customer onboarding.
+**Available for evaluation** • Team workflows, calendar and Gantt views, opt-in email, timesheets, portfolio reporting, GitHub activity links, project templates and discussions. The first pilot should prioritize the two-team task flow. AI assistance and external customer onboarding remain outside that pilot.

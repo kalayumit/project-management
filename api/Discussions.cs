@@ -36,6 +36,13 @@ public static partial class WorkApi
 {
     static void MapDiscussions(RouteGroupBuilder api)
     {
+        api.MapGet("/knowledge/{pageId:guid}/history",async Task<IResult>(Guid pageId,int before,WorkDb db,HttpContext ctx)=>{
+            if(before<1)return Results.BadRequest();
+            var ids=Mine(ctx).Select(m=>m.TeamId).ToArray();
+            var pages=db.KnowledgePages.AsNoTracking().Where(p=>p.PageId==pageId&&ids.Contains(p.TeamId));
+            if(!await pages.AnyAsync())return Results.NotFound();
+            return Results.Ok(await pages.Where(p=>p.Revision<before).OrderByDescending(p=>p.Revision).Take(10).ToListAsync());
+        });
         api.MapGet("/page-files/{id:guid}",async Task<IResult>(Guid id,WorkDb db,HttpContext ctx)=>{
             var ids=Mine(ctx).Select(m=>m.TeamId).ToArray();
             var file=await db.PageAssets.SingleOrDefaultAsync(f=>f.Id==id&&ids.Contains(f.TeamId));

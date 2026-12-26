@@ -1,4 +1,5 @@
 export const am:Record<string,string> = {
+  "Load older versions": "የቆዩ ስሪቶችን አሳይ",
   "Dashboard": "ዳሽቦርድ",
   "Portfolio": "የፕሮጀክቶች አጠቃላይ እይታ",
   "Delivery": "ርክክብ",

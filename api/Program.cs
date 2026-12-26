@@ -14,6 +14,7 @@ if(demo && new Npgsql.NpgsqlConnectionStringBuilder(builder.Configuration.GetCon
 var auth = builder.Services.AddAuthentication("Cookies").AddCookie(options =>
 {
     if(demo)options.Cookie.Name="Work.LocalDemo";
+    if(!test&&!demo)options.Cookie.SecurePolicy=CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
     options.SlidingExpiration = false;
@@ -47,6 +48,15 @@ using (var scope = app.Services.CreateScope())
 }
 
 if (migrateOnly) return;
+app.Use(async (ctx,next)=>{
+    var headers=ctx.Response.Headers;
+    headers["X-Content-Type-Options"]="nosniff";
+    headers["Referrer-Policy"]="same-origin";
+    headers["X-Frame-Options"]="DENY";
+    if(ctx.Request.Path.StartsWithSegments("/api")||ctx.Request.Path.StartsWithSegments("/live"))
+        headers.CacheControl="private, no-store";
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/health/live", () => Results.Ok());
@@ -55,6 +65,8 @@ app.MapGet("/health/ready", async (WorkDb db, CancellationToken token) =>
     try
     {
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM workspaces LIMIT 1", token);
+        if((await db.Database.GetPendingMigrationsAsync(token)).Any())return Results.StatusCode(503);
+        await db.KnowledgePages.AsNoTracking().Select(p=>p.AssetId).Take(1).ToListAsync(token);
         return Results.Ok(new { status = "ready" });
     }
     catch (System.Data.Common.DbException)

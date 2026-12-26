@@ -61,6 +61,15 @@ page_input=dict(teamId=a,areaId=project["id"],title="Setup",body="**Private**",f
 lead("api/knowledge",dict(page_input,filename="../guide.txt"),400)
 page_v1=lead("api/knowledge",page_input)
 other("api/page-files/"+page_v1["assetId"],status=404)
+page=page_v1
+for revision in range(2,14):
+    page=lead("api/knowledge",dict(page,body="Revision "+str(revision)))
+page_history="api/knowledge/"+page["pageId"]+"/history?before="
+other(page_history+"13",status=404)
+assert [v["revision"] for v in dev(page_history+"13")]==list(range(12,2,-1))
+assert [v["revision"] for v in dev(page_history+"3")]==[2,1]
+assert [v["revision"] for v in lead("api/work")["pages"] if v["pageId"]==page["pageId"]]==[13]
+assert page["assetId"]==page_v1["assetId"]
 assert not other("api/work")["pages"]
 thread=dict(teamId=a,areaId=project["id"],channel="Review",body="Ready?")
 reader("api/discussions",thread,403)
@@ -186,6 +195,8 @@ dev(path, pause, 404)
 lead(path, dict(pause, role="Admin"), 400)
 lead(path, pause, 204)
 user("api/work", status=403)
+user(page_history+"13",status=403)
+user("api/page-files/"+page_v1["assetId"],status=403)
 lead(path, pause, 409)
 lead("api/tickets", dict(base, sprintId=None, assignee=member_id), 400)
 lead(path, dict(pause, previousActive=False, active=True, role="Viewer"), 204)
