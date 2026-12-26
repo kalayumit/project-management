@@ -77,6 +77,39 @@
 <button class="primary" (click)="daysAhead.reportValidity() && post('preferences',{id:m.id,assignment:assigned.checked,mention:mentions.checked,reminder:dueSoon.checked,days:daysAhead.valueAsNumber})">{{tr('Save preferences')}}</button>
 </section>}}
 }
+} @else if(view==='Meetings'){
+<header><h2>{{tr('Meetings')}}</h2>
+<select aria-label="Meeting team" [(ngModel)]="team" (change)="meeting=null;sprint='';reset()">
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select>
+@if(lead){<button class="primary" [disabled]="!destinations.length" (click)="startMeeting()">{{tr('New meeting')}}</button>}</header>
+@if(meeting;as m){
+<section class="panel">
+<label>{{tr('Meeting title')}}<input maxlength="160" [(ngModel)]="m.name"></label>
+<label>{{tr('Meeting date')}}<input type="date" [(ngModel)]="m.day"></label>
+@if(!m.id){
+<label>{{tr('Product or project')}}<select [(ngModel)]="m.areaId">@for(a of destinations;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
+<label>{{tr('Occurrences')}}<input type="number" min="1" max="26" [(ngModel)]="m.count"></label>
+<label>{{tr('Interval in days')}}<input type="number" min="1" max="365" [(ngModel)]="m.intervalDays"></label>}
+<label>{{tr('Meeting notes')}}<textarea maxlength="4000" [(ngModel)]="m.notes"></textarea></label>
+<label>{{tr('Action items')}}<textarea maxlength="2000" [(ngModel)]="m.actions"></textarea></label>
+<small>{{tr('One task per line for this occurrence only.')}}</small>
+<button [disabled]="savingMeeting||!m.name.trim()||!m.day||!m.areaId" (click)="saveMeeting(m)">{{tr('Save meeting')}}</button>
+<button (click)="meeting=null">{{tr('Cancel')}}</button></section>}
+@for(m of w.meetings;track m.id){@if(m.teamId===team){
+<article class="panel" data-meeting><h3>{{m.day}} · {{m.name}}</h3><p>{{m.notes}}</p>
+@if(lead){<button (click)="startMeeting(m)">{{tr('Edit occurrence')}}</button>}
+@for(t of actionTasks(m.id);track t.id){<button class="row" (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>}
+</article>}}
+} @else if(view==='Roadmap'){
+<header><h2>{{tr('Roadmap')}}</h2><select aria-label="Roadmap area" [(ngModel)]="roadmapArea">
+<option value="">{{tr('All products and projects')}}</option>
+@for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></header>
+<h3>{{tr('Release targets and task deadlines')}}</h3>
+@for(item of timeline;track $index){
+<section class="panel" data-timeline><b>{{item.date||tr('Undated')}}</b><span>{{item.area}} · {{tr(item.kind)}}</span>
+@if(item.task;as task){<button (click)="edit(task)">{{item.name}}</button>}
+@else {<strong>{{item.name}} · {{item.linked}} {{tr('items')}}</strong>}
+<span>{{tr(item.state)}}</span></section>} @empty {<p>{{tr('No matching work.')}}</p>}
 } @else if(view==='Portfolio'){
 <header><h2>{{tr('Portfolio overview')}}</h2><select aria-label="Portfolio team" [(ngModel)]="portfolioTeam">
 <option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></header>
@@ -84,10 +117,12 @@
 <div>{{tr('Completed')}} <strong>{{o.done}} / {{o.total}} · {{o.percent}}%</strong><progress [value]="o.done" [max]="o.total||1"></progress></div>
 <div>{{tr('Overdue')}} <strong>{{o.late}}</strong></div><div>{{tr('Blocked')}} <strong>{{o.blocked}}</strong></div>
 <div>{{tr('Open risks')}} <strong>{{o.risks}}</strong></div><div>{{tr('Open issues')}} <strong>{{o.issues}}</strong></div></section>}
+<h3>{{tr('First completions by week (UTC)')}}</h3>
+@for(row of weeks;track row.day){<div class="velocity" data-week><span>{{row.day}}</span><progress [value]="row.total" [max]="maxWeek"></progress><strong>{{row.total}}</strong></div>}
 <p>{{tr('Direct assignments only · Linked projects have separate rows. Select an area to review its delivery register.')}}</p>
 <div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Product or project')}}</th><th>{{tr('Completed')}}</th><th>{{tr('Overdue')}}</th><th>{{tr('Blocked')}}</th><th>{{tr('Open risks')}}</th><th>{{tr('Open issues')}}</th><th>{{tr('Upcoming releases')}}</th></tr></thead>
 <tbody>@for(p of portfolio;track p.a.id){<tr>
-<td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
+<td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><strong>{{tr(p.late||p.blocked?'At risk':p.risks||p.issues?'Watch':p.total||p.releases?'On track':'No activity')}}</strong><small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
 <td>{{p.done}} / {{p.total}}<progress [max]="p.total||1" [value]="p.done" aria-label="Completion"></progress></td>
 <td>{{p.late}}</td><td>{{p.blocked}}</td><td>{{p.risks}}</td><td>{{p.issues}}</td><td>{{p.releases}}</td>
 </tr>}</tbody></table></div>
@@ -305,14 +340,17 @@
 <section><button (click)="startCard(null)">{{tr('New template')}}</button>
 @for(t of templates;track t.id){<button (click)="startCard(null,t)">{{tr('Edit')}} · {{t.name}}</button>}</section></details>}
 @if(current;as plan){
-@if(review;as r){<h3>{{tr('Sprint goal')}} · {{r.name}}</h3><p>{{tr('Retrospective')}} · {{r.body}}</p><p>{{tr('Follow-up actions')}} · {{r.actions}}</p>}
+@if(review;as r){<h3>{{tr('Sprint goal')}} · {{r.name}}</h3><p>{{tr('Retrospective')}} · {{r.body}}</p><p>{{tr('Follow-up actions')}} · {{r.actions}}</p>
+@for(t of actionTasks(r.id);track t.id){<button class="row" (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>}}
 @if(lead){<button (click)="startCard(plan.id,review)">{{tr('Edit sprint review')}}</button>}}
 @if(card;as k){
 @if(lead && k.teamId===team && (k.planId||'')===sprint){
 <section class="panel">
 <label>{{tr(k.planId?'Sprint goal':'Template title')}}<input maxlength="200" [(ngModel)]="k.name"></label>
 <label>{{tr(k.planId?'Retrospective':'Template description')}}<textarea maxlength="4000" [(ngModel)]="k.body"></textarea></label>
-@if(k.planId){<label>{{tr('Follow-up actions')}}<textarea maxlength="2000" [(ngModel)]="k.actions"></textarea></label>}
+@if(k.planId){<label>{{tr('Follow-up actions')}}<textarea maxlength="2000" [(ngModel)]="k.actions"></textarea></label>
+<label>{{tr('Create tasks in')}}<select [(ngModel)]="k.actionAreaId"><option [ngValue]="null">{{tr('Notes only')}}</option>
+@for(a of destinations;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>}
 @else {
 <label>{{tr('Type')}}<select [(ngModel)]="k.kind">@for(key of ['Task','Bug'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
 <label>{{tr('Priority')}}<select [(ngModel)]="k.priority">@for(key of ['Low','Normal','High','Urgent'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>

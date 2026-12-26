@@ -5,7 +5,11 @@ using System.Text.Json;
 
 // A null PlanId identifies a team task template. Sprint cards store goal, retrospective and actions.
 public record PlanningCard(Guid Id, Guid TeamId, Guid? PlanId, string Name, string Body,
-    string Actions, string Kind, string Priority, int? EstimateMinutes, int Revision);
+    string Actions, string Kind, string Priority, int? EstimateMinutes, int Revision)
+{
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public Guid? ActionAreaId { get; init; }
+}
 public record RankedItem(Guid Id, int Revision);
 public record BacklogOrder(Guid TeamId, RankedItem[] Items);
 
@@ -43,6 +47,8 @@ public static partial class WorkApi
         if(old==null ? input.Revision!=0 || input.Id!=Guid.Empty :
            old.PlanId!=input.PlanId || old.Revision!=input.Revision) return Results.Conflict();
         var card=input with {Id=old?.Id??Guid.NewGuid(),Name=input.Name.Trim(),Revision=input.Revision+1};
+        if(input.ActionAreaId is Guid area && (input.PlanId==null ||
+            !await ConvertActions(db,actor,area,card.Id,card.Name,card.Actions))) return Results.BadRequest();
         if(old==null) db.PlanningCards.Add(card);
         else db.Entry(old).CurrentValues.SetValues(card);
         Audit(db,actor,card.PlanId==null?"Template saved":"Sprint review saved",card.Id,card.Name);
