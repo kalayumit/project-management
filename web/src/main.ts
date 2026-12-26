@@ -1,3 +1,5 @@
+import { am } from './am';
+
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
 import { ElementRef, ViewChild } from '@angular/core';
 import { Component, signal } from '@angular/core';
@@ -26,7 +28,12 @@ interface Ticket {
   kind:string; priority:string; status:string; due:string|null; assignee:string|null; revision:number;
 }
 interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
+interface AccountProfile {
+  name:string; jobTitle:string; theme:string; language:string;
+  landing:string; compact:boolean; revision:number;
+}
 interface Work {
+  personal:AccountProfile|null;
   workspaces:Profile[]; editable:string[];
   mailReady:boolean;
   preferences:{id:string;assignment:boolean;mention:boolean;reminder:boolean;days:number}[];
@@ -188,18 +195,19 @@ class WorkApp {
   }
   get displayName(){
     const w=this.work();
-    return w?.members.find(m=>w.mine.includes(m.id))?.name??'';
+    return w?.personal?.name??w?.members.find(m=>w.mine.includes(m.id))?.name??'';
   }
   get groups(){
     const sections=[
       {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
       {title:'Execution',items:['List','Board','Planning','Calendar','Gantt','Delivery']},
       {title:'Insights',items:['Portfolio','Sprints','Capacity','Reports']},
-      {title:'Manage',items:['Workflow','Notifications','Administration','Settings']}
+      {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
     ];
     return sections.map(s=>({...s,items:s.items.filter(x=>this.tabs.includes(x))}));
   }
   icons:Record<string,string>={
+    Profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2z',
     Dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     'My Tasks':'M20 12v8H4V4h11 M8 11l4 4 9-10',
     Inbox:'M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5',
@@ -241,7 +249,7 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications'];
+    const tabs=['Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
     return tabs;
@@ -498,6 +506,7 @@ class WorkApp {
   }
   navigate(tab:string){
     this.view=tab;this.draft=null;this.entry=null;this.message.set('');
+    if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
     this.audit.set([]);
@@ -540,7 +549,59 @@ class WorkApp {
     if(r.ok && this.managed?.id===id)this.audit.set(await r.json());
   }
   adminLabel(id:string){return this.work()?.members.find(m=>m.id===id)?.name??id;}
+  account=signal<AccountProfile|null>(null);
+  systemDark=signal(matchMedia('(prefers-color-scheme: dark)').matches);
+  savingTask=signal(false);
+  private original='';
+  get dark(){
+    const theme=this.work()?.personal?.theme??'Light';
+    return theme==='Dark'||(theme==='System'&&this.systemDark());
+  }
+  tr(text:string){return this.work()?.personal?.language==='am'?(am[text]??text):text;}
+  resetAccount(){
+    this.account.set({...this.work()?.personal??{name:this.displayName,jobTitle:'',theme:'Light',language:'en',
+      landing:'Workspace',compact:false,revision:0}});
+  }
+  async saveAccount(p:AccountProfile){
+    if(this.busy())return;
+    this.busy.set(true);
+    try{
+      const r=await fetch('/api/profile',{method:'POST',headers:{'X-Work':'1','Content-Type':'application/json'},body:JSON.stringify(p)});
+      if(!r.ok){this.message.set(r.status===409?'Profile changed. Refresh and reload your profile.':'Check your profile fields.');return;}
+      await this.refresh();
+      this.resetAccount();this.message.set('Profile saved.');
+    }catch{this.message.set('Unable to confirm changes. Refresh before retrying.');}
+    finally{this.busy.set(false);}
+  }
+  get dirty(){return !!this.draft && (JSON.stringify(this.draft)!==this.original || !!this.comment.trim() || !!this.file);}
+  closeTask(event?:Event){
+    event?.preventDefault();
+    if(this.savingTask()||this.sending())return;
+    if(!this.dirty||confirm(this.tr('Discard unsaved changes?'))){this.draft=null;this.message.set('');}
+  }
+  errorFor(d:Ticket){
+    if(!d.title.trim())return 'Enter a title.';
+    if(d.id&&this.ticket(d.id)?.revision!==d.revision)return 'This task changed. Close and reopen it before saving.';
+    if(!d.assignee&&d.status!=='Backlog')return 'Choose an owner before leaving the backlog.';
+    if(d.startDate&&d.due&&d.startDate>d.due)return 'Due date must be on or after the start date.';
+    if(d.estimateMinutes!=null&&(!Number.isInteger(d.estimateMinutes)||d.estimateMinutes<1||d.estimateMinutes>1000000))return 'Enter a positive estimate in whole minutes.';
+    if(d.repeatDays!=null&&(!d.due||!Number.isInteger(d.repeatDays)||d.repeatDays<1||d.repeatDays>365))return 'Repeating tasks need a deadline and an interval of 1–365 days.';
+    if(d.status==='Done'&&d.blocker?.trim())return 'Clear the blocker before completing this task.';
+    if(this.needsReason&&!d.reason?.trim())return 'Enter a transition reason.';
+    return '';
+  }
+  async saveTask(event?:Event){
+    event?.preventDefault();
+    const d=this.draft;
+    if(!d||this.archived||this.savingTask()||this.sending()||(!this.lead&&!this.canMove(d))||this.errorFor(d))return;
+    if((this.comment.trim()||this.file)&&!confirm(this.tr('Discard the unposted comment and save?')))return;
+    this.savingTask.set(true);
+    try{await this.post('tickets',{...d,title:d.title.trim()});}
+    finally{this.savingTask.set(false);}
+  }
   constructor() {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>this.systemDark.set(e.matches));
+    window.addEventListener('beforeunload',e=>{if(this.dirty){e.preventDefault();e.returnValue=true;}});
     void this.demoOptions();
     this.hub.on('InboxChanged',()=>void this.refresh(true));
     this.hub.onreconnecting(()=>this.live.set(false));
@@ -574,7 +635,9 @@ class WorkApp {
       if(this.view==='Settings'&&!updated.editable.includes(this.settings()?.id??''))this.navigate('My Tasks');
       if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
       if (!this.work()?.teams.some(t=>t.id===this.team)) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
-      if(initial)this.view=this.profile?.landing??'My Tasks';
+      const pref=updated.personal;
+      document.documentElement.lang=pref?.language||'en';
+      if(initial)this.view=pref && pref.landing!=='Workspace'?pref.landing:this.profile?.landing??'My Tasks';
       if(this.view==='Sprints' && (this.trendTeam!==this.team || !background))void this.loadTrend();
       if(!background)this.message.set('');
     } catch { this.message.set('Unable to connect.'); }
@@ -602,6 +665,7 @@ class WorkApp {
     this.comment=''; this.mention=null; this.file=null; this.noteId=crypto.randomUUID();
     if(t){if(this.team!==t.teamId){this.sprint='';this.nextId=null;}this.team=t.teamId;this.area=t.areaId;this.parent=null;}
     this.draft = t ? {...t,reason:null} : {title:'',description:'',rank:0,parentId:null,sprintId:null,milestoneId:null,teamId:this.team,areaId:this.area,kind:'Task',priority:this.profile?.priority??'Normal',status:'Backlog',assignee:null,due:null,revision:0};
+    this.original=JSON.stringify(this.draft);
     if (!t?.id) return;
     this.code.set([]);void this.loadCode(t.id);
     void this.loadNotes(t.id);

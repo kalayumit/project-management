@@ -1,20 +1,39 @@
-<main [class.shell]="work()" [class.welcome]="!work()" [attr.data-accent]="profile?.accent">
+<main [class.dark]="dark" [class.compact]="work()?.personal?.compact" [class.shell]="work()" [class.welcome]="!work()" [attr.data-accent]="profile?.accent">
 <header class="mast"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h9M3 12h6M3 19h12M11 11l4 4 7-9"/></svg></span>
 <div><strong>{{profile?.name||'Project Management'}}</strong><small>{{profile?.organization||'Team workspace'}}</small></div></div>
-@if (work()) { <input class="global" type="search" aria-label="Global task search" placeholder="Search tasks across teams" [(ngModel)]="query" (input)="view='Search'" (keydown.enter)="view='Search'">
-<div class="session"><b>{{displayName}}</b><span [class.online]="live()">{{live()?'Live':'Periodic sync'}}</span><button (click)="post('logout',{})">Sign out</button></div> }
+@if (work()) { <input class="global" type="search" aria-label="Global task search" [placeholder]="tr('Search tasks across teams')" [(ngModel)]="query" (input)="view='Search'" (keydown.enter)="view='Search'">
+<div class="session"><button class="user" (click)="navigate('Profile')" [attr.aria-label]="tr('Open profile')"><span>{{displayName[0]}}</span><b>{{displayName}}</b></button><span [class.online]="live()">{{tr(live()?'Live':'Periodic sync')}}</span><button (click)="post('logout',{})">{{tr('Sign out')}}</button></div> }
 </header>
-@if(!work()){<p role="status">{{message()}}</p>}
+@if(!work()){<p role="status">{{tr(message())}}</p>}
 @if (work(); as w) {
 <nav class="tabs" aria-label="Workspace">
 @for(group of groups;track group.title){
-<small>{{group.title}}</small>
+<small>{{tr(group.title)}}</small>
 @for(tab of group.items;track tab){
-<button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[tab]"/></svg>{{tab}}@if(tab==='Inbox'&&w.alerts.length){<span class="count">{{w.alerts.length}}</span>}</button>}}
-<button (click)="draft=null;refresh()">Refresh</button></nav>
+<button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[tab]"/></svg>{{tr(tab)}}@if(tab==='Inbox'&&w.alerts.length){<span class="count">{{w.alerts.length}}</span>}</button>}}
+<button (click)="draft=null;refresh()">{{tr('Refresh')}}</button></nav>
 <div class="content">
-@if(!draft && message()){<p role="status">{{message()}}</p>}
-@if(view==='Settings'){
+@if(!draft && message()){<p role="status">{{tr(message())}}</p>}
+@if(view==='Profile'){
+@if(account();as p){
+<h2>{{tr('Personal profile')}}</h2>
+<section class="panel profile">
+<h3>{{displayName}} · {{tr(role||'Member')}}</h3>
+<label>{{tr('Preferred name')}}<input maxlength="80" [(ngModel)]="p.name"></label>
+<label>{{tr('Job title')}}<input maxlength="100" [(ngModel)]="p.jobTitle"></label>
+<h3>{{tr('Personal preferences')}}</h3>
+<label>{{tr('Appearance')}}<select aria-label="Appearance" [(ngModel)]="p.theme"><option value="Light">{{tr('Light')}}</option><option value="Dark">{{tr('Dark')}}</option><option value="System">{{tr('System')}}</option></select></label>
+<label>{{tr('Language')}}<select aria-label="Language" [(ngModel)]="p.language"><option value="en">English</option><option value="am">አማርኛ</option></select></label>
+<label>{{tr('Start page')}}<select aria-label="Start page" [(ngModel)]="p.landing"><option value="Workspace">{{tr('Workspace')}}</option><option value="Dashboard">{{tr('Dashboard')}}</option><option value="My Tasks">{{tr('My Tasks')}}</option><option value="Portfolio">{{tr('Portfolio')}}</option><option value="Board">{{tr('Board')}}</option><option value="Calendar">{{tr('Calendar')}}</option></select></label>
+<label class="check"><input type="checkbox" [(ngModel)]="p.compact">{{tr('Compact rows')}}</label>
+<footer><button (click)="resetAccount()">{{tr('Discard changes')}}</button>
+<button class="primary" [disabled]="busy()||!p.name.trim()" (click)="saveAccount(p)">{{tr('Save profile')}}</button></footer>
+</section>
+<p>{{tr('Your preferred name is private. Team directories use your assigned name.')}}</p>
+<h3>{{tr('Team memberships')}}</h3>
+@for(m of w.members;track m.id){@if(w.mine.includes(m.id)){<div class="row"><b>{{teamNameFor(m.teamId)}}</b><span>{{tr(m.role)}}</span></div>}}
+}
+} @else if(view==='Settings'){
 <header><h2>Organization and workspace</h2>
 <select aria-label="Workspace profile" [ngModel]="settings()?.id" (ngModelChange)="chooseProfile($event)">
 @for(p of w.workspaces;track p.id){@if(w.editable.includes(p.id)){<option [value]="p.id">{{p.name}}</option>}}</select></header>
@@ -26,14 +45,14 @@
 <label>Support contact<input type="email" [(ngModel)]="p.contact" placeholder="team@example.com"></label>
 <h3>Team defaults</h3>
 <label>Accent<select [(ngModel)]="p.accent"><option>Teal</option><option>Indigo</option><option>Ocean</option></select></label>
-<label>Landing page<select [(ngModel)]="p.landing"><option>Dashboard</option><option>My Tasks</option><option>Portfolio</option><option>Board</option></select></label>
-<label>New task priority<select [(ngModel)]="p.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
-<footer><button (click)="chooseProfile(p.id)">Discard changes</button>
+<label>Landing page<select [(ngModel)]="p.landing"><option value="Dashboard">{{tr('Dashboard')}}</option><option value="My Tasks">{{tr('My Tasks')}}</option><option value="Portfolio">{{tr('Portfolio')}}</option><option value="Board">{{tr('Board')}}</option></select></label>
+<label>New task priority<select [(ngModel)]="p.priority"><option value="Low">{{tr('Low')}}</option><option value="Normal">{{tr('Normal')}}</option><option value="High">{{tr('High')}}</option><option value="Urgent">{{tr('Urgent')}}</option></select></label>
+<footer><button (click)="chooseProfile(p.id)">{{tr('Discard changes')}}</button>
 <button class="primary" [disabled]="busy()||!p.name.trim()||!p.organization.trim()" (click)="saveProfile(p)">Save settings</button></footer>
 </section><small>These defaults apply to all teams in this workspace. The landing page takes effect on the next sign-in.</small>}
 } @else if(view==='Workflow'||view==='Notifications'){
 <h2>{{view==='Workflow'?'Workflow designer':'Email preferences'}}</h2>
-<label>Team<select aria-label="Settings team" [ngModel]="team" (ngModelChange)="team=$event;reset();sprint='';loadFlow();message.set('')">
+<label>{{tr('Team')}}<select aria-label="Settings team" [ngModel]="team" (ngModelChange)="team=$event;reset();sprint='';loadFlow();message.set('')">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 @if(view==='Workflow'){
 <p>Rows show the current stage. Columns show the destination. Reason requires a note before the move.</p>
@@ -59,45 +78,45 @@
 </section>}}
 }
 } @else if(view==='Portfolio'){
-<header><h2>Portfolio overview</h2><select aria-label="Portfolio team" [(ngModel)]="portfolioTeam">
-<option value="">All teams</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></header>
+<header><h2>{{tr('Portfolio overview')}}</h2><select aria-label="Portfolio team" [(ngModel)]="portfolioTeam">
+<option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></header>
 <p>Direct assignments only · Linked projects have separate rows. Select an area to review its delivery register.</p>
-<div class="scroll"><table class="portfolio"><thead><tr><th>Product or project</th><th>Completed</th><th>Overdue</th><th>Blocked</th><th>Open risks</th><th>Open issues</th><th>Upcoming releases</th></tr></thead>
+<div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Product or project')}}</th><th>Completed</th><th>{{tr('Overdue')}}</th><th>{{tr('Blocked')}}</th><th>Open risks</th><th>Open issues</th><th>Upcoming releases</th></tr></thead>
 <tbody>@for(p of portfolio;track p.a.id){<tr>
 <td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><small>{{p.a.kind}} {{p.a.archived?'· Archived':''}}</small></td>
 <td>{{p.done}} / {{p.total}}<progress [max]="p.total||1" [value]="p.done" aria-label="Completion"></progress></td>
 <td>{{p.late}}</td><td>{{p.blocked}}</td><td>{{p.risks}}</td><td>{{p.issues}}</td><td>{{p.releases}}</td>
 </tr>}</tbody></table></div>
 } @else if(view==='Delivery'){
-<h2>Delivery register</h2>
-<section><label>Team<select aria-label="Delivery team" [(ngModel)]="team" (change)="reset();entry=null;sprint=''">
+<h2>{{tr('Delivery register')}}</h2>
+<section><label>{{tr('Team')}}<select aria-label="Delivery team" [(ngModel)]="team" (change)="reset();entry=null;sprint=''">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
-<label>Product or project<select aria-label="Delivery area" [(ngModel)]="area" (change)="entry=null">
+<label>{{tr('Product or project')}}<select aria-label="Delivery area" [(ngModel)]="area" (change)="entry=null">
 @for(a of areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label></section>
 @if(deliveryAccess && area && !archived){<nav>@for(k of ['Release','Risk','Issue'];track k){<button (click)="newDelivery(k)">New {{k}}</button>}</nav>}
 @if(entry;as e){
 <section class="panel">
 <label>{{e.kind==='Release'?'Version':'Title'}}<input aria-label="Record name" maxlength="100" [(ngModel)]="e.name"></label>
 <label>State<select [(ngModel)]="e.state">
-@for(s of (e.kind==='Release'?['Planned','Ready','Released']:['Open','In progress','Resolved']);track s){<option>{{s}}</option>}</select></label>
-@if(e.kind!=='Release'){<label>Severity<select [(ngModel)]="e.severity"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></label>}
-<label>Owner<select [(ngModel)]="e.owner"><option [ngValue]="null">Unassigned</option>
+@for(s of (e.kind==='Release'?['Planned','Ready','Released']:['Open','In progress','Resolved']);track s){<option [value]="s">{{tr(s)}}</option>}</select></label>
+@if(e.kind!=='Release'){<label>Severity<select [(ngModel)]="e.severity"><option value="Low">{{tr('Low')}}</option><option>Medium</option><option value="High">{{tr('High')}}</option><option>Critical</option></select></label>}
+<label>{{tr('Owner')}}<select [(ngModel)]="e.owner"><option [ngValue]="null">{{tr('Unassigned')}}</option>
 @for(m of recipients;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>Target date<input type="date" [ngModel]="e.target" (ngModelChange)="e.target=$event||null"></label>
 <label>{{e.kind==='Release'?'Release notes':'Response plan'}}<textarea maxlength="4000" [(ngModel)]="e.notes"></textarea></label>
 <button class="primary" [disabled]="busy()||!e.name.trim()" (click)="saveDelivery()">Save record</button>
-<button (click)="entry=null">Cancel</button></section>}
-@for(d of register;track d.id){<article class="record"><header><b>{{d.kind}} · {{d.name}}</b><span>{{d.state}}</span>
-@if(deliveryAccess && !archived && d.state!=='Released'){<button (click)="editDelivery(d)">Edit</button>}</header>
-<small>{{person(d.owner)}} · {{d.target||'Undated'}} {{d.kind==='Release'?'':' · '+d.severity}}</small>
+<button (click)="entry=null">{{tr('Cancel')}}</button></section>}
+@for(d of register;track d.id){<article class="record"><header><b>{{tr(d.kind)}} · {{d.name}}</b><span>{{d.state}}</span>
+@if(deliveryAccess && !archived && d.state!=='Released'){<button (click)="editDelivery(d)">{{tr('Edit')}}</button>}</header>
+<small>{{person(d.owner)}} · {{d.target||tr('Undated')}} {{d.kind==='Release'?'':' · '+d.severity}}</small>
 <p>{{d.notes}}</p>
-@if(d.kind==='Release'){@for(t of linkedWork(d.id);track t.id){<button (click)="edit(t)">{{t.title}} · {{t.status}}</button>} @empty {<small>No linked tasks</small>}}
+@if(d.kind==='Release'){@for(t of linkedWork(d.id);track t.id){<button (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>} @empty {<small>No linked tasks</small>}}
 </article>} @empty {<p>No records in this area.</p>}
 } @else if(view==='Sprints'){
 <h2>Sprint performance</h2>
-<section><label>Team<select aria-label="Chart team" [(ngModel)]="team" (change)="reset();sprint='';loadTrend()">
+<section><label>{{tr('Team')}}<select aria-label="Chart team" [(ngModel)]="team" (change)="reset();sprint='';loadTrend()">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
-<label>Sprint<select [(ngModel)]="trendId">@for(p of trend();track p.id){<option [value]="p.id">{{p.name}}</option>}</select></label>
+<label>{{tr('Sprint')}}<select [(ngModel)]="trendId">@for(p of trend();track p.id){<option [value]="p.id">{{p.name}}</option>}</select></label>
 <button (click)="loadTrend()">Update charts</button></section>
 <h3>Burndown · remaining tasks</h3>
 @if(series.length){
@@ -112,25 +131,25 @@
 <h3>Velocity · completed tasks per closed sprint</h3>
 @for(p of finishedSprints;track p.id){<div class="velocity"><span>{{p.name}}</span><progress [value]="p.completed" [max]="peak" aria-label="Completed tasks"></progress><b>{{p.completed}}</b></div>} @empty {<p>No closed sprints.</p>}
 } @else if(view==='Search'||view==='Calendar'||view==='Gantt'){
-<header><h2>{{view}} · {{matches.length}} matches</h2>
+<header><h2>{{tr(view)}} · {{matches.length}} matches</h2>
 @if(view!=='Search'){<label>Month<input type="month" aria-label="Schedule month" [ngModel]="month" (ngModelChange)="month=$event||w.today.slice(0,7)"></label>}</header>
 <details><summary>My saved views · {{w.views.length}}</summary>
 <section><input aria-label="View name" placeholder="View name" maxlength="80" [(ngModel)]="viewName">
-<button [disabled]="!viewName.trim()" (click)="saveView()">Save view</button></section>
+<button [disabled]="!viewName.trim()" (click)="saveView()">{{tr('Save view')}}</button></section>
 <nav>@for(v of w.views;track v.id){<span><button (click)="restoreView(v.filters)">{{v.name}}</button>
 <button [attr.aria-label]="'Remove '+v.name" (click)="post('views/'+v.id+'/remove',{})">×</button></span>}</nav>
 </details>
 <section class="panel filters">
-<label>Team<select [(ngModel)]="byTeam"><option value="">All teams</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
-<label>Product or project<select [(ngModel)]="byArea"><option value="">All areas</option>@for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
-<label>Owner<select [(ngModel)]="byOwner"><option value="">Anyone</option><option value="none">Unassigned</option>@for(m of w.members;track m.id){<option [value]="m.id">{{m.name}} · {{teamNameFor(m.teamId)}}</option>}</select></label>
-<label>Stage<select [(ngModel)]="byStage"><option value="">All stages</option>@for(s of stages;track s){<option>{{s}}</option>}</select></label>
-<label>Priority<select aria-label="Search priority" [(ngModel)]="byPriority"><option value="">All priorities</option><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
-<label>Due from<input type="date" [(ngModel)]="from"></label><label>Due through<input type="date" [(ngModel)]="through"></label>
-<label><input type="checkbox" [(ngModel)]="blockedOnly">Blocked only</label>
-<button (click)="clearSearch()">Clear filters</button></section>
+<label>{{tr('Team')}}<select [(ngModel)]="byTeam"><option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<label>{{tr('Product or project')}}<select [(ngModel)]="byArea"><option value="">{{tr('All areas')}}</option>@for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
+<label>{{tr('Owner')}}<select [(ngModel)]="byOwner"><option value="">{{tr('Anyone')}}</option><option value="none">{{tr('Unassigned')}}</option>@for(m of w.members;track m.id){<option [value]="m.id">{{m.name}} · {{teamNameFor(m.teamId)}}</option>}</select></label>
+<label>{{tr('Stage')}}<select [(ngModel)]="byStage"><option value="">{{tr('All stages')}}</option>@for(s of stages;track s){<option [value]="s">{{tr(s)}}</option>}</select></label>
+<label>{{tr('Priority')}}<select aria-label="Search priority" [(ngModel)]="byPriority"><option value="">{{tr('All priorities')}}</option><option value="Low">{{tr('Low')}}</option><option value="Normal">{{tr('Normal')}}</option><option value="High">{{tr('High')}}</option><option value="Urgent">{{tr('Urgent')}}</option></select></label>
+<label>{{tr('Due from')}}<input type="date" [(ngModel)]="from"></label><label>{{tr('Due through')}}<input type="date" [(ngModel)]="through"></label>
+<label><input type="checkbox" [(ngModel)]="blockedOnly">{{tr('Blocked only')}}</label>
+<button (click)="clearSearch()">{{tr('Clear filters')}}</button></section>
 @if(view==='Search'){
-@for(t of matches;track t.id){<button class="row hit" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.status}}</span><span>{{t.priority}}</span><span>{{t.due||'Undated'}}</span></button>}
+@for(t of matches;track t.id){<button class="row hit" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{tr(t.status)}}</span><span>{{tr(t.priority)}}</span><span>{{t.due||tr('Undated')}}</span></button>}
 @empty{<p>No matching tasks.</p>}
 } @else if(view==='Calendar'){
 <p>Deadlines in {{month}} · Undated tasks appear in Search.</p>
@@ -149,9 +168,9 @@
 <span class="track"><i [style.left.%]="b.left" [style.width.%]="b.width" [class.finished]="b.t.status==='Done'"></i></span></button>}
 @empty{<p>No matching tasks scheduled this month.</p>}</div></div>}
 } @else if(view==='Capacity'){
-<h2>Weekly capacity</h2>
+<h2>{{tr('Weekly capacity')}}</h2>
 <section><label>Week containing<input type="date" aria-label="Capacity week" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
-<label>Team<select [(ngModel)]="byTeam"><option value="">All teams</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
+<label>{{tr('Team')}}<select [(ngModel)]="byTeam"><option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
 <p>{{week}} – {{shift(week,6)}} · Hours logged this week plus remaining estimates due this week. Capacity is set per team membership.</p>
 @for(c of capacity;track week + c.m.id){
 <section class="panel allocation">
@@ -164,25 +183,25 @@
 <button (click)="limit.reportValidity() && post('capacity',{memberId:c.m.id,monday:week,minutes:limit.valueAsNumber})">Set capacity</button>}
 </section>}
 } @else if(view==='Dashboard'){
-<header><h2>Workspace overview</h2><small>{{w.today}} · {{w.teams.length}} teams</small></header>
+<header><h2>{{tr('Workspace overview')}}</h2><small>{{w.today}} · {{w.teams.length}} {{tr('teams')}}</small></header>
 <div class="metrics summary">
-@for(m of metrics;track m){<button (click)="drill(m)">{{m}}<b>{{count(m)}}</b></button>}
+@for(m of metrics;track m){<button (click)="drill(m)">{{tr(m)}}<b>{{count(m)}}</b></button>}
 </div>
 <div class="overview">
-<div><h3>Due, overdue or blocked</h3>
+<div><h3>{{tr('Due, overdue or blocked')}}</h3>
 @for(t of urgent;track t.id){
-<button class="attention" (click)="edit(t)"><b>{{t.title}}</b><small>{{label(t)}} · {{t.due||'Undated'}}</small>
+<button class="attention" (click)="edit(t)"><b>{{t.title}}</b><small>{{label(t)}} · {{t.due||tr('Undated')}}</small>
 @if(t.blocker){<em>{{t.blocker}}</em>}</button>
 } @empty {<p>No items need attention today.</p>}
 </div>
-<div><h3>Delivery by stage</h3>
+<div><h3>{{tr('Delivery by stage')}}</h3>
 @for(stage of stages;track stage){
-<div class="stage"><span>{{stage}}</span><b>{{stageCount(stage)}}</b></div>
+<div class="stage"><span>{{tr(stage)}}</span><b>{{stageCount(stage)}}</b></div>
 <progress [value]="stageCount(stage)" [max]="w.tickets.length||1" [attr.aria-label]="stage"></progress>}
 </div></div>
 } @else if(view==='Administration'){
 @if(managed;as teamInfo){
-<h2>Team administration</h2>
+<h2>{{tr('Team administration')}}</h2>
 <section class="panel">
 <label>Manage team<select aria-label="Manage team" [ngModel]="teamInfo.id" (ngModelChange)="adminTeam=$event;audit.set([]);search='';memberName='';subject='';accessRole='Member'" [disabled]="busy()">
 @for(t of adminTeams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
@@ -193,7 +212,7 @@
 <section class="panel">
 <label>Display name<input [(ngModel)]="memberName" maxlength="120"></label>
 <label>Keycloak subject<input [(ngModel)]="subject" autocomplete="off" placeholder="User ID from Keycloak"></label>
-<label>Role<select [(ngModel)]="accessRole"><option>Member</option><option>Lead</option><option>Viewer</option></select></label>
+<label>Role<select [(ngModel)]="accessRole"><option value="Member">{{tr('Member')}}</option><option value="Lead">{{tr('Lead')}}</option><option value="Viewer">{{tr('Viewer')}}</option></select></label>
 <button class="primary" [disabled]="busy()||!subject.trim()||!memberName.trim()" (click)="manage('members',{teamId:teamInfo.id,name:memberName.trim(),subject:subject.trim(),role:accessRole})">Add member</button>
 </section>
 <small>Use the existing account’s subject ID. Leads manage tasks, members edit assigned work and viewers have read access.</small>
@@ -203,13 +222,13 @@
 <b>{{m.name}}</b><span [class.paused]="!m.active">{{m.active?'Active':'Suspended'}}</span>
 @if(m.role==='Admin'){<strong>Administrator</strong>} @else {
 <select #roleChoice [attr.aria-label]="'Role for '+m.name" [ngModel]="m.role" [disabled]="busy()">
-<option>Lead</option><option>Member</option><option>Viewer</option></select>
+<option value="Lead">{{tr('Lead')}}</option><option value="Member">{{tr('Member')}}</option><option value="Viewer">{{tr('Viewer')}}</option></select>
 <button [disabled]="busy()" (click)="updateMember(m,roleChoice.value,m.active)">Save role</button>
 <button [disabled]="busy()" (click)="updateMember(m,m.role,!m.active)">{{m.active?'Suspend':'Restore'}}</button>
 @if(m.role!=='Viewer'){
 <details class="permissions"><summary>Permissions</summary><section class="options">
-<label><input #comments type="checkbox" [checked]="m.canComment">Comment</label>
-<label><input #timeLog type="checkbox" [checked]="m.canLog">Log time</label>
+<label><input #comments type="checkbox" [checked]="m.canComment">{{tr('Comment')}}</label>
+<label><input #timeLog type="checkbox" [checked]="m.canLog">{{tr('Log time')}}</label>
 <label><input #complete type="checkbox" [checked]="m.canComplete">Complete tasks</label>
 @if(m.role==='Member'){<small>Delivery access includes releases, risks and issues.</small>}
 <label><input #delivery type="checkbox" [disabled]="m.role==='Lead'" [checked]="m.role==='Lead'||m.canDelivery">Manage delivery</label>
@@ -223,59 +242,59 @@
 <small>Suspension removes team access on the next request. Reassign outstanding work separately.</small>
 }
 } @else if(view==='My Tasks'){
-<h2>My Tasks · {{personal.length}}</h2>
+<h2>{{tr('My Tasks')}} · {{personal.length}}</h2>
 <section>
-<label>Product<select [(ngModel)]="product"><option value="">All products</option>
+<label>{{tr('Product')}}<select [(ngModel)]="product"><option value="">{{tr('All products')}}</option>
 @for(a of w.areas;track a.id){@if(a.kind==='Product'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
-<label>Project<select [(ngModel)]="project"><option value="">All projects</option>
+<label>{{tr('Project')}}<select [(ngModel)]="project"><option value="">{{tr('All projects')}}</option>
 @for(a of w.areas;track a.id){@if(a.kind==='Project'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
-<label>Priority<select [(ngModel)]="priority"><option value="">All priorities</option><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
-<label>Due by<input type="date" [(ngModel)]="until"></label>
-<button (click)="product='';project='';priority='';until=''">Clear</button></section>
+<label>{{tr('Priority')}}<select [(ngModel)]="priority"><option value="">{{tr('All priorities')}}</option><option value="Low">{{tr('Low')}}</option><option value="Normal">{{tr('Normal')}}</option><option value="High">{{tr('High')}}</option><option value="Urgent">{{tr('Urgent')}}</option></select></label>
+<label>{{tr('Due by')}}<input type="date" [(ngModel)]="until"></label>
+<button (click)="product='';project='';priority='';until=''">{{tr('Clear')}}</button></section>
 @for(t of personal;track t.id){
-<button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span class="tag" [attr.data-priority]="t.priority">{{t.priority}}</span><span>{{t.status}} {{t.blocker?'· Blocked':''}}</span><span>{{t.due||'No deadline'}}</span></button>
+<button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span><span>{{tr(t.status)}} {{t.blocker?'· '+tr('Blocked'):''}}</span><span>{{t.due||tr('No deadline')}}</span></button>
 } @empty {<p>No assignments match these filters.</p>}
 } @else if(view==='Reports'){
-<h2>Delivery report</h2>
+<h2>{{tr('Delivery report')}}</h2>
 <section (change)="owner=''">
-<label>Team<select aria-label="Report team" [(ngModel)]="reportTeam"><option value="">All teams</option>
+<label>{{tr('Team')}}<select aria-label="Report team" [(ngModel)]="reportTeam"><option value="">{{tr('All teams')}}</option>
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
-<label>Product<select aria-label="Report product" [(ngModel)]="reportProduct"><option value="">All products</option>
+<label>{{tr('Product')}}<select aria-label="Report product" [(ngModel)]="reportProduct"><option value="">{{tr('All products')}}</option>
 @for(a of w.areas;track a.id){@if(a.kind==='Product'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
-<label>Project<select aria-label="Report project" [(ngModel)]="reportProject"><option value="">All projects</option>
+<label>{{tr('Project')}}<select aria-label="Report project" [(ngModel)]="reportProject"><option value="">{{tr('All projects')}}</option>
 @for(a of w.areas;track a.id){@if(a.kind==='Project'){<option [value]="a.id">{{a.name}}</option>}}</select></label>
 <label>Sprint or milestone<select [(ngModel)]="reportPlan"><option value="">All periods</option>
 @for(p of w.plans;track p.id){<option [value]="p.id">{{p.name}}</option>}</select></label>
 </section>
 <p>{{scope.length}} work items as of {{w.today}} · Includes archived history and subtasks</p>
 <div class="metrics">
-@for(m of metrics;track m){<button [class.active]="metric===m && !owner" (click)="metric=m;owner=''">{{m}}<b>{{matching(m).length}}</b></button>}
+@for(m of metrics;track m){<button [class.active]="metric===m && !owner" (click)="metric=m;owner=''">{{tr(m)}}<b>{{matching(m).length}}</b></button>}
 </div>
 <h3>Open work by team member</h3>
 <nav>@for(m of workload;track m.id){
 <button [class.primary]="owner===m.id" (click)="metric='Open';owner=m.id">{{m.team}} · {{m.name}} ({{m.count}})</button>
 } @empty {<p>No assigned open work.</p>}</nav>
-<header><h3>{{metric}} · {{results.length}}</h3>
-<nav><button [disabled]="busy()" (click)="exportRows('Excel')">Export Excel</button>
-<button [disabled]="busy()" (click)="exportRows('PDF')">Export PDF</button></nav></header>
+<header><h3>{{tr(metric)}} · {{results.length}}</h3>
+<nav><button [disabled]="busy()" (click)="exportRows('Excel')">{{tr('Export Excel')}}</button>
+<button [disabled]="busy()" (click)="exportRows('PDF')">{{tr('Export PDF')}}</button></nav></header>
 @for(t of results;track t.id){
-<button class="row report" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.status}}</span><span>{{t.blocker || '—'}}</span><span>{{t.due || 'Undated'}}</span></button>
+<button class="row report" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{tr(t.status)}}</span><span>{{t.blocker || '—'}}</span><span>{{t.due || tr('Undated')}}</span></button>
 } @empty {<p>No matching work.</p>}
 } @else if(view==='Planning'){
-<h2>Team planning</h2>
+<h2>{{tr('Team planning')}}</h2>
 <section>
-<label>Team<select aria-label="Planning team" [(ngModel)]="team" (change)="sprint='';nextId=null;reset()">
+<label>{{tr('Team')}}<select aria-label="Planning team" [(ngModel)]="team" (change)="sprint='';nextId=null;reset()">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 <label>View<select aria-label="Planning sprint" [(ngModel)]="sprint" (change)="nextId=null;draft=null"><option value="">Unscheduled backlog</option>
 @for(p of plans;track p.id){@if(p.kind==='Sprint'){<option [value]="p.id">{{p.name}} {{p.closed?'· Closed':''}}</option>}}</select></label>
 </section>
 @if(lead){
 <details><summary>Add sprint or milestone</summary>
-<section><label>Type<select [(ngModel)]="planKind"><option>Sprint</option><option>Milestone</option></select></label>
+<section><label>{{tr('Type')}}<select [(ngModel)]="planKind"><option value="Sprint">{{tr('Sprint')}}</option><option value="Milestone">{{tr('Milestone')}}</option></select></label>
 <label>Name<input [(ngModel)]="planName" maxlength="120"></label>
 @if(planKind==='Sprint'){<label>Starts<input type="date" [(ngModel)]="start"></label>}
 <label>Target date<input type="date" [(ngModel)]="end"></label>
-<button (click)="addPlan()" [disabled]="!planName.trim()||!end||(planKind==='Sprint'&&(!start||end<start))">Create</button></section></details>}
+<button (click)="addPlan()" [disabled]="!planName.trim()||!end||(planKind==='Sprint'&&(!start||end<start))">{{tr('Create')}}</button></section></details>}
 @if(current;as c){
 <p>{{c.start}} – {{c.end}} · {{c.closed?'Closed':'Open'}}</p>
 @if(lead&&!c.closed){
@@ -284,24 +303,24 @@
 <button (click)="closeSprint()">Close sprint</button></section>}}
 <h3>{{backlog.length}} items · lowest rank first</h3>
 @for(t of backlog;track t.id){<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}}<small>{{label(t)}}</small></b>
-<span>{{t.status}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||'Undated'}}</span></button>}
+<span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button>}
 <h3>Milestones</h3>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
 } @else if(view==='Inbox'){
-<h2>Unread notifications</h2>
+<h2>{{tr('Unread notifications')}}</h2>
 @for(a of w.alerts;track a.id){
 @if(ticket(a.ticketId);as t){<section><button (click)="edit(t)">{{a.kind}} · {{t.title}}</button>
-<button (click)="post('alerts/'+a.id+'/read',{})">Mark read</button></section>}
+<button (click)="post('alerts/'+a.id+'/read',{})">{{tr('Mark read')}}</button></section>}
 } @empty {<p>You’re caught up.</p>}
 } @else {
 <section>
-<label>Team<select [(ngModel)]="team" (change)="reset()">
+<label>{{tr('Team')}}<select [(ngModel)]="team" (change)="reset()">
 @for(t of w.teams; track t.id){<option [value]="t.id">{{t.name}}</option>}
 </select></label>
-<label>Product or project<select [(ngModel)]="area" (change)="draft=null">
+<label>{{tr('Product or project')}}<select [(ngModel)]="area" (change)="draft=null">
 @for(a of areas; track a.id){<option [value]="a.id">{{a.kind}} · {{a.name}}</option>}
 </select></label>
-@if(lead && area && !archived){<button (click)="post('areas/'+area+'/archive',{})">Archive</button>}
+@if(lead && area && !archived){<button (click)="post('areas/'+area+'/archive',{})">{{tr('Archive')}}</button>}
 </section>
 @if(lead){
 <details><summary>Automation and custom fields</summary>
@@ -317,100 +336,106 @@
 </details>
 <button (click)="navigate('Workflow')">Design workflow</button>
 <details><summary>Create product or project</summary>
-<section><select aria-label="Type" [(ngModel)]="kind"><option>Product</option><option>Project</option></select>
+<section><select aria-label="Type" [(ngModel)]="kind"><option value="Product">{{tr('Product')}}</option><option value="Project">{{tr('Project')}}</option></select>
 <input aria-label="Name" placeholder="Name" [(ngModel)]="name">
 @if(kind==='Project'){
 <select aria-label="Parent product" [(ngModel)]="parent"><option [ngValue]="null">Standalone</option>
 @for(a of areas;track a.id){@if(a.kind==='Product' && !a.archived){<option [value]="a.id">{{a.name}}</option>}}
 </select>}
-<button [disabled]="!name.trim()" (click)="createArea()">Create</button></section></details>}
+<button [disabled]="!name.trim()" (click)="createArea()">{{tr('Create')}}</button></section></details>}
 <header><h2>{{selected?.name}} {{archived ? '· Archived' : ''}}</h2>
-@if(area && lead && !archived){<button class="primary" (click)="edit()">+ New task</button>}</header>
+@if(area && lead && !archived){<button class="primary" (click)="edit()">+ {{tr('New task')}}</button>}</header>
 @if(view==='Board'){
 <div class="board" (dragover)="scrollBoard($event)">
 @for(stage of stages;track stage){
-<div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{stage}} · {{column(stage).length}}</strong>
+<div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{tr(stage)}} · {{column(stage).length}}</strong>
 @for(t of column(stage);track t.id){
-<button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{t.kind}} <span class="tag" [attr.data-priority]="t.priority">{{t.priority}}</span></small>
-<b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||'Undated'}}</small>
+<button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{tr(t.kind)}} <span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span></small>
+<b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||tr('Undated')}}</small>
 @if(t.blocker){<em>Blocked · {{t.blocker}}</em>}</button>}
 </div>}</div>
 } @else {
 @for(t of tickets; track t.id){
-<button class="row" (click)="edit(t)"><b>{{t.kind}} · {{t.title}}</b><span>{{person(t.assignee)}}</span><span>{{t.status}}</span><span>{{t.due || 'No deadline'}}</span></button>
+<button class="row" (click)="edit(t)"><b>{{tr(t.kind)}} · {{t.title}}</b><span>{{person(t.assignee)}}</span><span>{{tr(t.status)}}</span><span>{{t.due || tr('No deadline')}}</span></button>
 } @empty {<p>{{area ? 'No tasks yet.' : 'Select or create a product or project.'}}</p>}
 }}
 @if(draft; as d){
-<dialog #drawer aria-label="Task details" (cancel)="draft=null">
-<article><header><strong>{{d.id ? 'Task details' : 'New work item'}}</strong><button (click)="draft=null">Close</button></header>
-<small>{{label(d)}} · {{d.kind}} · {{d.status}}</small>
-@if(d.id){<small>{{d.id}} · Revision {{d.revision}}</small>}
-@if(message()){<p role="status">{{message()}}</p>}
+<dialog #drawer aria-label="Task details" (cancel)="closeTask($event)" (keydown.control.enter)="saveTask($event)" (keydown.meta.enter)="saveTask($event)">
+<article><header><strong>{{tr(d.id ? 'Task details' : 'New work item')}}</strong><button (click)="closeTask()">{{tr('Close')}}</button></header>
+<small>{{label(d)}} · {{tr(d.kind)}} · {{tr(d.status)}}</small>
+@if(d.id){<small>{{d.id}} · {{tr("Revision")}} {{d.revision}}</small>}
+@if(message()){<p role="status">{{tr(message())}}</p>}
 @if(d.id && ticket(d.id)?.revision!==d.revision){<p role="alert">This task changed. Close and reopen it before saving.</p>}
-<nav aria-label="Task sections"><button (click)="jump('fields')">Details</button>
-@if(d.id){<button (click)="jump('discussion')">Discussion ({{notes().length}})</button><button (click)="jump('activity')">Activity</button>}</nav>
+<nav aria-label="Task sections"><button (click)="jump('fields')">{{tr('Details')}}</button>
+@if(d.id){<button (click)="jump('discussion')">{{tr('Discussion')}} ({{notes().length}})</button><button (click)="jump('activity')">{{tr('Activity')}}</button>}</nav>
 <fieldset id="fields" [disabled]="archived || (!lead && !w.mine.includes(d.assignee || ''))">
-<label>Title<input maxlength="200" [(ngModel)]="d.title"></label>
-<label>Description<textarea [(ngModel)]="d.description"></textarea></label>
-<section>
-<label>Type<select [(ngModel)]="d.kind"><option>Task</option><option>Bug</option></select></label>
-<label>Priority<select [(ngModel)]="d.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
-<label>Owner<select [disabled]="!lead" [(ngModel)]="d.assignee"><option [ngValue]="null">Unassigned</option>
+<label>{{tr('Title')}}<input autofocus required maxlength="200" [(ngModel)]="d.title"></label>
+<label>{{tr('Description')}}<textarea rows="3" [(ngModel)]="d.description"></textarea></label>
+<section class="basics">
+<label>{{tr('Type')}}<select [(ngModel)]="d.kind"><option value="Task">{{tr('Task')}}</option><option value="Bug">{{tr('Bug')}}</option></select></label>
+<label>{{tr('Priority')}}<select [(ngModel)]="d.priority"><option value="Low">{{tr('Low')}}</option><option value="Normal">{{tr('Normal')}}</option><option value="High">{{tr('High')}}</option><option value="Urgent">{{tr('Urgent')}}</option></select></label>
+<label>{{tr('Owner')}}<select [disabled]="!lead" [(ngModel)]="d.assignee"><option [ngValue]="null">{{tr('Unassigned')}}</option>
 @for(m of people;track m.id){@if(m.active && m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
-<label>Status<select aria-label="Status" [(ngModel)]="d.status">@for(s of options;track s){<option [value]="s">{{s}}</option>}</select></label>
-<label>Start date<input type="date" [ngModel]="d.startDate" (ngModelChange)="d.startDate=$event||null"></label>
-<label>Estimate (minutes)<input type="number" min="1" max="1000000" [(ngModel)]="d.estimateMinutes"></label>
-<label>Due date<input type="date" [ngModel]="d.due" (ngModelChange)="d.due=$event || null"></label>
+<label>{{tr('Status')}}<select aria-label="Status" [(ngModel)]="d.status">@for(s of options;track s){<option [value]="s">{{tr(s)}}</option>}</select></label>
+<label>{{tr('Start date')}}<input type="date" [ngModel]="d.startDate" (ngModelChange)="d.startDate=$event||null"></label>
+<label>{{tr('Estimate (minutes)')}}<input type="number" min="1" max="1000000" [(ngModel)]="d.estimateMinutes"></label>
+<label>{{tr('Due date')}}<input type="date" [ngModel]="d.due" (ngModelChange)="d.due=$event || null"></label>
+<label>{{tr('Blocker')}}<input maxlength="500" placeholder="Clear when resolved" [(ngModel)]="d.blocker"></label>
+@if(needsReason){<label>{{tr('Transition reason')}}<input maxlength="500" [(ngModel)]="d.reason"></label>}
+</section>
+@if(lead || fields.length){
+<details class="extra" [open]="!!d.repeatDays"><summary>{{tr('Planning and custom fields')}}</summary><section class="basics">
 @if(lead){
-<label>Parent task<select [(ngModel)]="d.parentId"><option [ngValue]="null">None</option>
+<label>{{tr('Parent task')}}<select [(ngModel)]="d.parentId"><option [ngValue]="null">{{tr('None')}}</option>
 @for(t of parents;track t.id){<option [value]="t.id">{{t.title}}</option>}</select></label>
-<label>Rank<input aria-label="Backlog rank" type="number" min="0" step="1" [(ngModel)]="d.rank"></label>
-<label>Sprint<select [(ngModel)]="d.sprintId"><option [ngValue]="null">Unscheduled</option>
+<label>{{tr('Rank')}}<input aria-label="Backlog rank" type="number" min="0" step="1" [(ngModel)]="d.rank"></label>
+<label>{{tr('Sprint')}}<select [(ngModel)]="d.sprintId"><option [ngValue]="null">{{tr('Unscheduled')}}</option>
 @for(p of plans;track p.id){@if(p.kind==='Sprint'&&(!p.closed||p.id===d.sprintId)){<option [value]="p.id">{{p.name}}</option>}}</select></label>
-<label>Milestone<select [(ngModel)]="d.milestoneId"><option [ngValue]="null">None</option>
+<label>{{tr('Milestone')}}<select [(ngModel)]="d.milestoneId"><option [ngValue]="null">{{tr('None')}}</option>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<option [value]="p.id">{{p.name}}</option>}}</select></label>}
 @for(f of fields;track f.id){
 <label>{{f.name}}<input [type]="f.kind.toLowerCase()" maxlength="500" [ngModel]="extra(d,f.id)" (ngModelChange)="setExtra(d,f.id,$event)"></label>}
 @if(lead){
-<label>Release<select aria-label="Release version" [ngModel]="d.releaseId??null" (ngModelChange)="d.releaseId=$event">
-<option [ngValue]="null">No release</option>
+<label>{{tr('Release')}}<select aria-label="Release version" [ngModel]="d.releaseId??null" (ngModelChange)="d.releaseId=$event">
+<option [ngValue]="null">{{tr('No release')}}</option>
 @for(r of releases;track r.id){@if(r.state!=='Released'||r.id===d.releaseId){<option [value]="r.id">{{r.name}}</option>}}</select></label>
-<label>Repeat every (days)<input type="number" min="1" max="365" placeholder="Once" [(ngModel)]="d.repeatDays"></label>
-<label>Prerequisites<select multiple aria-label="Prerequisites" [ngModel]="d.requires||[]" (ngModelChange)="d.requires=$event">
-@for(t of linked;track t.id){<option [value]="t.id">{{t.title}} · {{t.status}}</option>}</select></label>}
-<label>Blocker<input maxlength="500" placeholder="Clear when resolved" [(ngModel)]="d.blocker"></label>
-@if(needsReason){<label>Transition reason<input maxlength="500" [(ngModel)]="d.reason"></label>}
-<button class="primary" [disabled]="(needsReason && !d.reason?.trim()) || (d.status==='Done' && !!d.blocker?.trim()) || !d.title.trim() || (!d.assignee && d.status!=='Backlog')" (click)="post('tickets',d)">Save</button>
-</section></fieldset>
+<label>{{tr('Repeat every (days)')}}<input type="number" min="1" max="365" placeholder="Once" [(ngModel)]="d.repeatDays"></label>
+<label>{{tr('Prerequisites')}}<select multiple aria-label="Prerequisites" [ngModel]="d.requires||[]" (ngModelChange)="d.requires=$event">
+@for(t of linked;track t.id){<option [value]="t.id">{{t.title}} · {{tr(t.status)}}</option>}</select></label>}
+</section></details>}
+<div class="commit">
+@if(errorFor(d)){<span role="alert">{{tr(errorFor(d))}}</span>} @else {<small>Ctrl / ⌘ + Enter</small>}
+<button class="primary" [disabled]="savingTask()||sending()||!!errorFor(d)" (click)="saveTask()">{{tr(savingTask()?'Saving…':d.id?'Save':'Create task')}}</button>
+</div></fieldset>
 @if(d.repeatDays){<small>Completion creates the next task {{d.repeatDays}} days after its deadline.</small>}
 @if(d.requires?.length || (d.id && dependents(d.id).length)){
 <h3>Dependencies</h3>
 <div class="links">
 <div><b>Requires</b>@for(id of d.requires;track id){<p>{{ticket(id)?.title}}<small>{{ticket(id)?.status}}</small></p>}</div>
 <span aria-hidden="true">→</span><strong>{{d.title}}</strong><span aria-hidden="true">→</span>
-<div><b>Required by</b>@if(d.id){@for(t of dependents(d.id);track t.id){<p>{{t.title}}<small>{{t.status}}</small></p>}}</div>
+<div><b>Required by</b>@if(d.id){@for(t of dependents(d.id);track t.id){<p>{{t.title}}<small>{{tr(t.status)}}</small></p>}}</div>
 </div>}
 @if(d.id){
 <h3>Time tracked · {{spent(d)}} min</h3>
 @if(canMove(d) && me?.canLog){
-<section><label>Work date<input type="date" [max]="w.today" [(ngModel)]="logDay"></label>
-<label>Minutes worked<input type="number" min="1" max="1440" [(ngModel)]="minutes"></label>
-<button [disabled]="busy()||!minutes||minutes<1||minutes>1440||!logDay||logDay>w.today" (click)="record(d)">Log time</button></section>}
+<section><label>{{tr('Work date')}}<input type="date" [max]="w.today" [(ngModel)]="logDay"></label>
+<label>{{tr('Minutes worked')}}<input type="number" min="1" max="1440" [(ngModel)]="minutes"></label>
+<button [disabled]="busy()||!minutes||minutes<1||minutes>1440||!logDay||logDay>w.today" (click)="record(d)">{{tr('Log time')}}</button></section>}
 @for(l of entries(d);track $index){<small>{{l.day}} · {{person(l.memberId)}} · {{l.minutes}} min</small>}
 <h3>GitHub activity</h3>
 @for(link of code();track link.url){<p><a [href]="link.url" target="_blank" rel="noopener noreferrer">{{link.title}}</a> · {{link.state}}</p>}
 @empty {<small>Task reference · PM:{{d.id}}</small>}
-<h3 id="discussion">Discussion</h3>
+<h3 id="discussion">{{tr('Discussion')}}</h3>
 @for(n of notes();track n.id){
 <p><b>{{person(n.author)}}</b> {{n.at}} @if(n.mention){<strong> · {{person(n.mention)}}</strong>}<br>{{n.body}}
 @if(n.filename){<br><a [href]="'/api/files/'+n.id">Download {{n.filename}}</a>}</p>}
 @if(!archived && role!=='Viewer' && me?.canComment){
-<label>Comment<textarea aria-label="Comment" maxlength="4000" [(ngModel)]="comment"></textarea></label>
-<section><label>Notify<select [(ngModel)]="mention"><option [ngValue]="null">No mention</option>
+<label>{{tr('Comment')}}<textarea aria-label="Comment" maxlength="4000" [(ngModel)]="comment"></textarea></label>
+<section><label>{{tr('Notify')}}<select [(ngModel)]="mention"><option [ngValue]="null">{{tr('No mention')}}</option>
 @for(m of recipients;track m.id){<option [value]="m.id">{{m.name}}</option>}</select></label>
 @for(key of [noteId];track key){<label>Attachment · up to 2 MiB<input #upload type="file" (change)="file=upload.files?.item(0) || null"></label>}
-<button [disabled]="sending() || !comment.trim()" (click)="send()">Post comment</button></section>}}
-@if(history().length){<h3 id="activity">Activity</h3>@for(h of history();track $index){<p>{{h}}</p>}}
+<button [disabled]="sending() || !comment.trim()" (click)="send()">{{tr('Post comment')}}</button></section>}}
+@if(history().length){<h3 id="activity">{{tr('Activity')}}</h3>@for(h of history();track $index){<p>{{h}}</p>}}
 </article></dialog>}
 </div>
 } @else {

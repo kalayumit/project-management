@@ -116,3 +116,36 @@ dialog article{padding:1.4rem 1.7rem}dialog header{font-size:1.1rem}dialog nav{p
 .welcome:has(.persona)>[role=status]{display:none}.persona{width:100%;margin-top:.65rem;padding:1rem}.persona small{margin-left:auto}.persona>span{background:var(--pale);color:var(--accent);border-radius:50%}
 @media(max-width:950px){.shell{display:block}.tabs{flex-direction:row;z-index:2;max-height:none;gap:.3rem;border-bottom:1px solid var(--edge);padding:.55rem}.tabs>small{display:none}.tabs button:last-child{margin:0;border:0}.overview{grid-template-columns:1fr}.mast{padding:.9rem 1rem;gap:.65rem}.global{order:3;width:100%}.session b{display:none}}
 @media(max-width:560px){.brand{max-width:58%}.session span{display:none}.tabs button{padding:.65rem}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.summary button:first-child{grid-column:1/-1}.content{padding:.9rem}.content>section{padding:.8rem}.content>section>*{max-width:100%}.welcome{padding:1.15rem;top:0}.member b{min-width:55%}dialog article{padding:.85rem}.row{font-size:.82rem}.persona{gap:.5rem}}
+
+main{font-family:Inter,"Segoe UI","Noto Sans Ethiopic",system-ui,sans-serif;min-height:100vh}
+.welcome{min-height:0}
+.user{display:flex;gap:.5rem;align-items:center;border:none;background:transparent;padding:.3rem}
+.user b{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user span{display:grid;place-items:center;width:32px;height:32px;color:var(--accent);background:var(--pale);border-radius:50%;font-weight:700}
+.profile .check{display:flex;align-items:center;gap:.4rem}
+.tabs button{white-space:normal;text-align:left;line-height:1.4}
+.compact .row,.compact .member,.compact .attention,.compact .card{padding:.5rem .7rem;margin-block:.25rem}
+.compact .tabs button{padding:.37rem .7rem}
+.basics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.basics label{margin:0}.basics input,.basics select{width:100%}
+.extra{border-block:1px solid var(--edge);padding:1rem 0}.extra summary{font-weight:600}
+.commit{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:.85rem 0;background:white;border-top:1px solid var(--edge);gap:1rem}
+.commit span,[role=alert]{color:#9b321c;font-size:.87rem}.commit button{min-width:7rem}
+dialog fieldset:disabled .commit{display:none}
+main.dark{color-scheme:dark;--edge:#344559;--accent:#67e2ca;--pale:#173f42;background:#0e1725;color:#edf3fa;box-shadow:0 0 0 100vmax #0e1725;clip-path:inset(0 -100vmax)}
+main.dark[data-accent=Indigo]{--accent:#c6b7ff;--pale:#352f58}
+main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
+.dark :is(.mast,.tabs,.content>section,.content>details,.overview>div,.portfolio,.metrics button,.row,.card,.member,.panel,.record,.attention,.commit,dialog,dialog article,dialog header){background:#182436;border-color:var(--edge);color:#edf3fa}
+.dark :is(input,textarea,select,button,.board>div,.calendar>div,.portfolio th,.track,.links>div,dialog nav,[role=status],article){background:#202f43;color:#e7eef8;border-color:var(--edge)}
+.dark :is(small,.tabs>small){color:#b6c6d9}
+.dark :is(em,.paused,[role=alert],.commit span){color:#ffb199}
+.dark :is(summary,.online,a,.tabs button:last-child,.calendar button,.metrics button b){color:var(--accent)}
+.dark .tabs button.primary,.dark button:hover,.dark .metrics button.active,.dark .calendar .today,.dark .board .target{color:var(--accent);background:var(--pale)}
+.dark :is(.mark,.count,.primary,.summary button:first-child,.links>strong){background:var(--accent);color:#0b1929}
+.dark .summary button:first-child b{color:#0b1929}.dark .member span:not(.paused){color:#78e6bb}
+.dark :is(.tabs button,.metrics button):hover{color:var(--accent);background:var(--pale)}
+.dark .velocity progress,.dark progress{accent-color:var(--accent)}
+.dark .track i{background:var(--accent)}.dark .track i.finished{background:#8a9bae}
+.dark .burn{background:#132032}.dark .burn polyline:last-of-type{stroke:var(--accent)}.dark .burn circle{fill:var(--accent)}
+@media(max-width:950px){.tabs button{white-space:nowrap;flex-shrink:0}.mast{flex-wrap:wrap}.user b{display:none}}
+@media(max-width:560px){.basics{grid-template-columns:minmax(0,1fr)}.profile{grid-template-columns:minmax(0,1fr)}.profile footer{flex-wrap:wrap}.user span{width:27px;height:27px}.session{gap:.2rem}.session button{font-size:.8rem}.brand{max-width:52%}.commit{flex-wrap:wrap}.tabs button,.persona,.session button{min-height:44px}}

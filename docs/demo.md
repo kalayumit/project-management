@@ -22,3 +22,9 @@ Open [the demo](http://localhost:8090). If the first page is still starting, che
 `docker compose -f compose.demo.yaml down` stops the demo while retaining changes. Starting it again reuses the sample data. Dates are relative to the first startup.
 
 To permanently discard **only the local demo database**, use `docker compose -f compose.demo.yaml down -v` and run the startup command again. Do not use this reset command with a production deployment.
+
+## Personal workspace walkthrough
+
+From List, select a project and create a task titled “የሙከራ ተግባር”. Try a due date before the start date, correct it and save. Reopen the task, edit the title and press Escape. Decline discard, then save with Ctrl or Cmd + Enter.
+
+Open Profile and choose Dashboard, compact rows, Dark and Amharic. Save and reload. Check the dashboard and switch accounts to confirm the preferences stay personal. See the [usability review](usability.md) for remaining checks.

@@ -9,6 +9,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "styles": ["node_modules/@fontsource/noto-sans-ethiopic/400.css"],
             "outputPath": "dist/work",
             "index": "src/index.html",
             "browser": "src/main.ts",

@@ -23,6 +23,7 @@ public static partial class WorkApi
             return await next(ctx);
         });
         api.MapPost("/workspace", SaveWorkspace);
+        api.MapPost("/profile", SaveProfile);
         GovernanceRoutes(api);
         Collaboration(api);
         MapPlans(api);
@@ -85,6 +86,8 @@ public static partial class WorkApi
                 !db.Teams.Any(t=>t.Workspace==w.Id && !adminIds.Contains(t.Id))).Select(w=>w.Id).ToListAsync();
             return Results.Ok(new {
                 workspaces,editable,
+                personal=await db.Profiles.Where(p=>p.Issuer==issuer && p.Subject==subjectId)
+                    .Select(p=>new {p.Name,p.JobTitle,p.Theme,p.Language,p.Landing,p.Compact,p.Revision}).SingleOrDefaultAsync(),
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
                     app.Configuration["WorkspaceZone"] ?? "Africa/Addis_Ababa")),
                 workflows=await db.Workflows.Where(x=>ids.Contains(x.Id)).ToListAsync(),
