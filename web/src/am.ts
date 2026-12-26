@@ -664,5 +664,22 @@ export const am:Record<string,string> = {
   "Assignee": "ተመዳቢ",
   "No contributors yet.": "ተሳታፊዎች የሉም።",
   "Roster changes do not change team access or task assignments.": "የተሳታፊዎች ዝርዝር ለውጥ የቡድን ፈቃድን ወይም የሥራ ምደባን አይቀይርም።",
-  "Archive this project and make its tasks read-only?": "ይህን ፕሮጀክት ወደ ማኅደር በማስገባት ተግባራቱን ለንባብ ብቻ ያድርጉ?"
+  "Archive this project and make its tasks read-only?": "ይህን ፕሮጀክት ወደ ማኅደር በማስገባት ተግባራቱን ለንባብ ብቻ ያድርጉ?",
+  "Products": "ምርቶች",
+  "Product owner": "የምርት ኃላፊ",
+  "Product name": "የምርት ስም",
+  "New product": "አዲስ ምርት",
+  "Create product": "ምርት ፍጠር",
+  "Edit product": "ምርት አርም",
+  "Search products": "ምርቶችን ፈልግ",
+  "No matching products.": "የሚዛመድ ምርት የለም።",
+  "Project performance": "የፕሮጀክት አፈጻጸም",
+  "View projects": "ፕሮጀክቶችን አሳይ",
+  "Direct tasks": "የምርቱ ቀጥተኛ ተግባራት",
+  "Ownership does not change team access.": "ኃላፊነት የቡድን ፈቃድን አይቀይርም።",
+  "Progress counts completed tasks across the product and its linked projects.": "የምርቱና የተያያዙት ፕሮጀክቶች የተጠናቀቁ ሥራዎች ይቆጠራሉ።",
+  "Scope": "ወሰን",
+  "Total": "ድምር",
+  "Check product details and permissions.": "የምርቱን መረጃና ፈቃድ ያረጋግጡ።",
+  "Refresh Products to verify the change.": "ለውጡን ለማረጋገጥ ገጹን ያድሱ።"
 };

@@ -21,9 +21,9 @@ public static partial class WorkApi
 {
     static async Task<bool> ValidProjectDetails(WorkDb db,Area area)
     {
-        if(area.Kind!="Project")return area.Description==null&&area.StartDate==null&&area.TargetDate==null&&area.LeadId==null;
+        if(area.Kind=="Product"&&(area.StartDate!=null||area.TargetDate!=null))return false;
         if(area.Description?.Length>2000 || area.TargetDate<area.StartDate)return false;
         if(area.LeadId is not Guid lead)return true;
-        return area.Teams.Length==1 && await db.Members.AnyAsync(m=>m.Id==lead&&m.TeamId==area.Teams[0]&&m.Active&&m.Role!="Viewer");
+        return (area.Kind=="Product"||area.Teams.Length==1) && await db.Members.AnyAsync(m=>m.Id==lead&&area.Teams.Contains(m.TeamId)&&m.Active&&m.Role!="Viewer");
     }
 }
