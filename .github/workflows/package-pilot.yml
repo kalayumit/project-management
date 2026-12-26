@@ -7,6 +7,7 @@ on:
       - '.github/workflows/package-pilot.yml'
       - 'scripts/package-pilot.sh'
       - 'compose.pilot.yaml'
+      - 'scripts/rehearse-pilot.sh'
 permissions:
   contents: read
 jobs:
@@ -26,6 +27,8 @@ jobs:
           sha256sum SHA256SUMS
           docker image load -i image.tar.gz
           test "$(docker image inspect --format '{{.Id}}' "$(cat IMAGE_TAG)")" = "$(cat IMAGE_ID)"
+      - name: Rehearse private deployment and restore on disposable infrastructure
+        run: bash scripts/rehearse-pilot.sh
       - uses: actions/upload-artifact@v4
         with:
           name: pilot-${{ github.event.pull_request.head.sha || github.sha }}
