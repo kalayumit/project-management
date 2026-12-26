@@ -582,12 +582,13 @@
 @for(m of metrics;track m){<button (click)="drill(m)">{{tr(m)}}<b>{{count(m)}}</b></button>}
 </div>
 <details data-customize><summary>{{tr('Customize dashboard')}}</summary>
-<small>{{tr('Saved in this browser for your current team memberships.')}}</small>
-<label class="check"><input type="checkbox" [(ngModel)]="panels.queues" (ngModelChange)="savePanels()">{{tr('Role queues')}}</label>
+<small>{{tr('Save your choices to use them across devices.')}}</small>
+<fieldset [disabled]="busy()"><label class="check"><input type="checkbox" [(ngModel)]="panels.queues" (ngModelChange)="savePanels()">{{tr('Role queues')}}</label>
 <label class="check"><input type="checkbox" [(ngModel)]="panels.links" (ngModelChange)="savePanels()">{{tr('Cross-project dependencies')}}</label>
 <label class="check"><input type="checkbox" [(ngModel)]="panels.deadlines" (ngModelChange)="savePanels()">{{tr('Show my deadlines')}}</label>
 <label>{{tr('Days ahead including today and overdue work')}}<select data-window [(ngModel)]="panels.days" (ngModelChange)="savePanels()">
 @for(days of [0,1,3,7];track days){<option [ngValue]="days">{{days}}</option>}</select></label>
+<button data-sync (click)="syncPanels()">{{tr('Save dashboard')}}</button></fieldset>
 @if(settingsUnavailable){<small role="alert">{{tr('Browser settings unavailable')}}</small>}
 </details>
 @if(panels.queues){<div class="focus-grid">
@@ -664,7 +665,8 @@
 </section>
 } @empty {<p>{{tr('No members match your search.')}}</p>}
 <section><button (click)="readAudit()">{{tr('Load audit history')}}</button><small>{{tr('Latest 200 events for this team')}}</small></section>
-@for(event of audit();track event.id){<article><strong>{{event.action}}</strong>
+@if(audit().length){<label>{{tr('Search audit events')}}<input type="search" [(ngModel)]="auditQuery"></label><small>{{filteredAudit.length}} / {{audit().length}}</small>}
+@for(event of filteredAudit;track event.id){<article><strong>{{event.action}}</strong>
 <small>{{event.at}} · {{adminLabel(event.actor)}} · {{adminLabel(event.target)}}</small>{{event.detail}}</article>}
 <small>{{tr('Suspension removes team access on the next request. Reassign outstanding work separately.')}}</small>
 }
@@ -926,7 +928,7 @@
 @for(m of recipients;track m.id){<option [value]="m.id">{{m.name}}</option>}</select></label>
 @for(key of [noteId];track key){<label>{{tr('Attachment · up to 2 MiB')}}<input #upload type="file" (change)="file=upload.files?.item(0) || null"></label>}
 <button [disabled]="sending() || !comment.trim()" (click)="send()">{{tr('Post comment')}}</button></section>}}
-@if(history().length){<h3 id="activity">{{tr('Activity')}}</h3>@for(h of history();track $index){<p>{{h}}</p>}}
+@if(history().length){<h3 id="activity">{{tr('Activity')}}</h3><label>{{tr('Search task activity')}}<input type="search" [(ngModel)]="activityQuery"></label><small>{{filteredHistory.length}} / {{history().length}}</small>@for(h of filteredHistory;track $index){<p>{{h}}</p>}}
 </article></dialog>}
 </div>
 } @else {

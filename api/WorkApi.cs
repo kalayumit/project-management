@@ -24,6 +24,7 @@ public static partial class WorkApi
         });
         api.MapPost("/workspace", SaveWorkspace);
         api.MapPost("/profile", SaveProfile);
+        api.MapPost("/dashboard", SaveDashboard);
         GovernanceRoutes(api);
         Collaboration(api);
         api.MapPost("/planning/cards", SaveCard);
@@ -107,6 +108,8 @@ public static partial class WorkApi
                     db.Placements.Any(p=>p.DepartmentId==d.Id && ids.Contains(p.Id))).ToListAsync(),
                 placements=await db.Placements.Where(p=>ids.Contains(p.Id)).ToListAsync(),
                 quarters=await db.QuarterReviews.Where(r=>ids.Contains(r.TeamId)).OrderByDescending(r=>r.At).ToListAsync(),
+                dashboard=await db.DashboardSettings.Where(x=>x.Issuer==issuer && x.Subject==subjectId)
+                    .Select(x=>new{x.Queues,x.Links,x.Deadlines,x.Days,x.Revision}).SingleOrDefaultAsync(),
                 personal=await db.Profiles.Where(p=>p.Issuer==issuer && p.Subject==subjectId)
                     .Select(p=>new {p.Name,p.JobTitle,p.Theme,p.Language,p.Landing,p.Compact,p.Revision}).SingleOrDefaultAsync(),
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,

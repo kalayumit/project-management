@@ -558,5 +558,12 @@ export const am:Record<string,string> = {
   "Days ahead": "የሚቀጥሉት ቀናት",
   "Due today": "ዛሬ የሚያልቅ",
   "Upcoming": "ቀጣይ",
-  "No deadlines in this window.": "በዚህ ጊዜ የሚያልቅ ሥራ የለም።"
+  "No deadlines in this window.": "በዚህ ጊዜ የሚያልቅ ሥራ የለም።",
+  "Save your choices to use them across devices.": "ምርጫዎን በተለያዩ መሣሪያዎች ለመጠቀም ያስቀምጡ።",
+  "Save dashboard": "ዳሽቦርድ አስቀምጥ",
+  "Dashboard changed elsewhere. Reload before editing.": "ዳሽቦርዱ በሌላ ቦታ ተቀይሯል። ከማረምዎ በፊት ገጹን ዳግም ይክፈቱ።",
+  "Could not save dashboard.": "ዳሽቦርዱን ማስቀመጥ አልተቻለም።",
+  "Dashboard saved to your account.": "ዳሽቦርዱ በመለያዎ ተቀምጧል።",
+  "Search audit events": "የኦዲት ክስተቶችን ፈልግ",
+  "Search task activity": "የተግባር ታሪክ ፈልግ"
 };

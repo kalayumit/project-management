@@ -67,16 +67,24 @@ public sealed class EmailWorker(IServiceScopeFactory scopes,IConfiguration confi
                 !db.Areas.Any(a=>a.Id==t.AreaId && (a.Archived || db.Areas.Any(b=>b.Id==a.ProductId && b.Archived))))
                 .ToListAsync(stop);
             foreach(var t in due)
-                await Send(db,p,$"{p.Id}:{t.Id}:{t.Due:yyyyMMdd}","Deadline reminder",stop);
+                await Send(db,p,$"{p.Id}:{t.Id}:{t.Due:yyyyMMdd}","Deadline reminder",stop,t.Id,t.Due);
         }
     }
 
-    async Task Send(WorkDb db,Preference p,string key,string kind,CancellationToken stop)
+    async Task Send(WorkDb db,Preference p,string key,string kind,CancellationToken stop,
+        Guid? taskId=null,DateOnly? due=null)
     {
+        await using var tx=await db.Database.BeginTransactionAsync(stop);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({key}))",stop);
         if(await db.Receipts.AnyAsync(r=>r.Id==key,stop) ||
             !await db.Members.AnyAsync(m=>m.Id==p.Id && m.Active,stop) ||
             !await db.Preferences.AnyAsync(x=>x.Id==p.Id && x.Since==p.Since && x.Email==p.Email,stop))return;
-        await Deliver(db,p.Email!,key,kind,"Open Project Management to review your tasks and inbox. "+config["Mail:AppUrl"],stop);
+        if(taskId.HasValue && !await db.Tickets.AnyAsync(t=>t.Id==taskId && t.Assignee==p.Id &&
+            t.Due==due && t.Status!="Done" && db.Members.Any(m=>m.Id==p.Id && m.TeamId==t.TeamId) &&
+            !db.Areas.Any(a=>a.Id==t.AreaId && (a.Archived || db.Areas.Any(b=>b.Id==a.ProductId && b.Archived))),stop))return;
+        var prefix=due.HasValue?$"A task assigned to you is due on {due:yyyy-MM-dd}. ":"";
+        await Deliver(db,p.Email!,key,kind,prefix+"Open Project Management to review your tasks and inbox. "+config["Mail:AppUrl"],stop);
+        await tx.CommitAsync(stop);
     }
 
     async Task Deliver(WorkDb db,string address,string key,string kind,string body,CancellationToken stop)
