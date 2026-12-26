@@ -13,11 +13,11 @@ Open http://127.0.0.1:8080 and verify that the connection check succeeds. The sc
 
 ## PM-02 · Architecture decision
 
-Use one ASP.NET Core 10 deployment serving Angular 22 and a same-origin API. A modular monolith keeps work item and history writes in one PostgreSQL 17 transaction. Separate modules for access, product catalog, work items and reporting as they arrive. Use EF Core migrations. The initial migration uses SQL and has no mapped entity yet. When adding the workspace mapping, reconcile the generated migration with the existing table and retain a model snapshot. Test both fresh and upgraded databases.
+Use one ASP.NET Core 10 deployment serving Angular 22 and a same-origin API. A modular monolith keeps work item and history writes in one PostgreSQL 17 transaction. Separate modules for access, product catalog, work items and reporting as they arrive. Use EF Core migrations. Workspace and domain models use EF Core with explicit SQL migrations. Test both fresh and upgraded databases.
 
-For PM-04, use Keycloak via OpenID Connect with server-managed sessions. Confirm the internal issuer and client registration with IT before enabling login. Map issuer and subject to local membership. Enforce scoped permissions on the server. Add SignalR when live board updates are needed. Neither integration is active in M0.
+For PM-04, use Keycloak via OpenID Connect with server-managed sessions. Confirm the internal issuer and client registration with IT before enabling login. Map issuer and subject to local membership. Enforce scoped permissions on the server. The implementation includes OIDC and SignalR inbox updates with periodic workspace polling. Real identity-provider acceptance remains open.
 
-Compose is for local development only. The sample password, database administrator account and single-instance startup migrations are development conveniences. Before staging, separate migration and runtime privileges, configure secrets, terminate HTTPS and confirm hosting and backups. Commit an npm lockfile and switch to npm ci once dependencies can be resolved.
+The default Compose file is for local development. Use the separate pilot Compose file in [the deployment guide](uat.md) for private staging. The sample password, database administrator account and single-instance startup migrations are development conveniences. Before staging, separate migration and runtime privileges, configure secrets, terminate HTTPS and confirm hosting and backups. Commit an npm lockfile and switch to npm ci once dependencies can be resolved.
 
 ## PM-01 · Pilot evidence to collect
 

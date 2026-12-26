@@ -215,5 +215,27 @@ const assert = require('node:assert/strict');
     await page.getByText('Changes saved.').waitFor();
     const after=await (await page.request.get('/api/work')).json();
     assert.ok(after.members.find(m=>m.name==='Test staff').canLog);
+    // A lost membership must clear the previous team's editor without signing out of the other team.
+    const shared=await browser.newPage({baseURL:'http://127.0.0.1:8080'});
+    await shared.request.post('/test/developer',{headers:{'X-Work':'1'}});
+    await shared.goto('/');
+    await shared.getByRole('button',{name:'Knowledge',exact:true}).click();
+    await shared.getByLabel('Knowledge team').selectOption(teamId);
+    await shared.getByLabel('Knowledge project').selectOption(product.id);
+    await shared.getByRole('button',{name:'New page'}).click();
+    await shared.getByLabel('Page title').fill('Team-only draft');
+    const changeAccess='/api/members/'+assignee+'/access';
+    await post(changeAccess,{role:'Member',active:false,previousRole:'Member',previousActive:true});
+    try{
+      await shared.getByRole('button',{name:'Refresh',exact:true}).click();
+      await shared.locator('.tabs [aria-current="page"]').filter({hasText:'My Tasks'}).waitFor();
+      assert.equal(await shared.getByLabel('Page title').count(),0);
+      const remaining=await (await shared.request.get('/api/work')).json();
+      assert.ok(remaining.teams.length>0&&!remaining.teams.some(t=>t.id===teamId));
+      assert.ok(!remaining.pages.some(p=>p.teamId===teamId));
+    }finally{
+      await post(changeAccess,{role:'Member',active:true,previousRole:'Member',previousActive:false});
+      await shared.close();
+    }
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });

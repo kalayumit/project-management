@@ -1101,8 +1101,9 @@ class WorkApp {
       const prior=this.work();
       if(prior){
         const permissions=(w:Work)=>w.members.filter(m=>w.mine.includes(m.id))
-          .map(m=>[m.id,m.role,m.canComment,m.canLog,m.canComplete,m.canDelivery].join(':')).sort().join('|');
-        if(permissions(prior)!==permissions(updated)){
+          .map(m=>[m.id,m.role,m.canComment,m.canLog,m.canComplete,m.canDelivery].join(':'));
+        const currentPermissions=new Set(permissions(updated));
+        if(permissions(prior).some(key=>!currentPermissions.has(key))){
           this.navigate('My Tasks');
           this.audit.set([]);this.history.set([]);this.notes.set([]);this.code.set([]);this.trend.set([]);
           this.clearSearch();

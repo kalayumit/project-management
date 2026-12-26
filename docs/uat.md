@@ -2,6 +2,13 @@
 
 **Release status** • Awaiting staging verification. Record the build digest, environment, date, tester, expected and actual results and evidence for every case. Use synthetic data until access checks pass.
 
+## Entry checklist
+
+- [ ] Product owner names two teams, their leads, one shared contributor, QA, a viewer and an unrelated test account. Agree on success thresholds and the length of the delivery cycle.
+- [ ] Operations records the approved commit, container digest, target hostname, deployment owner, previous image and recovery point. Keep SMTP and external integrations disabled until their test recipients and configuration are approved.
+- [ ] IT confirms the callback and identity mapping. Use the exact realm issuer and subject, never a display name.
+- [ ] QA prepares the [evidence log](pilot-evidence.md) and a redacted task list. Record one product bug and one separate project task with different owners or deadlines.
+
 ## Deploy to a private test host
 
 1. Use the reviewed commit. Build with `docker build -t work-pilot:$(git rev-parse --short HEAD) .`. Set PILOT_IMAGE to this tag on the same host, or the immutable registry digest. Record the previous digest. Back up PostgreSQL and validate recovery before changing a populated database.
@@ -10,6 +17,16 @@
 4. Run `docker compose -f compose.pilot.yaml config --quiet` then `docker compose -f compose.pilot.yaml up -d`. Confirm the migration service exits successfully and the app remains healthy. This configuration uses an external database and direct HTTPS. Never combine it with compose.test.yaml.
 5. Check /health/live and /health/ready over HTTPS. Verify unauthenticated /api/work returns 401 and POST /test/lead returns 404. Bootstrap the first administrator using [the pilot setup](pilot.md). Verify the realm subject before granting any access.
 6. On a failed migration or failed smoke check, keep traffic closed. Follow [the recovery checklist](release.md). Record the recovered version and reconcile any writes before resuming.
+
+## Read-only staging verification
+
+Run the following from an authorized host with access to the private application. Set PILOT_ORIGIN to the HTTPS origin including the port. Set PILOT_CA to the internal CA bundle path when the host trust store does not include the issuer.
+
+```bash
+bash scripts/check-pilot.sh "$PILOT_ORIGIN"
+```
+
+The script checks liveness, readiness, the web root, anonymous API status and response headers. It does not send credentials, follow redirects or modify data. A 503 requires checking migration status, database connectivity and runtime grants before admitting users. The runtime account needs read access to the EF migrations history table as well as the application schema. Keep migrations under the separate migration identity. A passing check does not exercise OIDC.
 
 ## Acceptance cases
 
@@ -35,9 +52,23 @@ Use two teams with a shared developer, one lead per team, a viewer, an administr
 | U11 | Admin restricts comments, time and completion. Delegate delivery on one team only. | Direct requests follow grants. An unrelated team cannot read the audit trail. The administrator can identify each change. |
 | U12 | Use an approved test mailbox with verified identity. Enable all options, assign a due task and mention the tester. Disable mail and repeat. | Assignment, mention and one deadline reminder arrive. New events after opt-out do not send email. In-app alerts still work. |
 
+## Additional pilot checks
+
+| ID | Tester and action | Expected result |
+| --- | --- | --- |
+| U13 | QA saves 13 revisions of a knowledge page with a trusted attachment. Open the history and download the original. | Refresh returns only revision 13. History loads 12–3 and then 2–1. Original file contents match. A user outside the team cannot read history or files. |
+| U14 | IT changes access while a contributor has team work open. Trigger a refresh and recheck after the polling interval. | No stale editor or privileged view remains after the access change is received. Other team access is retained. A denied write creates no new revision. |
+| U15 | QA tests a narrow screen, keyboard navigation, English and Amharic. Operations records the workload sample from the [audit](pilot-audit.md). | Essential controls are reachable, Ethiopic text renders, measurements meet pre-agreed thresholds and no task is lost. |
+| U16 | Lead creates a sequential project from a template, posts a discussion and schedules a reminder. | Correct prerequisites, searchable thread, correct notification audience and date. A muted participant receives no new thread alert. |
+| U17 | Two reviewers submit, return, revise and approve an objective. Finalize the quarter and change live progress. | Review order and comment are retained in the workflow evidence. The finalized score stays fixed. |
+| U18 | Finance tests one returned timesheet and an expense with distinct submitter and approver. Allocate one contributor across two projects. | Self-approval is denied. Costs count once after approval, rate changes preserve prior charges and an overbooking identifies both projects. |
+| U19 | Operations enables an approved test mailbox only, subscribes to a weekly report, checks its totals and unsubscribes. | Only authorized recipients receive the correct weekly snapshot. New reports stop after opt-out. Keep delivery disabled if unverified. |
+
+Cases U16–U19 apply when those features enter the pilot. Record the reason and owner for each exclusion. If users can reach an unverified optional feature, restrict the pilot to synthetic data for that feature.
+
 ## Decision record
 
 - [ ] Both leads confirm the demonstration and name the teams for one delivery cycle.
 - [ ] Capture baseline reporting time and agreed thresholds for active use, ownership and reporting effort.
-- [ ] Attach test results, defects, severity, owners and retest dates. Resolve critical defects.
+- [ ] Attach test results, defects, severity, owners and retest dates. Resolve critical defects. Stop rollout for unauthorized disclosure, incorrect permissions, lost work, unreconciled counts or an unverified recovery path.
 - [ ] Operations and the product owner record the release decision, date and rollback owner.
