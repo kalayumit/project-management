@@ -77,6 +77,39 @@
 <button class="primary" (click)="daysAhead.reportValidity() && post('preferences',{id:m.id,assignment:assigned.checked,mention:mentions.checked,reminder:dueSoon.checked,days:daysAhead.valueAsNumber})">{{tr('Save preferences')}}</button>
 </section>}}
 }
+} @else if(view==='Organization'){
+<header><h2>{{tr('Organization')}}</h2>
+<select aria-label="Organization team" [(ngModel)]="team" (change)="placement=null;sprint='';reset()">
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></header>
+@if(w.editable.includes(workspaceId||'')){
+<section><label>{{tr('Department name')}}<input maxlength="100" [(ngModel)]="departmentName"></label>
+<button [disabled]="!departmentName.trim()" (click)="post('structure',{teamId:team,name:departmentName})">{{tr('Create department')}}</button></section>}
+@for(d of departments;track d.id){<h3>{{d.name}}</h3>
+@for(t of w.teams;track t.id){@if(placementFor(t.id)?.departmentId===d.id){
+<p>{{t.name}} · {{tr('Reports to')}} {{teamName(placementFor(t.id)?.parentId)||d.name}}</p>}}}
+@if(w.editable.includes(workspaceId||'')){
+@for(t of w.teams;track t.id){@if(t.workspace===workspaceId){
+<button (click)="editPlacement(t.id)">{{tr('Assign team')}} · {{t.name}}</button>}}
+@if(placement;as p){<section>
+<label>{{tr('Department')}}<select [(ngModel)]="p.departmentId" (change)="p.parentId=null"><option value="">—</option>
+@for(d of departments;track d.id){<option [value]="d.id">{{d.name}}</option>}</select></label>
+<label>{{tr('Parent team')}}<select [(ngModel)]="p.parentId"><option [ngValue]="null">—</option>
+@for(t of w.teams;track t.id){@if(t.id!==p.id&&placementFor(t.id)?.departmentId===p.departmentId){<option [value]="t.id">{{t.name}}</option>}}</select></label>
+<button [disabled]="!p.departmentId" (click)="post('structure',{teamId:p.id,departmentId:p.departmentId,parentId:p.parentId,revision:p.revision})">{{tr('Save placement')}}</button></section>}}
+} @else if(view==='Quarterly reviews'){
+<header><h2>{{tr('Quarterly reviews')}}</h2><button (click)="downloadQuarter()">{{tr('Export quarterly CSV')}}</button></header>
+<section><label>{{tr('Year')}}<input type="number" min="1900" max="9998" [(ngModel)]="year"></label>
+<label>{{tr('Quarter')}}<select [(ngModel)]="quarter">@for(q of [1,2,3,4];track q){<option [ngValue]="q">Q{{q}}</option>}</select></label>
+<label>{{tr('Team')}}<select [(ngModel)]="reviewTeam"><option value="">{{tr('All teams')}}</option>
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
+<p>{{tr('Reviewed')}} {{reviewed.length}} / {{reviews.length}} · {{tr('Average progress')}} {{quarterMean}}</p>
+@for(row of reviews;track row.o.id+'-'+year+'-'+quarter){
+<article class="panel"><h3>{{row.o.title}} · {{teamName(row.o.teamId)}}</h3>
+<p>{{tr('Live progress')}} {{percent(row.o)}}%</p>
+@if(row.saved;as saved){<strong>{{tr('Recorded score')}} {{saved.score}}%</strong><p>{{saved.notes}}</p><small>{{saved.at}}</small>}
+@else if(row.can){<label>{{tr('Review notes')}}<textarea maxlength="2000" #notes></textarea></label>
+<button (click)="post('quarters',{objectiveId:row.o.id,teamId:row.o.teamId,year,quarter,notes:notes.value,revision:row.o.revision})">{{tr('Finalize review')}}</button>}
+</article>} @empty {<p>{{tr('No objectives yet.')}}</p>}
 } @else if(view==='Objectives'){
 <header><h2>{{tr('Objectives')}}</h2>
 <select aria-label="Objective team" [(ngModel)]="team" (change)="goal=null;sprint='';reset()">
@@ -85,14 +118,20 @@
 @if(goal;as g){
 @if(g.state!=='Approved'){
 <section class="panel">
+<label>{{tr('Objective level')}}<select [(ngModel)]="g.level" (change)="g.parentId=null">
+<option value="Team">{{tr('Team')}}</option>
+@if(role==='Admin'&&placementFor(team)){<option value="Department">{{tr('Department')}}</option>}
+@if(w.editable.includes(workspaceId||'')){<option value="Company">{{tr('Company')}}</option>}</select></label>
+@if(g.level!=='Company'){<label>{{tr('Parent objective')}}<select [(ngModel)]="g.parentId"><option [ngValue]="null">—</option>
+@for(p of parentGoals(g);track p.id){<option [value]="p.id">{{p.title}}</option>}</select></label>}
 <label>{{tr('Objective title')}}<input maxlength="200" [(ngModel)]="g.title"></label>
 <label>{{tr('Owner')}}<select [(ngModel)]="g.owner">@for(p of objectivePeople;track p.id){<option [value]="p.id">{{p.name}}</option>}</select></label>
 <label>{{tr('Starts')}}<input type="date" [(ngModel)]="g.start"></label>
 <label>{{tr('Target date')}}<input type="date" [(ngModel)]="g.end"></label></section>
 <section><label>{{tr('Products and projects')}}<select multiple [(ngModel)]="g.areas">@for(a of destinations;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
-<label>{{tr('Linked tasks')}}<select multiple [(ngModel)]="g.tasks">@for(t of objectiveTasks;track t.id){<option [value]="t.id">{{t.title}} · {{areaName(t.areaId)}}</option>}</select></label></section>
+<label>{{tr('Linked tasks')}}<select multiple [(ngModel)]="g.tasks">@for(t of objectiveTasks;track t.id){<option [value]="t.id">{{t.title}} · {{areaName(t.areaId)}}</option>}</select></label><label><input type="checkbox" [(ngModel)]="g.automatic">{{tr("Score from linked tasks")}}</label></section>
 } @else {<h3>{{g.title}}</h3>}
-<h3>{{tr('Key results')}}</h3>
+@if(!g.automatic){<h3>{{tr('Key results')}}</h3>
 @for(result of g.results;track $index;let i=$index){
 <section class="panel">
 <label>{{tr('Measure')}}<input maxlength="160" [disabled]="g.state==='Approved'" [(ngModel)]="g.results[i]"></label>
@@ -100,9 +139,10 @@
 <label>{{tr('Target')}}<input type="number" [disabled]="g.state==='Approved'" [(ngModel)]="g.targets[i]"></label>
 <label>{{tr('Current value')}}<input type="number" [(ngModel)]="g.values[i]"></label>
 @if(g.state!=='Approved'&&g.results.length>1){<button (click)="removeResult(g,i)">{{tr('Remove')}}</button>}</section>}
+} @else {<p>{{tr('Completed tasks')}} {{doneCount(g)}} / {{g.tasks.length}}</p>}
 @if(g.state==='Approved'){<button class="primary" (click)="goalAction(g,'Check in')">{{tr('Save progress')}}</button>}
 @else {
-<button [disabled]="g.results.length>=10" (click)="addResult(g)">{{tr('Add key result')}}</button>
+<button [hidden]="g.automatic" [disabled]="g.results.length>=10" (click)="addResult(g)">{{tr('Add key result')}}</button>
 <h3>{{tr('Approval order')}}</h3>
 @for(id of g.reviewers;track $index;let i=$index){
 <section><label>{{tr('Reviewer')}} {{i+1}}<select [(ngModel)]="g.reviewers[i]"><option value="">—</option>
@@ -116,7 +156,8 @@
 @for(o of objectives;track o.id){
 <article class="panel" data-objective>
 <h3>{{o.title}} · {{tr(o.state)}}</h3><p>{{person(o.owner)}} · {{o.start}} – {{o.end}} · {{percent(o)}}%</p>
-@for(k of o.results;track $index;let i=$index){<p>{{k}} · {{o.baselines[i]}} → {{o.targets[i]}} · {{tr('Current value')}} {{o.values[i]}}</p>}
+<p>{{tr(o.level)}} @if(o.parentId){ · {{goalName(o.parentId)||'—'}}}</p>
+@if(o.automatic){<p>{{tr('Completed tasks')}} {{doneCount(o)}} / {{o.tasks.length}}</p>} @else {@for(k of o.results;track $index;let i=$index){<p>{{k}} · {{o.baselines[i]}} → {{o.targets[i]}} · {{tr('Current value')}} {{o.values[i]}}</p>}}
 @for(id of o.areas;track id){<strong>{{areaName(id)}} </strong>}
 @for(id of o.tasks;track id){@if(ticket(id);as t){<button (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>}}
 @if(o.feedback){<p>{{o.feedback}}</p>}
@@ -126,7 +167,7 @@
 <label>{{tr('Reason')}}<input #reason maxlength="500"></label><button (click)="goalAction(o,'Return',reason.value)">{{tr('Return for changes')}}</button></section>}
 @if(lead){<button (click)="goalAction(o,'Withdraw')">{{tr('Withdraw')}}</button>}
 } @else if(o.state==='Approved'){
-@if(lead||me?.id===o.owner){<button (click)="startGoal(o)">{{tr('Check in')}}</button>}
+@if(!o.automatic&&(lead||me?.id===o.owner)){<button (click)="startGoal(o)">{{tr('Check in')}}</button>}
 } @else if(lead){<button (click)="startGoal(o)">{{tr('Edit')}}</button>}
 </article>} @empty {<p>{{tr('No objectives yet.')}}</p>}}
 } @else if(view==='Meetings'){

@@ -17,6 +17,9 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<UserProfile> Profiles => Set<UserProfile>();
     public DbSet<PlanningCard> PlanningCards => Set<PlanningCard>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<TeamPlacement> Placements => Set<TeamPlacement>();
+    public DbSet<QuarterReview> QuarterReviews => Set<QuarterReview>();
     public DbSet<Objective> Objectives => Set<Objective>();
     public DbSet<Meeting> Meetings => Set<Meeting>();
     public DbSet<ActionLink> ActionLinks => Set<ActionLink>();
