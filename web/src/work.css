@@ -280,3 +280,13 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 @media(max-width:1200px){.project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.project-tools{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:780px){.project-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.project-tools input{grid-column:1/-1}.project-list .project-card{grid-template-columns:1fr 2fr}.project-list footer{grid-column:1/-1}}
 @media(max-width:620px){.project-grid,.project-pair:not(:first-child){grid-template-columns:minmax(0,1fr)}.project-dialog form{padding:0 1rem 1rem}.project-dialog label{margin-top:.6rem}.project-list .project-card{padding:.75rem}.project-list .folder-icon{display:none}.project-tools nav{justify-content:flex-end}}
+
+.shell .project-banner{background:linear-gradient(115deg,var(--surface),var(--pale));border:1px solid var(--edge);box-shadow:var(--lift)}
+.project-banner p{white-space:pre-wrap}
+.project-tabs{margin:1rem 0;gap:.35rem;border-bottom:1px solid var(--edge);padding-bottom:.75rem}
+.shell .project-tabs button[aria-pressed=true]{background:var(--pale);color:var(--accent);border-color:var(--accent);font-weight:650}
+.project-dialog label.check{display:flex;align-items:center}
+.project-dialog .check input{width:auto}
+[data-project-space] .overview>div:last-child{max-height:32rem;overflow:auto}
+[data-project-space] a{overflow-wrap:anywhere}
+@media(max-width:600px){[data-project-space] .bar{grid-template-columns:1fr;gap:.4rem}.project-tabs button{min-height:44px}}

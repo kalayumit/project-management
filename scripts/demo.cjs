@@ -695,6 +695,31 @@ const assert=require('node:assert/strict');
       await route.selectOption('Projects');
       await projects.locator('[data-project="'+created.id+'"]').waitFor();
     }
+    const sampleProject=(await work()).areas.find(a=>a.name==='Release rehearsal');
+    const projectApi='/api/projects/'+sampleProject.id;
+    const projectBody={...sampleProject,teamId:projectKit.teamId};
+    assert.equal((await post(projectApi,{...projectBody,contributors:[outside.id]})).status(),400);
+    await projects.locator('[data-project="'+sampleProject.id+'"] .project-title').click();
+    const space=page.locator('[data-project-space]');
+    await space.locator('[data-change-entry]').first().waitFor();
+    for(const panel of ['Tasks','Board','Timeline','Milestones','Files','Team']){
+      await space.locator('[data-panel="'+panel+'"]').click();
+      await space.locator('[data-panel="'+panel+'"][aria-pressed=true]').waitFor();
+      if(panel==='Board')assert.equal(await space.locator('.card').count(),projectKit.steps.length);
+    }
+    await space.locator('[data-edit-project]').click();
+    await dialogProject.locator('[name=description]').fill('Edited project overview');
+    const contributor=beforeProjects.members.find(m=>m.teamId===projectKit.teamId&&m.active&&m.id!==teamLead.id);
+    await dialogProject.locator('[data-contributor="'+contributor.id+'"]').check();
+    await dialogProject.locator('[type=submit]').click();
+    await space.getByText('Edited project overview').waitFor();
+    const editedProject=(await work()).areas.find(a=>a.id===sampleProject.id);
+    assert.ok(editedProject.contributors.includes(contributor.id));
+    assert.equal((await post(projectApi,projectBody)).status(),409);
+    page.once('dialog',d=>d.accept());
+    await space.locator('[data-archive-project]').click();
+    await projects.waitFor();
+    assert.equal((await post(projectApi,{...editedProject,teamId:projectKit.teamId})).status(),409);
     await page.setViewportSize({width:390,height:844});
     await page.locator('.project-tools input[type=search]').fill('Approval workflow');
     await page.waitForFunction(()=>document.querySelectorAll('.project-card').length===1);
@@ -707,5 +732,10 @@ const assert=require('node:assert/strict');
     await route.selectOption('Projects');
     await projects.waitFor();
     assert.equal(await page.locator('[data-new-project]').count(),0);
+    assert.equal((await post(projectApi,projectBody)).status(),403);
+    await projects.locator('.project-title').first().click();
+    await space.waitFor();
+    assert.equal(await space.locator('[data-edit-project]').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -10,7 +10,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 interface Profile {id:string;organization:string;name:string;contact:string;accent:string;landing:string;priority:string;revision:number}
 interface Team { id:string; name:string; workspace:string }
 interface Person { canComment:boolean; canLog:boolean; canComplete:boolean; canDelivery:boolean; active:boolean; id:string; teamId:string; name:string; role:string }
-interface Area { description?:string|null;startDate?:string|null;targetDate?:string|null;leadId?:string|null; id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
+interface Area { contributors?:string[]|null;projectRevision:number; description?:string|null;startDate?:string|null;targetDate?:string|null;leadId?:string|null; id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Delivery {
   readyBy?:string|null;approvedBy?:string|null;reviewRequired?:boolean;
@@ -1313,6 +1313,7 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
+    this.detailsId='';this.feed.set(null);this.editingProject=null;
     if(tab!=='Projects'){this.projectQuery=this.gridTeam=this.gridProduct='';this.includeArchived=false;}
     this.resetBatch();
     if(tab==='Templates'&&!this.lead&&this.managedTeams.length){
@@ -1473,6 +1474,7 @@ class WorkApp {
       const initial=!this.work();
       this.loadPanels(updated);
       this.work.set(updated);
+      if(this.view==='Projects'&&this.detailProject)void this.loadProjectFeed();
       if(this.view==='Settings'&&!updated.editable.includes(this.settings()?.id??''))this.navigate('My Tasks');
       if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
       if (!this.work()?.teams.some(t=>t.id===this.team)) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
@@ -1509,6 +1511,68 @@ class WorkApp {
       this.draft = null;
       await this.refresh();
     } catch { this.message.set('Connection interrupted. Reload to confirm changes.'); }
+  }
+  detailsId='';
+  projectTab='Overview';
+  editingProject:Area|null=null;
+  roster:string[]=[];
+  feed=signal<{activity:{id:string;actor:string;at:string;ticketId:string;revision:number;title:string}[];
+    files:{id:string;filename:string;at:string;title:string}[]}|null>(null);
+  feedFailed=signal(false);
+  private feedRequest=0;
+  get detailProject(){
+    return this.detailsId&&this.selected?.id===this.detailsId?this.selected:null;
+  }
+  showProject(a:Area,team:string){
+    this.team=team;this.area=this.detailsId=a.id;this.sprint='';this.projectTab='Overview';
+    this.boardQuery='';this.boardFilter='All cards';
+    this.feed.set(null);void this.loadProjectFeed();
+  }
+  async loadProjectFeed(){
+    const seq=++this.feedRequest,id=this.detailsId,team=this.team;
+    this.feedFailed.set(false);
+    try{
+      const res=await fetch('/api/projects/'+id+'/'+team);
+      if(!res.ok)throw new Error();
+      const data=await res.json();
+      if(seq===this.feedRequest&&this.detailsId===id&&this.team===team)this.feed.set(data);
+    }catch{if(seq===this.feedRequest){this.feed.set(null);this.feedFailed.set(true);}}
+  }
+  get projectPages(){return this.work()!.pages.filter(p=>p.areaId===this.area&&p.teamId===this.team&&p.assetId);}
+  get scheduleRows(){
+    const items=this.tickets.filter(t=>t.due).sort((a,b)=>a.due!.localeCompare(b.due!));
+    if(!items.length)return [];
+    const first=Math.min(...items.map(t=>Date.parse(t.startDate||t.due!)));
+    const range=Date.parse(items[items.length-1].due!)-first+86400000;
+    return items.map(t=>{
+      const start=Date.parse(t.startDate||t.due!);
+      return {t,left:(start-first)*100/range,width:(Date.parse(t.due!)-start+86400000)*100/range};
+    });
+  }
+  get projectMilestones(){
+    return this.plans.filter(p=>p.kind==='Milestone').map(p=>({p,items:this.tickets.filter(t=>t.milestoneId===p.id)}))
+      .filter(x=>x.items.length);
+  }
+  projectStage(stage:string){return this.tickets.filter(t=>t.status===stage).length;}
+  get projectPeople(){
+    const a=this.detailProject;
+    return this.people.filter(m=>m.id===a?.leadId||a?.contributors?.includes(m.id)||this.tickets.some(t=>t.assignee===m.id))
+      .map(m=>({m,open:this.tickets.filter(t=>t.assignee===m.id&&t.status!=='Done').length}));
+  }
+  editProjectInfo(a:Area,dialog:HTMLDialogElement){
+    this.editingProject=a;
+    this.roster=(a.contributors??[]).filter(id=>this.people.some(m=>m.id===id&&m.active));
+    this.projectForm={name:a.name,teamId:this.team,productId:a.productId??'',description:a.description??'',
+      startDate:a.startDate??'',targetDate:a.targetDate??'',leadId:a.leadId??'',kitId:'',template:false};
+    this.projectError.set('');dialog.showModal();
+  }
+  toggleContributor(id:string,checked:boolean){
+    this.roster=checked?[...this.roster,id]:this.roster.filter(x=>x!==id);
+  }
+  async archiveProject(a:Area){
+    if(!this.lead||this.archived||!confirm(this.tr('Archive this project and make its tasks read-only?')))return;
+    await this.post('areas/'+a.id+'/archive',{});
+    if(this.selected?.archived)this.detailsId='';
   }
   projectQuery='';
   gridTeam='';
@@ -1547,6 +1611,7 @@ class WorkApp {
     this.navigate(view);this.team=team;this.area=a.id;this.sprint='';this.entry=null;
   }
   startProject(dialog:HTMLDialogElement){
+    this.editingProject=null;
     this.dialogKits=structuredClone(this.work()!.kits);
     const teams=this.managedTeams;
     const teamId=teams.find(t=>t.id===this.gridTeam)?.id||teams[0]?.id||'';
@@ -1570,11 +1635,14 @@ class WorkApp {
       const body={name:p.name.trim(),description:p.description.trim(),productId:p.productId||null,
         startDate:p.startDate||null,targetDate:p.targetDate||null,leadId:p.leadId||null,
         ...(p.template?{teamId:p.teamId,kitId:kit!.id,revision:kit!.revision}:{teams:[p.teamId],kind:'Project'})};
-      const r=await fetch(p.template?'/api/kits/create':'/api/areas',{method:'POST',
-        headers:{'Content-Type':'application/json','X-Work':'1'},body:JSON.stringify(body)});
-      if(!r.ok){this.projectError.set('Check the project fields and your team access. Refresh if the template changed.');return;}
+      const editing=this.editingProject;
+      const url=editing?'/api/projects/'+editing.id:p.template?'/api/kits/create':'/api/areas';
+      const r=await fetch(url,{method:'POST',
+        headers:{'Content-Type':'application/json','X-Work':'1'},body:JSON.stringify(editing?{...body,teamId:p.teamId,contributors:this.roster,projectRevision:editing.projectRevision}:body)});
+      if(!r.ok){this.projectError.set(r.status===409?'Work changed or was archived. Reload before editing.':'Check the project fields and your team access. Refresh if the template changed.');return;}
       const created:Area=await r.json();
       dialog.close();
+      if(editing){this.editingProject=null;await this.refresh();return;}
       this.projectQuery='';this.gridTeam=p.teamId;this.gridProduct='';
       await this.refresh();
       if(this.work()?.areas.some(a=>a.id===created.id))this.openProject(created,p.teamId,'Board');

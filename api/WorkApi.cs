@@ -166,6 +166,8 @@ public static partial class WorkApi
                 tickets = await db.Tickets.Where(t => ids.Contains(t.TeamId)).ToListAsync()
             });
         });
+        api.MapPost("/projects/{id:guid}", UpdateProject);
+        api.MapGet("/projects/{id:guid}/{team:guid}", ProjectFeed);
         api.MapPost("/areas", async Task<IResult> (Area a, WorkDb db, HttpContext ctx) =>
         {
             if (a.Kind is not ("Product" or "Project") || string.IsNullOrWhiteSpace(a.Name)
@@ -186,7 +188,7 @@ public static partial class WorkApi
                 if (a.Kind != "Project" || parent is not { Kind: "Product", Archived: false }
                     || a.Teams.Except(parent.Teams).Any()) return Results.BadRequest();
             }
-            var area = a with { Id = Guid.NewGuid(), Name=a.Name.Trim(), Description=a.Description?.Trim(), Archived = false, Teams = a.Teams.Distinct().ToArray() };
+            var area = a with { Contributors=null, ProjectRevision=0, Id = Guid.NewGuid(), Name=a.Name.Trim(), Description=a.Description?.Trim(), Archived = false, Teams = a.Teams.Distinct().ToArray() };
             db.Areas.Add(area);
             foreach(var team in area.Teams)
                 Audit(db,Mine(ctx).Single(m=>m.TeamId==team),area.Kind+" created",area.Id,area.Name);
@@ -199,10 +201,17 @@ public static partial class WorkApi
             var area = await db.Areas.FindAsync(id);
             if (area == null || area.Teams.Except(Mine(ctx).Where(Lead).Select(m => m.TeamId)).Any())
                 return Results.NotFound();
+            await using var archiveTx=await db.Database.BeginTransactionAsync();
+            foreach(var idTeam in area.Teams.Order()){
+                await LockTeam(db,idTeam);
+                var manager=await CurrentActor(db,ctx,idTeam);
+                if(manager==null||!Lead(manager))return Results.StatusCode(403);
+            }
             foreach(var team in area.Teams)
                 Audit(db,Mine(ctx).Single(m=>m.TeamId==team),area.Kind+" archived",area.Id,area.Name);
             db.Entry(area).CurrentValues.SetValues(area with { Archived = true });
             await db.SaveChangesAsync();
+            await archiveTx.CommitAsync();
             return Results.NoContent();
         });
         api.MapPost("/tickets", Save);

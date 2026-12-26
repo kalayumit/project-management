@@ -63,7 +63,7 @@ public record Member(Guid Id, Guid TeamId, string Issuer, string Subject, string
     public bool Active { get; init; } = true;
 }
 public record Area(Guid Id, string Kind, string Name, Guid? ProductId, Guid[] Teams, bool Archived,
-    string? Description=null, DateOnly? StartDate=null, DateOnly? TargetDate=null, Guid? LeadId=null);
+    string? Description=null, DateOnly? StartDate=null, DateOnly? TargetDate=null, Guid? LeadId=null, Guid[]? Contributors=null, int ProjectRevision=0);
 public record Ticket(Guid Id, Guid AreaId, Guid TeamId, string Kind, string Title,
     string Description, string Priority, string Status, Guid? Assignee, DateOnly? Due, int Revision,
     string? Blocker, DateTimeOffset? BlockedAt, string? Reason, Guid? ParentId, Guid? SprintId, Guid? MilestoneId, int Rank, DateOnly? StartDate, int? EstimateMinutes,
