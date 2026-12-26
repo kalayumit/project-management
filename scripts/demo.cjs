@@ -83,9 +83,14 @@ const assert=require('node:assert/strict');
     const picker=page.getByLabel('Jump to page');
     await picker.selectOption('Board');
     const search=page.locator('.board-tools input');
+    await search.waitFor();
+    const initialCards=await page.locator('.board .card').count();
     await search.fill('missing-card-00000000000');
+    await page.locator('.board .card').first().waitFor({state:'detached'});
     assert.equal(await page.locator('.board .card').count(),0);
     await page.locator('.board-tools button').click();
+    await page.waitForFunction(count=>document.querySelector('.board-tools input')?.value==='' &&
+      document.querySelectorAll('.board .card').length===count,initialCards);
     assert.equal(await search.inputValue(),'');
     await picker.selectOption('Reports');
     await page.locator('.breakdown progress').first().waitFor();
