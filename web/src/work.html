@@ -14,11 +14,11 @@
 <button (click)="draft=null;refresh()">{{tr('Refresh')}}</button></nav>
 <div class="content">
 <header class="route">
-<div>{{profile?.name||tr('Workspace')}}　/　<strong>{{tr(view)}}</strong></div>
+<div>{{profile?.name||tr('Workspace')}}<strong> / {{tr(view)}}</strong></div>
 <select #pagePicker [attr.aria-label]="tr('Jump to page')" (change)="navigate(pagePicker.value);pagePicker.selectedIndex=0">
 <option disabled selected>{{tr('Jump to page')}}</option>
 @for(group of groups;track group.title){
-<optgroup [label]="tr(group.title)">@for(tab of group.items;track tab){<option [value]="tab">{{tr(tab)}}</option>}</optgroup>}
+<optgroup [label]="tr(group.title)">@for(tab of group.items;track tab){<option [value]="tab" [label]="tr(tab)"></option>}</optgroup>}
 </select></header>
 @if(!draft && message()){<p role="status">{{tr(message())}}</p>}
 @if(view==='Profile'){
