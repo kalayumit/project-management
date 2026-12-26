@@ -253,5 +253,29 @@ const assert=require('node:assert/strict');
       await page.locator('.tabs button[aria-current="page"]').filter({hasText:name}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
     }
+    await post('/demo/signin/admin',{});
+    const updated=await act({...progress,values:[0,100]},'Check in');
+    assert.equal(updated.status(),200);
+    assert.equal((await work()).quarters.find(r=>r.objectiveId===progress.id).score,50);
+    async function approveLevel(level,parentId=null,automatic=false){
+      await post('/demo/signin/admin',{});
+      const submitted=await act({...objective,title:level+' delivery',level,parentId,automatic},'Submit');
+      assert.equal(submitted.status(),200,level+' submission');
+      await post('/demo/signin/developer',{});
+      const result=await act(await submitted.json(),'Approve');
+      assert.equal(result.status(),200);
+      return result.json();
+    }
+    const company=await approveLevel('Company');
+    const department=await approveLevel('Department',company.id);
+    const aligned=await approveLevel('Team',department.id,true);
+    assert.equal((await act(aligned,'Check in')).status(),409);
+    await post('/demo/signin/admin',{});
+    assert.equal((await act({...objective,level:'Team',parentId:company.id},'Submit')).status(),400);
+    assert.equal((await act({...objective,automatic:true,tasks:[]},'Save')).status(),400);
+    const measured=await post('/api/quarters',{...snapshot,objectiveId:aligned.id,revision:aligned.revision});
+    assert.equal(measured.status(),200);
+    const linked=(await work()).tickets.find(t=>t.id===aligned.tasks[0]);
+    assert.equal((await measured.json()).score,linked.status==='Done'?100:0);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

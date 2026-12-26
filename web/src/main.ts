@@ -554,7 +554,7 @@ class WorkApp {
   get departments(){return this.work()!.departments.filter(d=>d.workspace===this.workspaceId);}
   placementFor(id:string){return this.work()!.placements.find(p=>p.id===id);}
   departmentFor(id:string){return this.work()!.departments.find(d=>d.id===this.placementFor(id)?.departmentId)?.name;}
-  teamName(id?:string|null){return this.work()!.teams.find(t=>t.id===id)?.name;}
+  reportingTeamName(id?:string|null){return this.work()!.teams.find(t=>t.id===id)?.name;}
   editPlacement(id:string){
     this.placement={...this.placementFor(id)??{id,departmentId:'',parentId:null,revision:0}};
   }
@@ -578,7 +578,7 @@ class WorkApp {
   get quarterMean(){return this.reviewed.length?Math.floor(this.reviewed.reduce((sum,r)=>sum+r.saved!.score,0)/this.reviewed.length)+'%':'—';}
   downloadQuarter(){
     const rows=[['Year','Quarter','Team','Department','Level','Objective','Live %','Reviewed %','Notes','Recorded UTC'],
-      ...this.reviews.map(({o,saved})=>[this.year,this.quarter,this.teamName(o.teamId),this.departmentFor(o.teamId),o.level,o.title,
+      ...this.reviews.map(({o,saved})=>[this.year,this.quarter,this.reportingTeamName(o.teamId),this.departmentFor(o.teamId),o.level,o.title,
         this.percent(o),saved?.score,saved?.notes,saved?.at])];
     const data=rows.map(row=>row.map(v=>{
       const s=String(v??'').replaceAll('"','""');

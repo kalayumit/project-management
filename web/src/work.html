@@ -86,7 +86,7 @@
 <button [disabled]="!departmentName.trim()" (click)="post('structure',{teamId:team,name:departmentName})">{{tr('Create department')}}</button></section>}
 @for(d of departments;track d.id){<h3>{{d.name}}</h3>
 @for(t of w.teams;track t.id){@if(placementFor(t.id)?.departmentId===d.id){
-<p>{{t.name}} · {{tr('Reports to')}} {{teamName(placementFor(t.id)?.parentId)||d.name}}</p>}}}
+<p>{{t.name}} · {{tr('Reports to')}} {{reportingTeamName(placementFor(t.id)?.parentId)||d.name}}</p>}}}
 @if(w.editable.includes(workspaceId||'')){
 @for(t of w.teams;track t.id){@if(t.workspace===workspaceId){
 <button (click)="editPlacement(t.id)">{{tr('Assign team')}} · {{t.name}}</button>}}
@@ -104,7 +104,7 @@
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
 <p>{{tr('Reviewed')}} {{reviewed.length}} / {{reviews.length}} · {{tr('Average progress')}} {{quarterMean}}</p>
 @for(row of reviews;track row.o.id+'-'+year+'-'+quarter){
-<article class="panel"><h3>{{row.o.title}} · {{teamName(row.o.teamId)}}</h3>
+<article class="panel"><h3>{{row.o.title}} · {{reportingTeamName(row.o.teamId)}}</h3>
 <p>{{tr('Live progress')}} {{percent(row.o)}}%</p>
 @if(row.saved;as saved){<strong>{{tr('Recorded score')}} {{saved.score}}%</strong><p>{{saved.notes}}</p><small>{{saved.at}}</small>}
 @else if(row.can){<label>{{tr('Review notes')}}<textarea maxlength="2000" #notes></textarea></label>
