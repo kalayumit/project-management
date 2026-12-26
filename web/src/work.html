@@ -46,7 +46,7 @@
 </select></header>
 @if(!draft && message()){<p role="status">{{tr(message())}}</p>}
 @if(view==='Teams'){
-@if(roster;as group){
+@if(teamRoster;as group){
 <header><h2>{{tr('Teams')}}</h2>
 @if(group.admin){<button data-roster-admin (click)="adminTeam=group.id;audit.set([]);search='';memberName='';subject='';accessRole='Member';navigate('Administration')">{{tr('Manage team')}}</button>}</header>
 <section class="product-tools">

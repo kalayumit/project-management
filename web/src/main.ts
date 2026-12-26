@@ -655,7 +655,7 @@ class WorkApp {
   hours(n:number){return +(n/60).toFixed(2);}
   rosterTeam='';
   rosterQuery='';
-  get roster(){
+  get teamRoster(){
     const w=this.work()!,team=w.teams.find(t=>t.id===this.rosterTeam)??w.teams[0];
     if(!team)return null;
     const id=team.id,admin=this.adminTeams.some(t=>t.id===id);
