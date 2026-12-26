@@ -146,7 +146,28 @@ class WorkApp {
       && (!this.until || (t.due && t.due<=this.until)))
       .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')) ?? [];
   }
-  column(stage:string) { return this.tickets.filter(t=>t.status===stage); }
+  selectCode(element:HTMLElement){
+    const range=document.createRange();
+    range.selectNodeContents(element);
+    const selection=window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+  completionPercent(items:Ticket[]){
+    return items.length?Math.round(100*this.completed(items)/items.length):0;
+  }
+  boardFilter='All cards';
+  boardQuery='';
+  get boardItems(){
+    const query=this.boardQuery.trim().toLowerCase();
+    return this.tickets.filter(t=>
+      (this.boardFilter==='All cards'||this.matchesSlice(t,this.boardFilter)) &&
+      (!query || [t.title,t.id,this.person(t.assignee)].some(value=>value?.toLowerCase().includes(query))));
+  }
+  column(stage:string) { return this.boardItems.filter(t=>t.status===stage); }
+  distribution(items:Ticket[]){
+    return this.stages.map(stage=>({stage,count:items.filter(t=>t.status===stage).length}));
+  }
   label(t:Ticket) {
     const w = this.work();
     return w?.teams.find(x=>x.id===t.teamId)?.name+' / '+w?.areas.find(x=>x.id===t.areaId)?.name;

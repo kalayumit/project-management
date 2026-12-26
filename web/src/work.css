@@ -194,3 +194,12 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .focus-item>span:first-child{grid-row:span 2}
 .slices button{min-height:44px}.focus-panel header{gap:.25rem}
 }
+
+.breakdown{background:var(--surface);border:1px solid var(--edge);border-radius:var(--radius);padding:1rem;margin-block:1rem}
+.breakdown label{grid-template-columns:minmax(6rem,25%) 1fr 3rem;align-items:center}
+.breakdown b{text-align:right}
+.breakdown progress,.child-progress{width:100%;min-width:0;accent-color:var(--accent)}
+.completion{padding:.75rem;background:var(--pale);color:var(--accent);border-radius:.75rem}
+.completion b{font-size:1.45rem;margin-right:.6rem}
+.task-code{user-select:all;font-family:monospace}
+.board-tools output{font-variant-numeric:tabular-nums;padding:.6rem}
