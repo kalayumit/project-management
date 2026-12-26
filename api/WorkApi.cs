@@ -96,6 +96,10 @@ public static partial class WorkApi
             var subjectId = mine[0].Subject;
             var ids = mine.Select(m => m.TeamId).ToArray();
             var leadIds=mine.Where(Lead).Select(m=>m.TeamId).ToArray();
+            var teamMembers=await db.Members.Where(m=>ids.Contains(m.TeamId))
+                .Select(m=>new {m.Id,m.TeamId,m.Name,m.Role,m.Active,m.CanLog,m.CanComplete,m.CanComment,m.CanDelivery}).ToListAsync();
+            var visibleMembers=teamMembers.Select(m=>m.Id).ToHashSet();
+            var visibleAreas=await db.Areas.Where(a=>a.Teams.Any(id=>ids.Contains(id))).ToListAsync();
             var myIds=mine.Select(m=>m.Id).ToArray();
             var adminIds=mine.Where(m=>m.Role=="Admin").Select(m=>m.TeamId).ToArray();
             var workspaces=await db.Workspaces.Where(w=>db.Teams.Any(t=>t.Workspace==w.Id && ids.Contains(t.Id)))
@@ -159,13 +163,14 @@ public static partial class WorkApi
                     .OrderByDescending(a => a.At).ToListAsync(),
                 mine = mine.Select(m => m.Id),
                 teams = await db.Teams.Where(t => ids.Contains(t.Id)).ToListAsync(),
-                members = await db.Members.Where(m => ids.Contains(m.TeamId))
-                    .Select(m => new { m.Id, m.TeamId, m.Name, m.Role, m.Active,m.CanLog,m.CanComplete,m.CanComment,m.CanDelivery }).ToListAsync(),
-                areas = (await db.Areas.Where(a => a.Teams.Any(id => ids.Contains(id))).ToListAsync())
-                    .Select(a => a with { Teams = a.Teams.Intersect(ids).ToArray() }),
+                members=teamMembers,
+                editableProducts=visibleAreas.Where(a=>a.Kind=="Product"&&!a.Archived&&a.Teams.Length>0&&a.Teams.All(t=>leadIds.Contains(t))).Select(a=>a.Id),
+                areas = visibleAreas
+                    .Select(a => a with { Teams = a.Teams.Intersect(ids).ToArray(), LeadId=a.LeadId is Guid owner&&visibleMembers.Contains(owner)?owner:null }),
                 tickets = await db.Tickets.Where(t => ids.Contains(t.TeamId)).ToListAsync()
             });
         });
+        api.MapPost("/products/{id:guid}", UpdateProduct);
         api.MapPost("/projects/{id:guid}", UpdateProject);
         api.MapGet("/projects/{id:guid}/{team:guid}", ProjectFeed);
         api.MapPost("/areas", async Task<IResult> (Area a, WorkDb db, HttpContext ctx) =>

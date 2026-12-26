@@ -8,7 +8,7 @@ export async function download(format:string, heading:string, rows:string[][],fi
       const context=book.addWorksheet('Summary');
       context.getColumn(1).width=100;
       context.addRow([heading]);
-      context.addRow(['Areas',rows.length-1]);
+      context.addRow(filename.startsWith('Product-')?['Linked projects',rows.length-3]:['Areas',rows.length-1]);
     }
     sheet.columns.forEach((col,i)=>{col.width=[38,32,24,16,14,16,18,16][i];});
     sheet.getRow(1).eachCell(cell=>{

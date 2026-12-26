@@ -45,7 +45,80 @@
 <optgroup [label]="tr(group.title)">@for(tab of group.items;track tab){<option [value]="tab" [label]="tr(tab)"></option>}</optgroup>}
 </select></header>
 @if(!draft && message()){<p role="status">{{tr(message())}}</p>}
-@if(view==='Projects'){
+@if(view==='Products'){
+@let products=productSummaries;
+<header><h2>{{tr('Products')}} <span class="role-pill">{{products.length}}</span></h2>
+@if(managedTeams.length){<button class="primary" data-add-product (click)="startProduct(productDialog)">+ {{tr('New product')}}</button>}</header>
+<section class="product-tools">
+@if(productIdView){<button data-all-products (click)="productIdView=''">← {{tr('All products')}}</button>}
+@else {<input type="search" [attr.aria-label]="tr('Search products')" [placeholder]="tr('Search products')" [(ngModel)]="productSearch">}
+<select data-product-team [attr.aria-label]="tr('Team')" [(ngModel)]="productTeam" (ngModelChange)="productIdView=''">
+<option value="">{{tr('All teams')}}</option>
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select>
+<label class="check"><input type="checkbox" [(ngModel)]="productHistory" (ngModelChange)="productIdView=''">{{tr('Include archived')}}</label>
+</section>
+@if(!productIdView){
+<div class="project-grid">
+@for(p of products;track p.area.id){
+<article class="project-card" [attr.data-product]="p.area.id">
+<header><span class="folder-icon"><svg viewBox="0 0 24 24"><path [attr.d]="icons['Products']"/></svg></span>
+<span class="role-pill">{{tr('Projects')}} · {{p.projects.length}}</span></header>
+<div><button class="project-title" (click)="productIdView=p.area.id">{{p.area.name}}</button>
+<small>{{tr('Product owner')}} · {{p.owner}}</small>
+@if(p.area.archived){<small>{{tr('Archived')}}</small>}
+@if(p.area.description){<small class="project-desc">{{p.area.description}}</small>}</div>
+<div class="project-progress"><header><span>{{p.done}} / {{p.total}} {{tr('tasks')}}</span><b>{{p.percent}}%</b></header>
+<progress [attr.aria-label]="p.area.name" [value]="p.done" [max]="p.total||1"></progress></div>
+<footer><span [class.late]="p.overdue>0">{{tr('Overdue')}} · {{p.overdue}}</span><span>{{tr('Blocked')}} · {{p.blocked}}</span></footer>
+</article>
+} @empty {<p>{{tr('No matching products.')}}</p>}
+</div>
+} @else {
+@for(p of products;track p.area.id){
+<article class="project-banner" data-product-detail>
+<header><h2>{{p.area.name}}</h2>
+@if(w.editableProducts.includes(p.area.id)){<button data-edit-product (click)="startProduct(productDialog,p.area)">{{tr('Edit product')}}</button>}</header>
+<p>{{p.area.description}}</p><b>{{tr('Product owner')}} · {{p.owner}}</b>
+<small>@for(id of p.area.teams;track id){<span>{{teamNameFor(id)}}　</span>}</small>
+</article>
+<header><h3>{{tr('Project performance')}}</h3><nav>
+<button (click)="browseLinked(p.area)">{{tr('View projects')}}</button>
+<button data-export-product [disabled]="busy()" (click)="exportProduct(p.area.id)">{{tr('Export Excel')}}</button>
+</nav></header>
+<small>{{tr('Progress counts completed tasks across the product and its linked projects.')}}</small>
+<div class="scroll"><table class="portfolio" data-product-report><thead><tr>
+@for(key of ['Scope','Tasks','Done','Open','Overdue','Blocked','Unassigned','Completed'];track key){<th>{{tr(key)}}</th>}
+</tr></thead>
+<tbody>
+@for(row of p.rows;track row.area.id;let direct=$first){
+<tr [attr.data-scope-id]="row.area.id">
+<td><button (click)="direct?openProject(p.area,productTeam||p.area.teams[0],'List'):showLinkedProject(row.area)">{{direct?tr('Direct tasks'):row.area.name}}</button>
+@if(row.area.archived){<small>{{tr('Archived')}}</small>}</td>
+<td>{{row.total}}</td><td>{{row.done}}</td><td>{{row.total-row.done}}</td><td>{{row.overdue}}</td><td>{{row.blocked}}</td><td>{{row.unassigned}}</td>
+<td>{{row.percent}}%<progress [attr.aria-label]="row.area.name" [value]="row.done" [max]="row.total||1"></progress></td></tr>}
+</tbody>
+<tfoot><tr><th>{{tr('Total')}}</th><td>{{p.total}}</td><td>{{p.done}}</td><td>{{p.total-p.done}}</td><td>{{p.overdue}}</td><td>{{p.blocked}}</td><td>{{p.unassigned}}</td><td>{{p.percent}}%</td></tr></tfoot>
+</table></div>
+} @empty {<p>{{tr('No matching products.')}}</p>}
+}
+<dialog #productDialog class="project-dialog" aria-labelledby="product-heading" (cancel)="productSaving() && $event.preventDefault()">
+@let pd=productDraft;
+<form (ngSubmit)="saveProduct(productDialog)">
+<header><h2 id="product-heading">{{tr(pd.id?'Edit product':'New product')}}</h2>
+<button type="button" [disabled]="productSaving()" (click)="productDialog.close()">{{tr('Close')}}</button></header>
+<fieldset [disabled]="productSaving()">
+<label>{{tr('Product name')}} *<input name="name" maxlength="160" autofocus required [(ngModel)]="pd.name"></label>
+@if(!pd.id){<label>{{tr('Team')}} *<select name="team" [(ngModel)]="pd.teams[0]" (ngModelChange)="pd.leadId=''">
+@for(t of managedTeams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>}
+<label>{{tr('Description')}}<textarea name="description" maxlength="2000" [(ngModel)]="pd.description"></textarea></label>
+<label>{{tr('Product owner')}}<select name="owner" [(ngModel)]="pd.leadId"><option value="">{{tr('Unassigned')}}</option>
+@for(member of productOwners;track member.id){<option [value]="member.id">{{member.name}} · {{teamNameFor(member.teamId)}}</option>}</select></label>
+<small>{{tr('Ownership does not change team access.')}}</small>
+@if(productError()){<p role="alert">{{tr(productError())}}</p>}
+<footer><button type="button" (click)="productDialog.close()">{{tr('Cancel')}}</button>
+<button type="submit" class="primary" [disabled]="!pd.name.trim()">{{tr(pd.id?'Save changes':'Create product')}}</button></footer>
+</fieldset></form></dialog>
+} @else if(view==='Projects'){
 @if(detailProject;as project){
 <div data-project-space>
 <header><button (click)="detailsId='';feed.set(null)">← {{tr('Projects')}}</button>
