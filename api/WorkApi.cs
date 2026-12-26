@@ -30,6 +30,8 @@ public static partial class WorkApi
         api.MapPost("/planning/order", SaveOrder);
         api.MapPost("/meetings", SaveMeeting);
         api.MapPost("/objectives", SaveObjective);
+        api.MapPost("/structure", SaveStructure);
+        api.MapPost("/quarters", ReviewQuarter);
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
@@ -90,6 +92,10 @@ public static partial class WorkApi
                 !db.Teams.Any(t=>t.Workspace==w.Id && !adminIds.Contains(t.Id))).Select(w=>w.Id).ToListAsync();
             return Results.Ok(new {
                 workspaces,editable,
+                departments=await db.Departments.Where(d=>editable.Contains(d.Workspace) ||
+                    db.Placements.Any(p=>p.DepartmentId==d.Id && ids.Contains(p.Id))).ToListAsync(),
+                placements=await db.Placements.Where(p=>ids.Contains(p.Id)).ToListAsync(),
+                quarters=await db.QuarterReviews.Where(r=>ids.Contains(r.TeamId)).OrderByDescending(r=>r.At).ToListAsync(),
                 personal=await db.Profiles.Where(p=>p.Issuer==issuer && p.Subject==subjectId)
                     .Select(p=>new {p.Name,p.JobTitle,p.Theme,p.Language,p.Landing,p.Compact,p.Revision}).SingleOrDefaultAsync(),
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,

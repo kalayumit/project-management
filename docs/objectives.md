@@ -15,4 +15,18 @@ The sequence applies to that objective only. It does not change task status tran
 
 The team filter applies to the objective summary. Only approved objectives contribute to the average. Pending counts objectives awaiting a decision. Overdue counts approved objectives past their end date with progress below 100%.
 
-For each key result, divide the change from baseline by the target change and cap the result between 0% and 100%. For example, reducing defects from 20 to 10 against a target of 0 earns 50%. Average measures equally within each objective, then average approved objectives equally. Displayed percentages round down. An empty portfolio shows a dash. Completing a linked task does not automatically update a measure.
+For each key result, divide the change from baseline by the target change and cap the result between 0% and 100%. For example, reducing defects from 20 to 10 against a target of 0 earns 50%. Average measures equally within each objective, then average approved objectives equally. Displayed percentages round down. An empty portfolio shows a dash. Manual objectives keep their entered values when a task changes.
+
+## Organization and alignment
+
+A workspace administrator with admin membership in every team can create departments and assign teams under Organization. Parent teams must belong to the same department. Move child teams first. Teams with department objectives or linked parent objectives cannot move between departments.
+
+The owning team controls visibility and approval at each level. Workspace administrators create company objectives. A team administrator in a department can select an approved company objective for a department objective. Team leads can link team objectives to an approved department objective in the same department. Standalone team objectives remain available. A parent relationship does not grant access to another team or change the parent's score.
+
+## Automatic scoring
+
+Select **Score from linked tasks** and link one or more tasks to replace manual measures. Each task counts equally. The score is the percentage currently Done, so reopening a task reduces progress. Approval fixes the linked set. Manual check-ins are disabled for this mode.
+
+## Quarterly management report
+
+Choose a calendar year and quarter to see approved objectives whose dates overlap that period. Leads and administrators can finalize each review once, with notes. Finalization records the current score at the time of review, even for a past quarter. It does not reconstruct historical task status. Future quarters cannot be finalized. The summary averages only finalized scores. Export the CSV to compare recorded and live progress. Team and department names reflect current assignments.

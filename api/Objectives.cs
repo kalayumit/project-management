@@ -4,7 +4,12 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 public record Objective(Guid Id, Guid TeamId, string Title, Guid Owner, DateOnly Start, DateOnly End,
     Guid[] Areas, Guid[] Tasks, string[] Results, decimal[] Baselines, decimal[] Targets, decimal[] Values,
-    Guid[] Reviewers, Guid Submitter, int Step, string State, string Feedback, int Revision);
+    Guid[] Reviewers, Guid Submitter, int Step, string State, string Feedback, int Revision)
+{
+    public string Level { get; init; } = "Team";
+    public Guid? ParentId { get; init; }
+    public bool Automatic { get; init; }
+}
 public record ObjectiveRequest(Objective Item, string Action, string? Comment);
 
 [DbContext(typeof(WorkDb))]
@@ -41,6 +46,10 @@ public static partial class WorkApi
             case "Submit":
                 if(!Lead(actor))return Results.StatusCode(403);
                 if(old?.State is "Pending" or "Approved")return Results.Conflict();
+                if(x.Automatic){
+                    if(x.Tasks==null||x.Tasks.Length==0)return Results.BadRequest();
+                    x=x with {Results=["Completed tasks"],Baselines=[0m],Targets=[x.Tasks.Length],Values=[0m]};
+                }
                 if(string.IsNullOrWhiteSpace(x.Title)||x.Title.Length>200||x.Start==default||x.End<x.Start||
                    x.Results==null||x.Results.Length is <1 or >10||
                    x.Results.Any(s=>string.IsNullOrWhiteSpace(s)||s.Length>160)||
@@ -50,6 +59,7 @@ public static partial class WorkApi
                    (request.Action=="Submit"&&x.Reviewers.Length==0)||
                    x.Reviewers.Contains(actor.Id)||x.Reviewers.Distinct().Count()!=x.Reviewers.Length)
                     return Results.BadRequest();
+                if(!await ValidAlignment(db,ctx,x,actor))return Results.BadRequest();
                 var people=await db.Members.Where(m=>m.TeamId==actor.TeamId && m.Active && m.Role!="Viewer")
                     .Select(m=>m.Id).ToListAsync();
                 if(!people.Contains(x.Owner)||x.Reviewers.Except(people).Any()||
@@ -74,7 +84,7 @@ public static partial class WorkApi
                 next=old with {State="Draft",Step=0};
                 break;
             case "Check in":
-                if(old?.State!="Approved")return Results.Conflict();
+                if(old?.State!="Approved"||old.Automatic)return Results.Conflict();
                 if(!Lead(actor)&&old.Owner!=actor.Id)return Results.StatusCode(403);
                 if(x.Values?.Length!=old.Results.Length)return Results.BadRequest();
                 next=old with {Values=x.Values};
