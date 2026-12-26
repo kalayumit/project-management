@@ -272,7 +272,9 @@ pending=lead("api/tickets",dict(copies[0],releaseId=version["id"]))
 lead("api/delivery",dict(ready,state="Released"),409)
 lead("api/tickets",dict(pending,releaseId=None))
 lead("api/tickets",dict(one,releaseId=version["id"]))
-lead("api/delivery",dict(ready,state="Released"))
+released=lead("api/delivery",dict(ready,state="Released",approvedBy=developer(b),readyBy=developer(b)))
+assert released.get("approvedBy") is None and released["readyBy"]==ready["readyBy"]
+lead("api/delivery",dict(released,state="Planned"),409)
 other("api/teams/"+a+"/metrics",status=404)
 assert any(p["closed"] and p["completed"]==1 for p in lead("api/teams/"+a+"/metrics"))
 import hmac, hashlib

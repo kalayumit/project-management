@@ -60,6 +60,8 @@ public static partial class WorkApi
             d.State is not ("Open" or "In progress" or "Resolved")) return Results.BadRequest();
         await using var tx=await db.Database.BeginTransactionAsync();
         await LockTeam(db,d.TeamId);
+        var actor=await CurrentActor(db,ctx,d.TeamId);
+        if(actor==null||!(Lead(actor)||(actor.Role=="Member"&&actor.CanDelivery)))return Results.StatusCode(403);
         var area=await db.Areas.FindAsync(d.AreaId);
         if (area==null || !area.Teams.Contains(d.TeamId)) return Results.NotFound();
         if (area.Archived || await db.Areas.AnyAsync(a=>a.Id==area.ProductId && a.Archived)) return Results.Conflict();
@@ -74,7 +76,6 @@ public static partial class WorkApi
             x.AreaId==d.AreaId && x.Kind=="Release" && x.Name.ToLower()==name.ToLower())) return Results.Conflict();
         if (d.State=="Released" && (old?.State!="Ready" ||
             await db.Tickets.AnyAsync(t=>t.ReleaseId==d.Id && t.Status!="Done"))) return Results.Conflict();
-        var actor=Mine(ctx).Single(m=>m.TeamId==d.TeamId);
         var review=release && ((await db.Rules.FindAsync(d.TeamId))?.ReleaseApproval==true ||
             old?.ReviewRequired==true);
         if(review && d.State=="Released"){

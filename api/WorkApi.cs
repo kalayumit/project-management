@@ -206,6 +206,15 @@ public static partial class WorkApi
         });
     }
 
+    // Re-read the authenticated membership after acquiring the same lock as ChangeAccess.
+    // The request filter may have loaded an older tracked entity before the lock.
+    static Task<Member?> CurrentActor(WorkDb db,HttpContext ctx,Guid team)
+    {
+        var identity=Mine(ctx).Single(m=>m.TeamId==team);
+        return db.Members.AsNoTracking().SingleOrDefaultAsync(m=>m.Id==identity.Id &&
+            m.Active && m.TeamId==team && m.Issuer==identity.Issuer && m.Subject==identity.Subject);
+    }
+
     static Member[] Mine(HttpContext ctx) => (Member[])ctx.Items["mine"]!;
 
     static async Task<IResult> Save(Ticket input, WorkDb db, HttpContext ctx)
@@ -214,6 +223,8 @@ public static partial class WorkApi
         if (actor == null || actor.Role == "Viewer") return Results.StatusCode(403);
         await using var tx = await db.Database.BeginTransactionAsync();
         await LockTeam(db, input.TeamId);
+        actor=await CurrentActor(db,ctx,input.TeamId);
+        if(actor==null||actor.Role=="Viewer")return Results.StatusCode(403);
         var area = await db.Areas.FromSqlInterpolated(
             $"""SELECT * FROM "Areas" WHERE "Id" = {input.AreaId} FOR UPDATE""").SingleOrDefaultAsync();
         if (area == null || !area.Teams.Contains(input.TeamId)) return Results.NotFound();

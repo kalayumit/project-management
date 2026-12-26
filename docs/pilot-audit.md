@@ -2,7 +2,22 @@
 
 **Recommendation** • Approve a private staging rehearsal with synthetic data. Hold the live pilot until the [acceptance record](uat.md) is complete.
 
-Reviewed the repository at [PR #22 merge](https://github.com/kalayumit/project-management/commit/6e5faff552133a44e8de5a21a43c7888446be022) and the changes in [PR #23](https://github.com/kalayumit/project-management/pull/23). The [baseline workflow](https://github.com/kalayumit/project-management/actions/runs/51948577272) passed. Use the workflow for the exact candidate commit as release evidence. This review covers code, configuration and automated scenarios. No live tenant, production credentials, real pilot data or load-test measurements were available.
+The original review examined the repository at [PR #22 merge](https://github.com/kalayumit/project-management/commit/6e5faff552133a44e8de5a21a43c7888446be022) and the changes in [PR #23](https://github.com/kalayumit/project-management/pull/23). The [baseline workflow](https://github.com/kalayumit/project-management/actions/runs/51948577272) passed. Use the workflow for the exact candidate commit as release evidence. This review covers code, configuration and automated scenarios. No live tenant, production credentials, real pilot data or load-test measurements were available.
+
+## Candidate assessment through PR 34
+
+The [reviewed baseline](https://github.com/kalayumit/project-management/commit/168f2bc30d1402358e35e023af831a8a65d865d5) includes the [PR 34 integration run](https://github.com/kalayumit/project-management/actions/runs/51981906566). The following findings extend the original assessment. Use the [candidate checklist](pilot-candidate.md) for release evidence. Feature references below use GitHub PR numbers. The original PM backlog IDs remain separate.
+
+| Capability | Implementation and evidence | Remaining gap and owner |
+| --- | --- | --- |
+| Daily work and navigation | PRs 24–25 added role queues, task filters, board search, subtask progress and onboarding. Chrome checks cover mobile layouts and theme changes. | QA and both leads should rehearse a cross-product handoff, keyboard navigation and Amharic task editing. |
+| Planning and capacity | PRs 26 and 30 added planning filters, weekly workload, saved searches and batch reassignment. Each task saves independently. | Lead must reconcile a mixed-success batch and verify the projected load for a shared contributor. Cross-team transfers are outside the batch operation. |
+| Reporting and portfolio | PRs 27 and 34 added stage and completion trends, portfolio exports, comparisons, printable summaries and management alerts. | Product owner must reconcile a sample against source tasks. Validate print pagination and Amharic PDF fonts. Escalations reflect current records and have no acknowledgement history. |
+| Dependencies and communications | PRs 28–29 added unresolved cross-project links within a team, synced dashboard preferences, dated email reminders and activity search. | IT must verify opt-in delivery against the test mailbox. A receipt cannot guarantee exactly-once delivery after a crash. Cross-team dependency links are outside current scope. |
+| Templates, recurrence and release governance | PRs 31–32 added optional checklist enforcement, recurrence reset, milestone progress and separate release approval. | QA should test a reopened recurrence, changed release notes and an independent approver. Administrators must decide which rules to enable per team. |
+| Forecasting and costs | PR 33 compares pooled remaining effort to repeated weekly reservations and records baseline variance. | Finance and leads should compare actuals with a completed cycle. Forecast dates assume transferable effort and stable capacity. They do not model holidays or dependency sequencing. |
+| Permissions and integrity | This candidate refreshes active membership after acquiring team locks for task saves, delivery writes and rule changes. It checks recent schema columns at readiness. | IT should test concurrent role changes and restore the selected database. Other endpoints still require their existing authorization checks. Readiness samples access and cannot establish all runtime grants. |
+| Packaging and operations | The candidate scripts package a commit-specific image and operator documents, validate private IPv4 syntax and verify checksums. | Operations must retain the verified image and recovery pair. A rebuild can resolve different dependencies. Compare the image ID, not just its tag. |
 
 ## First delivery cycle
 
