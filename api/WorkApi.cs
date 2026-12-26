@@ -120,6 +120,7 @@ public static partial class WorkApi
                     m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
                 logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
                     t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
+                briefs=await db.WeeklyBriefs.Where(x=>leadIds.Contains(x.TeamId)).OrderByDescending(x=>x.Monday).ToListAsync(),
                 forecasts=await db.Forecasts.Where(x=>leadIds.Contains(x.TeamId)).ToListAsync(),
                 expenses=await db.Expenses.Where(x=>leadIds.Contains(x.TeamId)).OrderByDescending(x=>x.Day).ToListAsync(),
                 reservations=await db.Reservations.Where(x=>leadIds.Contains(x.TeamId)).ToListAsync(),

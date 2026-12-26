@@ -94,6 +94,17 @@
 <label>{{tr('Reason')}}<input #reason maxlength="500"></label>
 <button (click)="sendSheet(r.m.id,r.sheet!.revision,'Return',reason.value)">{{tr('Return for changes')}}</button></section>}
 </article>}
+} @else if(view==='Weekly reports'){
+<header><h2>{{tr('Weekly reports')}}</h2><select aria-label="Report week" [ngModel]="reportMonday||reportWeeks[0]" (ngModelChange)="reportMonday=$event">
+@for(day of reportWeeks;track day){<option [value]="day">{{day}} – {{shift(day,6)}}</option>}</select></header>
+@for(b of selectedBriefs;track b.teamId){
+<article class="panel" data-weekly><h3>{{reportingTeamName(b.teamId)}}</h3>
+<p>{{b.monday}} – {{shift(b.monday,6)}} · {{tr('First completions')}} {{b.completed}} · {{tr('Logged hours')}} {{hours(b.logged)}}</p>
+<small>{{tr('Snapshot')}} · {{b.generated}}</small>
+<section><b>{{tr('Open')}} {{b.open}}</b><span>{{tr('Overdue')}} {{b.overdue}}</span><span>{{tr('Open risks')}} {{b.risks}}</span>
+<span>{{tr('Pending expenses')}} {{b.pending}}</span><span>{{tr('Staffing conflicts')}} {{b.conflicts}}</span></section>
+<p>{{tr('Cumulative approved costs')}} · ETB {{money(b.labor+b.other)}} · {{tr('Approved labor')}} {{money(b.labor)}} · {{tr('Expenses')}} {{money(b.other)}}</p></article>
+} @empty {<p>{{tr('No reports yet')}}</p>}
 } @else if(view==='Project controls'){
 <header><h2>{{tr('Project controls')}} · ETB</h2>
 <select aria-label="Control project" [ngModel]="controlKey||controlAreas[0]?.key" (ngModelChange)="controlKey=$event">
@@ -108,6 +119,10 @@
 <section class="panel"><span>{{tr('Approved labor')}} {{money(c.labor)}}</span>
 <span>{{tr('Expenses')}} {{money(c.other)}}</span><strong>{{tr('Actual cost')}} {{money(c.actual)}}</strong></section>
 @if(c.plan;as p){
+<details><summary>{{tr('Health thresholds')}}</summary>
+<section><label>{{tr('Budget warning %')}}<input #warning type="number" required min="1" max="100" [value]="p.warningPercent"></label>
+<label>{{tr('Schedule grace days')}}<input #grace type="number" required min="0" max="90" [value]="p.graceDays"></label>
+<button (click)="warning.reportValidity()&&grace.reportValidity()&&control('Thresholds',{revision:p.revision,warningPercent:warning.valueAsNumber,graceDays:grace.valueAsNumber})">{{tr('Save thresholds')}}</button></section></details>
 <section class="panel" data-variance>
 <span>{{tr('Baseline')}} {{money(c.baseline)}} · {{p.originalFinish}}</span>
 <span>{{tr('Current budget')}} {{money(c.current)}} · {{p.finish}}</span>
@@ -126,15 +141,26 @@
 <label>{{tr('Reference')}}<input #reference maxlength="120" required></label>
 <label>{{tr('Date')}}<input type="date" #day [max]="w.today" [value]="w.today" required></label>
 <label>{{tr('Amount')}}<input type="number" #amount min="0.01" step="0.01" required></label>
-<button (click)="reference.reportValidity()&&day.reportValidity()&&amount.reportValidity()&&control('Expense',{category:category.value,reference:reference.value,day:day.value,amount:amount.valueAsNumber})">{{tr('Record expense')}}</button></section>
+<button (click)="reference.reportValidity()&&day.reportValidity()&&amount.reportValidity()&&control('Expense',{category:category.value,reference:reference.value,day:day.value,amount:amount.valueAsNumber})">{{tr('Submit expense')}}</button></section>
 @for(e of c.expenses;track e.id){
 <section class="panel"><b>{{e.reference}}</b><span>{{e.day}} · {{tr(e.category)}} · {{money(e.amount)}}</span>
 @if(e.voidReason){<em>{{tr('Voided')}} · {{e.voidReason}}</em>}
-@else {<details><summary>{{tr('Void expense')}}</summary><label>{{tr('Reason')}}<input #reason required maxlength="250"></label>
+@else {
+<strong>{{tr(e.state)}}</strong>
+@for(m of w.members;track m.id){@if(m.id===e.actor){<small>{{tr('Submitted by')}} {{m.name}}</small>}@if(m.id===e.reviewer){<small>{{tr('Reviewer')}} {{m.name}}</small>}}
+@if(e.decision){<em>{{e.decision}}</em>}
+@if(e.state==='Submitted'&&!w.mine.includes(e.actor)){
+<button (click)="control('ApproveExpense',{expenseId:e.id})">{{tr('Approve')}}</button>
+<label>{{tr('Reason')}}<input #rejectReason required maxlength="250"></label>
+<button (click)="rejectReason.reportValidity()&&control('RejectExpense',{expenseId:e.id,reference:rejectReason.value})">{{tr('Reject')}}</button>}
+<details><summary>{{tr('Void expense')}}</summary><label>{{tr('Reason')}}<input #reason required maxlength="250"></label>
 <button (click)="reason.reportValidity()&&control('Void',{expenseId:e.id,reference:reason.value})">{{tr('Confirm void')}}</button></details>}</section>}
 <h3>{{tr('Staffing plan')}}</h3>
 <label>{{tr('Week containing')}}<input data-staff-week type="date" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
 <p>{{week}} – {{shift(week,6)}}</p>
+@for(s of c.conflicts;track s.m.id){
+<article class="panel" data-conflict><strong>{{tr('Staffing conflict')}} · {{s.m.name}} · {{hours(s.committed-s.cap!)}} h {{tr('Over capacity')}}</strong>
+@for(r of s.projects;track r.areaId){<button (click)="controlKey=r.teamId+r.areaId">{{areaName(r.areaId)}} · {{hours(r.minutes)}} h</button>}</article>}
 @for(s of c.staff;track s.m.id+week){
 <section class="panel" data-staff><strong>{{s.m.name}}</strong>
 <span>{{tr('All projects')}} {{hours(s.committed)}} h / {{s.cap==null?'—':hours(s.cap)+' h'}}</span>

@@ -51,8 +51,9 @@ interface Objective {
 }
 interface Budget {teamId:string;areaId:string;amount:number;rate:number;revision:number}
 interface Work {
-  forecasts:{teamId:string;areaId:string;originalLabor:number;originalOther:number;originalFinish:string;other:number;finish:string;revision:number}[];
-  expenses:{id:string;areaId:string;teamId:string;amount:number;category:string;day:string;reference:string;voidReason:string|null}[];
+  briefs:{teamId:string;monday:string;generated:string;completed:number;logged:number;open:number;overdue:number;risks:number;pending:number;labor:number;other:number;conflicts:number}[];
+  forecasts:{warningPercent:number;graceDays:number;teamId:string;areaId:string;originalLabor:number;originalOther:number;originalFinish:string;other:number;finish:string;revision:number}[];
+  expenses:{actor:string;state:string;reviewer:string|null;decision:string|null;id:string;areaId:string;teamId:string;amount:number;category:string;day:string;reference:string;voidReason:string|null}[];
   reservations:{areaId:string;teamId:string;memberId:string;monday:string;minutes:number;revision:number}[];
   budgets:Budget[];
   charges:{teamId:string;areaId:string;cost:number;minutes:number;sheetId:string;rate:number}[];
@@ -294,7 +295,7 @@ class WorkApp {
     const sections=[
       {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
       {title:'Execution',items:['Timesheets','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
-      {title:'Insights',items:['Portfolio','Budgets','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
+      {title:'Insights',items:['Portfolio','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
     ];
     return sections.map(s=>({...s,items:s.items.filter(x=>this.tabs.includes(x))}));
@@ -314,6 +315,7 @@ class WorkApp {
     Meetings:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 15h5',
     Roadmap:'M3 4h8v4H3z M8 11h9v4H8z M14 18h7v3h-7z',
     Timesheets:'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 6v6l4 3',
+    'Weekly reports':'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h5',
     'Project controls':'M3 5h18M3 12h18M3 19h18M8 2v6M16 9v6M10 16v6',
     Budgets:'M3 5h18v14H3z M3 10h18 M7 15h4',
     Organization:'M8 3h8v5H8z M12 8v5 M5 16v-3h14v3 M2 16h6v5H2z M16 16h6v5h-6z',
@@ -351,7 +353,7 @@ class WorkApp {
   }
   get tabs(){
     const tabs=['Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
-    if(this.managedTeams.length)tabs.push('Budgets','Project controls');
+    if(this.managedTeams.length)tabs.push('Budgets','Weekly reports','Project controls');
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
     return tabs;
@@ -557,6 +559,9 @@ class WorkApp {
   code=signal<{title:string;url:string;state:string}[]>([]);
   trend=signal<SprintResult[]>([]);
   trendId=''; trendTeam=''; portfolioTeam='';
+  reportMonday='';
+  get reportWeeks(){return [...new Set(this.work()!.briefs.map(b=>b.monday))];}
+  get selectedBriefs(){return this.work()!.briefs.filter(b=>b.monday===(this.reportMonday||this.reportWeeks[0]));}
   controlKey='';
   get controlAreas(){
     const w=this.work()!;
@@ -571,7 +576,7 @@ class WorkApp {
     const match=(r:{teamId:string;areaId:string})=>r.teamId===t.id&&r.areaId===a.id;
     const budget=w.budgets.find(match), plan=w.forecasts.find(match);
     const expenses=w.expenses.filter(match);
-    const other=expenses.reduce((sum,e)=>sum+(e.voidReason?0:e.amount),0);
+    const other=expenses.reduce((sum,e)=>sum+(e.voidReason||e.state!=='Approved'?0:e.amount),0);
     const labor=w.charges.filter(match).reduce((sum,c)=>sum+c.cost,0);
     const actual=Math.round((labor+other)*100)/100;
     const baseline=plan?plan.originalLabor+plan.originalOther:0;
@@ -580,22 +585,24 @@ class WorkApp {
       const cap=w.allocations.find(l=>l.memberId===m.id&&l.monday===this.week)?.minutes;
       const bookings=w.reservations.filter(r=>r.memberId===m.id&&r.monday===this.week);
       const own=bookings.find(match), committed=bookings.reduce((sum,r)=>sum+r.minutes,0);
-      return {m,cap,committed,own,free:cap==null?null:cap-committed};
+      const projects=bookings.filter(r=>r.minutes>0);
+      return {m,cap,committed,own,projects,free:cap==null?null:cap-committed};
     });
     const open=w.tickets.filter(r=>match(r)&&r.status!=='Done');
     const risks=w.deliveries.filter(r=>match(r)&&r.kind==='Risk'&&r.state!=='Resolved');
     const warnings:{label:string;points:number}[]=[];
     const warn=(label:string,points:number)=>warnings.push({label,points});
     if(plan&&actual>current)warn('Over budget',30);
-    else if(plan&&current>0&&actual>=current*0.85&&open.length)warn('Budget at 85% or more',15);
-    if(plan&&(plan.finish>plan.originalFinish||(open.length&&plan.finish<w.today)))warn('Schedule slipping',20);
+    else if(plan&&current>0&&actual*100>=current*plan.warningPercent&&open.length)warn('Budget warning threshold reached',15);
+    if(plan&&(Date.parse(plan.finish)-Date.parse(plan.originalFinish)>plan.graceDays*86400000||(open.length&&Date.parse(w.today)-Date.parse(plan.finish)>plan.graceDays*86400000)))warn('Schedule slipping',20);
     if(open.some(r=>r.due&&r.due<w.today))warn('Overdue tasks',15);
     if(open.some(r=>r.blocker||this.waiting(r)))warn('Blocked tasks',15);
     if(risks.length)warn('Open risks',10);
     if(staff.some(r=>r.own?.minutes&&r.free!=null&&r.free<0))warn('Over capacity',10);
     if(staff.some(r=>r.own?.minutes&&r.cap==null))warn('Capacity unset',0);
+    const conflicts=staff.filter(s=>s.projects.length>1&&s.free!=null&&s.free<0);
     const score=100-warnings.reduce((sum,v)=>sum+v.points,0);
-    return [{key,t,a,plan,budget,expenses,staff,labor,other,actual,baseline,current,score,warnings,
+    return [{key,t,a,plan,budget,expenses,staff,conflicts,labor,other,actual,baseline,current,score,warnings,
       days:plan?Math.round((Date.parse(plan.finish)-Date.parse(plan.originalFinish))/86400000):0}];
   }
   control(action:string,fields:object){

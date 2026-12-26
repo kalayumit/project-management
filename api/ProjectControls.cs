@@ -3,12 +3,25 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 public record ProjectForecast(Guid Id,Guid TeamId,Guid AreaId,decimal OriginalLabor,decimal OriginalOther,
-    DateOnly OriginalFinish,decimal Other,DateOnly Finish,int Revision);
+    DateOnly OriginalFinish,decimal Other,DateOnly Finish,int Revision)
+{
+    public int WarningPercent { get; init; }=85;
+    public int GraceDays { get; init; }
+}
 public record ProjectExpense(Guid Id,Guid TeamId,Guid AreaId,Guid Actor,DateOnly Day,string Category,
-    string Reference,decimal Amount,string? VoidReason);
+    string Reference,decimal Amount,string? VoidReason)
+{
+    public string State { get; init; }="Submitted";
+    public Guid? Reviewer { get; init; }
+    public string? Decision { get; init; }
+}
 public record Reservation(Guid Id,Guid TeamId,Guid AreaId,Guid MemberId,DateOnly Monday,int Minutes,int Revision);
 public record ControlInput(Guid TeamId,Guid AreaId,string Action,int Revision,int BudgetRevision,
-    decimal? Amount,DateOnly? Day,string? Category,string? Reference,Guid? ExpenseId,Guid? MemberId,int? Minutes);
+    decimal? Amount,DateOnly? Day,string? Category,string? Reference,Guid? ExpenseId,Guid? MemberId,int? Minutes)
+{
+    public int? WarningPercent { get; init; }
+    public int? GraceDays { get; init; }
+}
 
 [DbContext(typeof(WorkDb))]
 [Migration("20261226000800_ProjectControls")]
@@ -55,10 +68,30 @@ public static partial class WorkApi
                 var old=await db.Forecasts.SingleOrDefaultAsync(b=>b.TeamId==x.TeamId&&b.AreaId==x.AreaId);
                 if((old?.Revision??0)!=x.Revision)return Results.Conflict();
                 var row=new ProjectForecast(old?.Id??Guid.NewGuid(),x.TeamId,x.AreaId,old?.OriginalLabor??budget.Amount,
-                    old?.OriginalOther??x.Amount!.Value,old?.OriginalFinish??x.Day!.Value,x.Amount!.Value,x.Day!.Value,x.Revision+1);
+                    old?.OriginalOther??x.Amount!.Value,old?.OriginalFinish??x.Day!.Value,x.Amount!.Value,x.Day!.Value,x.Revision+1)
+                {WarningPercent=old?.WarningPercent??85,GraceDays=old?.GraceDays??0};
                 if(old==null)db.Forecasts.Add(row);
                 else db.Entry(old).CurrentValues.SetValues(row);
                 id=row.Id;
+                break;
+            case "Thresholds":
+                if(x.WarningPercent is not int warning||warning<1||warning>100||
+                    x.GraceDays is not int grace||grace<0||grace>90)return Results.BadRequest();
+                var plan=await db.Forecasts.SingleOrDefaultAsync(p=>p.TeamId==x.TeamId&&p.AreaId==x.AreaId);
+                if(plan==null||plan.Revision!=x.Revision)return Results.Conflict();
+                db.Entry(plan).CurrentValues.SetValues(plan with {WarningPercent=warning,GraceDays=grace,Revision=plan.Revision+1});
+                id=plan.Id;
+                break;
+            case "ApproveExpense":
+            case "RejectExpense":
+                var pending=await db.Expenses.SingleOrDefaultAsync(e=>e.Id==x.ExpenseId&&e.TeamId==x.TeamId&&e.AreaId==x.AreaId);
+                if(pending==null||pending.State!="Submitted"||pending.VoidReason!=null)return Results.Conflict();
+                if(pending.Actor==actor.Id)return Results.StatusCode(403);
+                bool reject=x.Action=="RejectExpense";
+                if(reject&&(string.IsNullOrWhiteSpace(x.Reference)||x.Reference.Length>250))return Results.BadRequest();
+                db.Entry(pending).CurrentValues.SetValues(pending with {Reviewer=actor.Id,
+                    Decision=reject?x.Reference!.Trim():null,State=reject?"Rejected":"Approved"});
+                id=pending.Id;
                 break;
             case "Expense":
                 var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(

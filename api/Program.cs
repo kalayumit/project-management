@@ -36,6 +36,7 @@ if (!args.Contains("--migrate-only") && !string.IsNullOrWhiteSpace(builder.Confi
     builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, SubjectProvider>();
+builder.Services.AddHostedService<WeeklyBriefWorker>();
 var app = builder.Build();
 
 var migrateOnly = args.Contains("--migrate-only");

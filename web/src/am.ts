@@ -443,5 +443,22 @@ export const am:Record<string,string> = {
   "Confirm void": "ስረዛ አረጋግጥ",
   "Staffing plan": "የሰው ኃይል ዕቅድ",
   "Project minutes": "ለፕሮጀክቱ የተመደቡ ደቂቃዎች",
-  "Allocate": "መድብ"
+  "Allocate": "መድብ",
+  "Weekly reports": "ሳምንታዊ ሪፖርቶች",
+  "First completions": "ለመጀመሪያ ጊዜ የተጠናቀቁ",
+  "Snapshot": "የተመዘገበበት ጊዜ",
+  "Pending expenses": "ማጽደቅ የሚጠብቁ ወጪዎች",
+  "Staffing conflicts": "ተደራራቢ ምደባዎች",
+  "Cumulative approved costs": "ጠቅላላ የጸደቀ ወጪ",
+  "No reports yet": "ሪፖርቶች ገና የሉም",
+  "Health thresholds": "የፕሮጀክት ማስጠንቀቂያ ገደቦች",
+  "Budget warning %": "የበጀት ማስጠንቀቂያ %",
+  "Schedule grace days": "የጊዜ ማራዘሚያ ቀናት",
+  "Save thresholds": "ገደቦችን አስቀምጥ",
+  "Submit expense": "ወጪ ለማጽደቅ አቅርብ",
+  "Submitted by": "ያቀረበው",
+  "Reject": "ውድቅ አድርግ",
+  "Rejected": "ውድቅ የተደረገ",
+  "Staffing conflict": "ተደራራቢ ምደባ",
+  "Budget warning threshold reached": "በጀቱ የማስጠንቀቂያ ገደብ ላይ ደርሷል"
 };
