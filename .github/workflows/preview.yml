@@ -1,0 +1,25 @@
+name: Demo screens
+on:
+  push:
+    branches: [preview/current-workspace-36]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save playwright-core
+      - run: |
+          docker compose -p screen -f compose.demo.yaml up --build -d
+          curl -fsS --retry 25 --retry-all-errors --retry-delay 2 http://127.0.0.1:8090/health/ready
+          node scripts/screens.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-screens
+          path: screenshots/
+          retention-days: 5
