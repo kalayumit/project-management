@@ -2,7 +2,7 @@
 <header class="mast"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h9M3 12h6M3 19h12M11 11l4 4 7-9"/></svg></span>
 <div><strong>{{profile?.name||'Project Management'}}</strong><small>{{profile?.organization||'Team workspace'}}</small></div></div>
 @if (work()) { <input class="global" type="search" aria-label="Global task search" [placeholder]="tr('Search tasks across teams')" [(ngModel)]="query" (input)="view='Search'" (keydown.enter)="view='Search'">
-<div class="session"><button class="user" (click)="navigate('Profile')" [attr.aria-label]="tr('Open profile')"><span>{{displayName[0]}}</span><b>{{displayName}}</b></button><span [class.online]="live()">{{live()?'Live':'Periodic sync'}}</span><button (click)="post('logout',{})">{{tr('Sign out')}}</button></div> }
+<div class="session"><button class="user" (click)="navigate('Profile')" [attr.aria-label]="tr('Open profile')"><span>{{displayName[0]}}</span><b>{{displayName}}</b></button><span [class.online]="live()">{{tr(live()?'Live':'Periodic sync')}}</span><button (click)="post('logout',{})">{{tr('Sign out')}}</button></div> }
 </header>
 @if(!work()){<p role="status">{{tr(message())}}</p>}
 @if (work(); as w) {
@@ -108,7 +108,7 @@
 <button (click)="entry=null">{{tr('Cancel')}}</button></section>}
 @for(d of register;track d.id){<article class="record"><header><b>{{tr(d.kind)}} · {{d.name}}</b><span>{{d.state}}</span>
 @if(deliveryAccess && !archived && d.state!=='Released'){<button (click)="editDelivery(d)">{{tr('Edit')}}</button>}</header>
-<small>{{person(d.owner)}} · {{d.target||'Undated'}} {{d.kind==='Release'?'':' · '+d.severity}}</small>
+<small>{{person(d.owner)}} · {{d.target||tr('Undated')}} {{d.kind==='Release'?'':' · '+d.severity}}</small>
 <p>{{d.notes}}</p>
 @if(d.kind==='Release'){@for(t of linkedWork(d.id);track t.id){<button (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>} @empty {<small>No linked tasks</small>}}
 </article>} @empty {<p>No records in this area.</p>}
@@ -149,7 +149,7 @@
 <label><input type="checkbox" [(ngModel)]="blockedOnly">{{tr('Blocked only')}}</label>
 <button (click)="clearSearch()">{{tr('Clear filters')}}</button></section>
 @if(view==='Search'){
-@for(t of matches;track t.id){<button class="row hit" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{tr(t.status)}}</span><span>{{tr(t.priority)}}</span><span>{{t.due||'Undated'}}</span></button>}
+@for(t of matches;track t.id){<button class="row hit" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{tr(t.status)}}</span><span>{{tr(t.priority)}}</span><span>{{t.due||tr('Undated')}}</span></button>}
 @empty{<p>No matching tasks.</p>}
 } @else if(view==='Calendar'){
 <p>Deadlines in {{month}} · Undated tasks appear in Search.</p>
@@ -183,14 +183,14 @@
 <button (click)="limit.reportValidity() && post('capacity',{memberId:c.m.id,monday:week,minutes:limit.valueAsNumber})">Set capacity</button>}
 </section>}
 } @else if(view==='Dashboard'){
-<header><h2>{{tr('Workspace overview')}}</h2><small>{{w.today}} · {{w.teams.length}} teams</small></header>
+<header><h2>{{tr('Workspace overview')}}</h2><small>{{w.today}} · {{w.teams.length}} {{tr('teams')}}</small></header>
 <div class="metrics summary">
 @for(m of metrics;track m){<button (click)="drill(m)">{{tr(m)}}<b>{{count(m)}}</b></button>}
 </div>
 <div class="overview">
 <div><h3>{{tr('Due, overdue or blocked')}}</h3>
 @for(t of urgent;track t.id){
-<button class="attention" (click)="edit(t)"><b>{{t.title}}</b><small>{{label(t)}} · {{t.due||'Undated'}}</small>
+<button class="attention" (click)="edit(t)"><b>{{t.title}}</b><small>{{label(t)}} · {{t.due||tr('Undated')}}</small>
 @if(t.blocker){<em>{{t.blocker}}</em>}</button>
 } @empty {<p>No items need attention today.</p>}
 </div>
@@ -252,7 +252,7 @@
 <label>{{tr('Due by')}}<input type="date" [(ngModel)]="until"></label>
 <button (click)="product='';project='';priority='';until=''">{{tr('Clear')}}</button></section>
 @for(t of personal;track t.id){
-<button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span><span>{{tr(t.status)}} {{t.blocker?'· Blocked':''}}</span><span>{{t.due||tr('No deadline')}}</span></button>
+<button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span><span>{{tr(t.status)}} {{t.blocker?'· '+tr('Blocked'):''}}</span><span>{{t.due||tr('No deadline')}}</span></button>
 } @empty {<p>No assignments match these filters.</p>}
 } @else if(view==='Reports'){
 <h2>{{tr('Delivery report')}}</h2>
@@ -278,7 +278,7 @@
 <nav><button [disabled]="busy()" (click)="exportRows('Excel')">{{tr('Export Excel')}}</button>
 <button [disabled]="busy()" (click)="exportRows('PDF')">{{tr('Export PDF')}}</button></nav></header>
 @for(t of results;track t.id){
-<button class="row report" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{tr(t.status)}}</span><span>{{t.blocker || '—'}}</span><span>{{t.due || 'Undated'}}</span></button>
+<button class="row report" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{tr(t.status)}}</span><span>{{t.blocker || '—'}}</span><span>{{t.due || tr('Undated')}}</span></button>
 } @empty {<p>No matching work.</p>}
 } @else if(view==='Planning'){
 <h2>{{tr('Team planning')}}</h2>
@@ -303,7 +303,7 @@
 <button (click)="closeSprint()">Close sprint</button></section>}}
 <h3>{{backlog.length}} items · lowest rank first</h3>
 @for(t of backlog;track t.id){<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}}<small>{{label(t)}}</small></b>
-<span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||'Undated'}}</span></button>}
+<span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button>}
 <h3>Milestones</h3>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
 } @else if(view==='Inbox'){
@@ -351,7 +351,7 @@
 <div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{tr(stage)}} · {{column(stage).length}}</strong>
 @for(t of column(stage);track t.id){
 <button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{tr(t.kind)}} <span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span></small>
-<b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||'Undated'}}</small>
+<b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||tr('Undated')}}</small>
 @if(t.blocker){<em>Blocked · {{t.blocker}}</em>}</button>}
 </div>}</div>
 } @else {

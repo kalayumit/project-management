@@ -143,5 +143,9 @@ export const am:Record<string,string> = {
   "Edit": "አስተካክል",
   "Cancel": "ሰርዝ",
   "Create": "ፍጠር",
-  "Archive": "ወደ ማኅደር አዛውር"
+  "Archive": "ወደ ማኅደር አዛውር",
+  "Live": "ቀጥታ",
+  "Periodic sync": "ወቅታዊ ማመሳሰል",
+  "teams": "ቡድኖች",
+  "Undated": "ቀን ያልተወሰነለት"
 };
