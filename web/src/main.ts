@@ -44,6 +44,7 @@ interface Card {
 interface Work {
   meetings:Meeting[];
   actionLinks:{teamId:string;sourceId:string;ticketId:string}[];
+  utcToday:string;
   throughput:{teamId:string;monday:string;total:number}[];
   cards:Card[];
   personal:AccountProfile|null;
@@ -559,7 +560,7 @@ class WorkApp {
       .sort((a,b)=>(a.date||'9999-12-31').localeCompare(b.date||'9999-12-31'));
   }
   get weeks(){
-    const w=this.work()!, monday=this.monday(new Date().toISOString().slice(0,10));
+    const w=this.work()!, monday=this.monday(w.utcToday);
     return [4,3,2,1].map(i=>{
       const day=this.shift(monday,-7*i);
       return {day,total:w.throughput.filter(x=>x.monday===day&&(!this.portfolioTeam||x.teamId===this.portfolioTeam))

@@ -23,6 +23,8 @@ const assert=require('node:assert/strict');
     assert.equal((await post('/api/workspace',profile)).status(),403);
     const memberTeam=(await work()).teams[0].id;
     assert.equal((await post('/api/planning/order',{teamId:memberTeam,items:[]})).status(),403);
+    assert.equal((await post('/api/meetings',{teamId:memberTeam,areaId:state.areas[0].id,
+      name:'Unauthorized',notes:'',actions:'',day:'2028-02-01',count:1,intervalDays:7})).status(),403);
     await page.context().clearCookies();
     await page.goto('/');
     await page.locator('.persona').filter({hasText:'Admin'}).click();
@@ -124,6 +126,9 @@ const assert=require('node:assert/strict');
     assert.equal(scheduled.meetings.length,3);
     assert.equal(scheduled.tickets.filter(t=>t.title==='Verify release notes').length,1);
     const occurrence=scheduled.meetings[0];
+    assert.equal(Date.parse(scheduled.meetings[2].day)-Date.parse(occurrence.day),14*86400000);
+    assert.equal(scheduled.meetings[1].actions,'');
+    assert.equal((await post('/api/meetings',{...occurrence,count:1,intervalDays:7,actions:'x'.repeat(201)})).status(),400);
     const editOccurrence={...occurrence,count:1,intervalDays:7,notes:'Reviewed'};
     assert.equal((await post('/api/meetings',editOccurrence)).status(),204);
     assert.equal((await post('/api/meetings',editOccurrence)).status(),409);
