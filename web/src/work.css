@@ -152,8 +152,8 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 
 .rankline{display:flex;align-items:center;gap:.3rem}
 .rankline .planning{flex:1;min-width:0}
-.rankline[draggable=true] .planning{cursor:grab}
-.rankline[draggable=true]:active .planning{cursor:grabbing}
+.rankline .planning[draggable=true]{cursor:grab}
+.rankline .planning[draggable=true]:active{cursor:grabbing}
 [data-overview] div{display:grid;gap:.35rem;flex:1}
 [data-overview] strong{font-size:1.4rem}
 [data-overview] progress{max-width:100%}

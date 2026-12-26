@@ -159,6 +159,12 @@ class WorkApp {
   dragged='';
   ordering=false;
   get reorderable(){return this.lead&&!this.sprint&&!this.urgentFirst&&!this.ordering;}
+  beginRank(event:DragEvent,t:Ticket){
+    if(!this.reorderable||!event.dataTransfer||!t.id){event.preventDefault();return;}
+    this.dragged=t.id;
+    event.dataTransfer.effectAllowed='move';
+    event.dataTransfer.setData('text/plain',t.id);
+  }
   async moveRank(id:string,index:number){
     this.dragged='';
     if(!this.reorderable)return;

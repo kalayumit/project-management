@@ -329,10 +329,10 @@
 <label>{{tr('Sort by')}}<select aria-label="Planning order" [(ngModel)]="urgentFirst"><option [ngValue]="false">{{tr('Rank')}}</option><option [ngValue]="true">{{tr('Priority')}}</option></select></label></section>
 @if(scopeStats;as stats){<p class="panel" data-scope>{{tr('Open estimates')}} · {{hours(stats.minutes)}} h · {{tr('Missing estimates')}} {{stats.missing}} · {{tr('Blocked')}} {{stats.waiting}}</p>}
 @for(t of backlog;track t.id;let i=$index;let last=$last){
-<div class="rankline" [attr.draggable]="reorderable" (dragstart)="dragged=t.id||''" (dragend)="dragged=''" (dragover)="dragged&&$event.preventDefault()" (drop)="$event.preventDefault();moveRank(dragged,i)">
+<div class="rankline" (dragover)="$event.preventDefault()" (drop)="$event.preventDefault();moveRank(dragged,i)">
 @if(reorderable){<button [attr.aria-label]="tr('Move up')+' '+t.title" [disabled]="i===0" (click)="moveRank(t.id!,i-1)">↑</button>
 <button [attr.aria-label]="tr('Move down')+' '+t.title" [disabled]="last" (click)="moveRank(t.id!,i+1)">↓</button>}
-<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}} · {{tr(t.priority)}} @if(waiting(t)||t.blocker){<em>{{tr("Blocked")}}</em>}<small>{{label(t)}}</small></b>
+<button class="row planning" [attr.draggable]="reorderable" (dragstart)="beginRank($event,t)" (dragend)="dragged=''" (click)="edit(t)"><b>{{t.rank}} · {{t.title}} · {{tr(t.priority)}} @if(waiting(t)||t.blocker){<em>{{tr("Blocked")}}</em>}<small>{{label(t)}}</small></b>
 <span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button></div>}
 <h3>{{tr('Milestones')}}</h3>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}

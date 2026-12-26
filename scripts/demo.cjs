@@ -79,7 +79,7 @@ const assert=require('node:assert/strict');
       oldState.areas.some(a=>a.id===t.areaId&&!a.archived)).map(({id,revision})=>({id,revision}));
     assert.ok(oldItems.length>=2);
     const saved=page.waitForResponse(r=>r.url().endsWith('/planning/order'));
-    await rows.first().dragTo(rows.nth(1));
+    await rows.first().locator('.planning').dragTo(rows.nth(1).locator('.planning'));
     assert.equal((await saved).status(),204);
     assert.equal((await post('/api/planning/order',{teamId,items:oldItems})).status(),409);
     await rows.nth(1).filter({hasText:firstTitle.split(' · ')[1].split('\n')[0]}).waitFor();
