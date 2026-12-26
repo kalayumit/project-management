@@ -771,7 +771,7 @@ const assert=require('node:assert/strict');
     assert.ok((await work()).reservations.some(r=>r.memberId===teamLead.id&&r.teamId===projectKit.teamId&&r.minutes===75));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator('[data-roster-backlog]').click();
-    assert.equal(await route.inputValue(),'Search');
+    assert.equal(await page.locator('select:has(option[value="none"])').filter({has:page.locator('option[value="'+teamLead.id+'"]')}).first().inputValue(),'none');
     await post('/demo/signin/reviewer',{});
     await page.reload();
     await route.selectOption('Projects');
