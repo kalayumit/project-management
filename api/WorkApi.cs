@@ -29,6 +29,7 @@ public static partial class WorkApi
         api.MapPost("/planning/cards", SaveCard);
         api.MapPost("/planning/order", SaveOrder);
         api.MapPost("/meetings", SaveMeeting);
+        api.MapPost("/objectives", SaveObjective);
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
@@ -108,6 +109,7 @@ public static partial class WorkApi
                     m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
                 logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
                     t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
+                objectives=await db.Objectives.Where(o=>ids.Contains(o.TeamId)).OrderBy(o=>o.End).ToListAsync(),
                 meetings=await db.Meetings.Where(x=>ids.Contains(x.TeamId)).OrderBy(x=>x.Day).ToListAsync(),
                 actionLinks=await db.ActionLinks.Where(x=>ids.Contains(x.TeamId)).ToListAsync(),
                 utcToday=DateOnly.FromDateTime(DateTime.UtcNow),
