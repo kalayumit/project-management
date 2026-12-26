@@ -29,3 +29,10 @@ pilot up -d
 curl --cacert "$tmp/crt" --retry 15 --retry-all-errors --retry-delay 1 -fsS https://localhost:8443/health/ready
 [[ $(curl --cacert "$tmp/crt" -s -o /dev/null -w '%{http_code}' https://localhost:8443/api/work) == 401 ]]
 [[ $(curl --cacert "$tmp/crt" -s -o /dev/null -w '%{http_code}' -X POST https://localhost:8443/test/lead) == 404 ]]
+
+PILOT_CA="$tmp/crt" bash scripts/check-pilot.sh https://localhost:8443
+# Disposable database only. Exercise the runtime role with a required read grant missing.
+db psql -U postgres -v ON_ERROR_STOP=1 -d pilot_ci -c 'REVOKE SELECT ON "KnowledgePages" FROM pilot_runtime'
+[[ $(curl --cacert "$tmp/crt" -s -o /dev/null -w '%{http_code}' https://localhost:8443/health/ready) == 503 ]]
+db psql -U postgres -v ON_ERROR_STOP=1 -d pilot_ci -c 'GRANT SELECT ON "KnowledgePages" TO pilot_runtime'
+PILOT_CA="$tmp/crt" bash scripts/check-pilot.sh https://localhost:8443

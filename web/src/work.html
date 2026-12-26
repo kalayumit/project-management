@@ -164,9 +164,10 @@
 @if(p.formatted){<div class="prose" [innerHTML]="formatPage(p.body)"></div>} @else {<p class="prose">{{p.body}}</p>}
 @if(p.assetId){<a [href]="'/api/page-files/'+p.assetId" download>{{p.filename}}</a>}
 @if(role!=='Viewer'&&!archived&&!noteDraft){<button (click)="editPage(p)">{{tr('Edit page')}}</button>}
-@if(p.revision>1){<details><summary>{{tr('Earlier versions')}}</summary>
-@for(old of w.pages;track $index){@if(old.pageId===p.pageId&&old.revision<p.revision){
-<h4>{{old.title}} · {{old.revision}} · {{person(old.author||null)}}</h4><p class="prose">{{old.body}}</p>@if(old.assetId){<a [href]="'/api/page-files/'+old.assetId" download>{{old.filename}}</a>}}}</details>}
+@if(p.revision>1){<details (toggle)="versions.open&&!revisions()[p.pageId!]&&older(p)" #versions><summary>{{tr('Earlier versions')}}</summary>
+@if(revisions()[p.pageId!];as past){@for(old of past;track old.revision){
+<h4>{{old.title}} · {{old.revision}} · {{person(old.author||null)}}</h4><p class="prose">{{old.body}}</p>@if(old.assetId){<a [href]="'/api/page-files/'+old.assetId" download>{{old.filename}}</a>}}
+@if(past.length && past[past.length-1].revision>1){<button (click)="older(p)">{{tr('Load older versions')}}</button>}}</details>}
 </article>}
 } @else if(view==='Templates'){
 <header><h2>{{tr('Project templates')}}</h2><select aria-label="Template team" [(ngModel)]="team" (change)="reset();sprint='';kitDraft=null;launchProduct=null">

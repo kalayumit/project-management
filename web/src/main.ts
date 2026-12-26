@@ -647,6 +647,20 @@ class WorkApp {
       await this.post('knowledge',{...p,filename:file?.name,upload});
     }finally{this.savingPage=false;}
   }
+  revisions=signal<Record<string,PageNote[]>>({});
+  private historyEpoch=0;
+  private clearRevisions(){this.historyEpoch++;this.revisions.set({});}
+  async older(p:PageNote){
+    const id=p.pageId!,epoch=this.historyEpoch,rows=this.revisions()[id]??[];
+    const before=rows.at(-1)?.revision??p.revision;
+    try{
+      const r=await fetch('/api/knowledge/'+id+'/history?before='+before);
+      if(!r.ok)throw new Error();
+      const batch:PageNote[]=await r.json();
+      if(epoch!==this.historyEpoch||this.work()?.pages.find(v=>v.pageId===id)?.revision!==p.revision)return;
+      this.revisions.update(prev=>({...prev,[id]:[...rows,...batch]}));
+    }catch{if(epoch===this.historyEpoch)this.message.set('Unable to connect.');}
+  }
   noteDraft:PageNote|null=null;
   noteSearch='';
   kitDraft:ProjectKit|null=null;
@@ -962,7 +976,7 @@ class WorkApp {
     if(tab==='Templates'&&!this.lead&&this.managedTeams.length){
       this.team=this.managedTeams[0].id;this.sprint='';this.reset();
     }
-    this.resetThread();this.view=tab;this.noteDraft=null;this.kitDraft=null;this.launchProduct=null;this.budgetDraft=null;this.placement=null;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
+    this.clearRevisions();this.resetThread();this.view=tab;this.noteDraft=null;this.kitDraft=null;this.launchProduct=null;this.budgetDraft=null;this.placement=null;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
     if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
@@ -1081,10 +1095,22 @@ class WorkApp {
     try {
       const r = await fetch('/api/work');
       if(seq!==this.sequence)return;
-      if (!r.ok) { this.draft=null;this.work.set(null); this.message.set(r.status === 403 ? 'Ask your administrator for team access.' : 'Sign in to view your teams.'); return; }
+      if (!r.ok) { this.clearRevisions();this.navigate('My Tasks');this.work.set(null); this.message.set(r.status === 403 ? 'Ask your administrator for team access.' : 'Sign in to view your teams.'); return; }
       const updated:Work=await r.json();
       if(seq!==this.sequence)return;
-      if(this.draft && !updated.teams.some(t=>t.id===this.draft?.teamId))this.draft=null;
+      const prior=this.work();
+      if(prior){
+        const permissions=(w:Work)=>w.members.filter(m=>w.mine.includes(m.id))
+          .map(m=>[m.id,m.role,m.canComment,m.canLog,m.canComplete,m.canDelivery].join(':')).sort().join('|');
+        if(permissions(prior)!==permissions(updated)){
+          this.navigate('My Tasks');
+          this.audit.set([]);this.history.set([]);this.notes.set([]);this.code.set([]);this.trend.set([]);
+          this.clearSearch();
+        }else if(Object.keys(this.revisions()).length){
+          const old=new Map(prior.pages.map(p=>[p.pageId,p.revision]));
+          if(old.size!==updated.pages.length||updated.pages.some(p=>old.get(p.pageId)!==p.revision))this.clearRevisions();
+        }
+      }
       if(!this.month)this.month=updated.today.slice(0,7);
       if(!this.week)this.week=this.monday(updated.today);
       const initial=!this.work();
