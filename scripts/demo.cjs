@@ -549,5 +549,27 @@ const assert=require('node:assert/strict');
     const independent=(await work()).tickets.filter(t=>t.areaId===launched);
     assert.equal(independent.length,2);
     assert.ok(independent.every(t=>!t.requires?.length));
+    await page.reload();
+    const route=page.locator('.route select');
+    await route.selectOption('Capacity');
+    await page.locator('[data-balance] summary').click();
+    await page.locator('[data-balance] button').first().waitFor();
+    await route.selectOption('Search');
+    await page.locator('.filters [data-team-choice]').selectOption(independent[0].teamId);
+    await page.locator('[data-deadline]').selectOption('Open');
+    await page.locator('[data-batch] summary').click();
+    for(const item of independent){
+      await page.locator('[data-batch] label.check').filter({hasText:item.title}).filter({hasText:(await work()).areas.find(a=>a.id===launched).name}).locator('input').check();
+    }
+    const recipient=(await work()).members.find(m=>m.teamId===independent[0].teamId&&m.active&&m.role!=='Viewer');
+    await page.locator('[data-bulk-owner]').selectOption(recipient.id);
+    await page.locator('[data-bulk-priority]').selectOption('High');
+    await page.locator('[data-projection]').waitFor();
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('[data-apply]').click();
+    await page.locator('[data-bulk-result]').filter({hasText:'2 / 2'}).waitFor();
+    const changed=(await work()).tickets.filter(t=>t.areaId===launched);
+    assert.equal(changed.length,2);
+    assert.ok(changed.every(t=>t.assignee===recipient.id&&t.priority==='High'));
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,7 +1,7 @@
 <main [class.dark]="dark" [class.compact]="work()?.personal?.compact" [class.shell]="work()" [class.welcome]="!work()" [attr.data-accent]="profile?.accent">
 <header class="mast"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h9M3 12h6M3 19h12M11 11l4 4 7-9"/></svg></span>
 <div><strong>{{profile?.name||'Project Management'}}</strong><small>{{profile?.organization||'Team workspace'}}</small></div></div>
-@if (work()) { <input class="global" type="search" aria-label="Global task search" [placeholder]="tr('Search all work')" [(ngModel)]="query" (input)="view='Search'" (keydown.enter)="view='Search'">
+@if (work()) { <input class="global" type="search" aria-label="Global task search" [placeholder]="tr('Search all work')" [(ngModel)]="query" (input)="resetBatch();view='Search'" (keydown.enter)="view='Search'">
 <div class="session"><button class="user" (click)="navigate('Profile')" [attr.aria-label]="tr('Open profile')"><span>{{displayName[0]}}</span><b>{{displayName}}</b></button><span [class.online]="live()">{{tr(live()?'Live':'Periodic sync')}}</span><button (click)="post('logout',{})">{{tr('Sign out')}}</button></div> }
 </header>
 @if(!work()){<p role="status">{{tr(message())}}</p>}
@@ -517,8 +517,12 @@
 <nav>@for(v of w.views;track v.id){<span><button (click)="restoreView(v.filters)">{{v.name}}</button>
 <button [attr.aria-label]="'Remove '+v.name" (click)="post('views/'+v.id+'/remove',{})">×</button></span>}</nav>
 </details>
-<section class="panel filters">
-<label>{{tr('Team')}}<select [(ngModel)]="byTeam"><option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<section class="panel filters" (change)="resetBatch()">
+<label>{{tr('Work type')}}<select data-kind [(ngModel)]="searchKind"><option value="">{{tr('All types')}}</option>
+@for(k of ['Task','Bug'];track k){<option [value]="k">{{tr(k)}}</option>}</select></label>
+<label>{{tr('Deadline filter')}}<select data-deadline [(ngModel)]="deadlineMode"><option value="">{{tr('Any deadline')}}</option>
+@for(k of ['Open','Overdue','Due today','Undated'];track k){<option [value]="k">{{tr(k)}}</option>}</select></label>
+<label>{{tr('Team')}}<select data-team-choice [(ngModel)]="byTeam"><option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 <label>{{tr('Product or project')}}<select [(ngModel)]="byArea"><option value="">{{tr('All areas')}}</option>@for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
 <label>{{tr('Owner')}}<select [(ngModel)]="byOwner"><option value="">{{tr('Anyone')}}</option><option value="none">{{tr('Unassigned')}}</option>@for(m of w.members;track m.id){<option [value]="m.id">{{m.name}} · {{teamNameFor(m.teamId)}}</option>}</select></label>
 <label>{{tr('Stage')}}<select [(ngModel)]="byStage"><option value="">{{tr('All stages')}}</option>@for(s of stages;track s){<option [value]="s">{{tr(s)}}</option>}</select></label>
@@ -527,6 +531,26 @@
 <label><input type="checkbox" [(ngModel)]="blockedOnly">{{tr('Blocked only')}}</label>
 <button (click)="clearSearch()">{{tr('Clear filters')}}</button></section>
 @if(view==='Search'){
+@if(bulkAllowed){
+<details data-batch><summary>{{tr('Bulk update')}} · {{picked.length}} / {{candidates.length}}</summary>
+<fieldset [disabled]="bulkRunning">
+<p>{{tr('Only open tasks in active areas. Each change saves separately.')}}</p>
+<button (click)="resetBatch()">{{tr('Clear selection')}}</button>
+@for(t of candidates;track t.id){
+<label class="check"><input type="checkbox" [checked]="bulkIds.get(t.id!)===t.revision" (change)="togglePick(t,$any($event.target).checked)">
+{{t.title}} · {{label(t)}} · {{person(t.assignee)}} · {{tr(t.priority)}}</label>}
+<section><label>{{tr('New priority')}}<select data-bulk-priority [(ngModel)]="bulkPriority"><option value="">{{tr('Unchanged')}}</option>
+@for(k of ['Low','Normal','High','Urgent'];track k){<option [value]="k">{{tr(k)}}</option>}</select></label>
+<label>{{tr('Reassign to')}}<select data-bulk-owner [(ngModel)]="bulkOwner"><option value="">{{tr('Unchanged')}}</option>
+@for(c of capacity;track c.m.id){<option [value]="c.m.id">{{c.m.name}} · {{hours(c.load)}} h / {{c.limit===undefined?tr('Unset'):hours(c.limit)+' h'}}</option>}</select></label></section>
+@if(projection;as p){<p data-projection>{{tr('Projected load')}} · {{week}} – {{shift(week,6)}} · {{hours(p.load)}} h / {{p.limit===undefined?tr('Unset'):hours(p.limit)+' h'}}
+@if(p.limit!==undefined&&p.load>p.limit){<em>{{tr('Over capacity')}}</em>}</p>}
+@if(picked.length!==bulkIds.size){<p>{{tr('Selection changed. Clear selection and review again.')}}</p>}
+<button data-apply class="primary" [disabled]="!picked.length||picked.length!==bulkIds.size||(!bulkOwner&&!bulkPriority)" (click)="applyBatch()">{{tr('Apply changes')}} · {{picked.length}}</button>
+</fieldset>
+@if(bulkResult()){<p role="status" data-bulk-result>{{bulkResult()}}</p>}
+</details>
+} @else {<small>{{tr('Select a team you manage to update tasks together.')}}</small>}
 @if(query.trim()){@if(globalResults;as found){
 @for(a of found.areas;track a.id){<button class="row" data-area-hit (click)="navigate('List');team=byTeam||a.teams[0];area=a.id;sprint=''">{{tr(a.kind)}} · {{a.name}}</button>}
 @for(p of found.pages;track p.pageId){<button class="row" data-page-hit (click)="openPage(p)">{{tr('Knowledge')}} · {{areaName(p.areaId)}} · {{p.title}}</button>}
@@ -556,6 +580,12 @@
 <label>{{tr('Team')}}<select [(ngModel)]="byTeam"><option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
 <p>{{week}} – {{shift(week,6)}} · {{tr('Hours logged this week plus remaining estimates due this week. Capacity is set per team membership.')}}</p>
 @if(weeklySummary;as totals){<p class="panel" data-load>{{tr('Over capacity')}} {{totals.over}} · {{hours(totals.excess)}} h · {{tr('Available hours')}} {{hours(totals.spare)}} · {{tr('Capacity unset')}} {{totals.unset}}</p>}
+<details data-balance><summary>{{tr('Compare team capacity')}}</summary>
+@for(b of teamBalance;track b.team.id){<section><b>{{b.team.name}}</b>
+<span>{{tr('Spare capacity')}} {{hours(b.spare)}} h</span><span>{{tr('Over capacity')}} {{hours(b.excess)}} h</span>
+<span>{{tr('Capacity unset')}} {{b.unset}}</span>
+@if(managedTeams.includes(b.team)){<button (click)="balanceTeam(b.team.id)">{{tr('Review weekly tasks')}}</button>}</section>}
+</details>
 <label>{{tr('Workload filter')}}<select data-load-filter [(ngModel)]="loadFilter">
 @for(key of ['Everyone','Over capacity','Spare capacity','Capacity unset'];track key){<option [value]="key">{{tr(key)}}</option>}
 </select></label>
