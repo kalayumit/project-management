@@ -44,10 +44,20 @@ When a member has positive reservations across two or more areas in the same tea
 
 ## Weekly executive reports
 
-Under Insights → Weekly reports, team leads and administrators can select a Monday–Sunday period. Reports are generated in the application. They are not sent by email.
+Under Insights → Weekly reports, team leads and administrators can select a Monday–Sunday period. Reports are generated in the application. Under **Weekly email**, opt in separately for each managed team to receive its latest snapshot and future weekly reports at your verified sign-in address. An administrator must configure the existing SMTP service. Delivery is off by default.
+
+The mail worker checks active membership and lead or admin access before sending. It uses a delivery receipt per member and snapshot. Unsubscribe to stop delivery. If the verified address changes, unsubscribe and subscribe again. An outage spanning multiple weeks resumes with the latest report.
 
 The server checks at startup and every 15 minutes, using the workspace time zone (Africa/Addis_Ababa by default). The first check after Monday starts creates one report per team for the most recently completed week. A unique team and week key prevents duplicate reports across replicas. After longer outages only the latest completed week is generated.
 
 - First completions and logged hours cover the selected week. A reopened task is counted only on its first recorded completion.
 - Open and overdue work, unresolved risks, pending expenses and cumulative approved costs reflect the generation time. Later approvals do not rewrite a saved report.
 - Staffing conflicts count members overbooked across multiple projects in the week following the report period.
+
+## Cross-team planning
+
+Use **Insights → Availability** to select a week. The list groups active memberships of the same account within one workspace. It covers only teams you lead or administer. A person must have at least two visible memberships to appear. Account names alone do not establish identity.
+
+Set each membership’s share of the person's weekly hours in Capacity. For example, for a 40-hour week split across two teams, enter 24 and 16 hours respectively. The total represents these shares. There is no additional company-wide cap. Any missing share leaves the net total unknown. A team can be over capacity even if the combined total is positive.
+
+Select a booking or choose a project and **Allocate** to adjust the reservation for that week.

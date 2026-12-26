@@ -876,6 +876,9 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
+    if(tab==='Templates'&&!this.lead&&this.managedTeams.length){
+      this.team=this.managedTeams[0].id;this.sprint='';this.reset();
+    }
     this.view=tab;this.noteDraft=null;this.kitDraft=null;this.launchProduct=null;this.budgetDraft=null;this.placement=null;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
     if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
