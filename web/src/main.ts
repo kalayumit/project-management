@@ -75,6 +75,7 @@ interface Work {
   utcToday:string;
   throughput:{teamId:string;monday:string;total:number}[];
   cards:Card[];
+  dashboard:{queues:boolean;links:boolean;deadlines:boolean;days:number;revision:number}|null;
   personal:AccountProfile|null;
   workspaces:Profile[]; editable:string[];
   mailReady:boolean;
@@ -658,14 +659,40 @@ class WorkApp {
   pageFile:File|null=null;
   savingPage=false;
   private dashboardKey='';
+  private dashboardRevision=-1;
+  dashboardDirty=false;
+  async syncPanels(){
+    if(this.busy())return;
+    this.busy.set(true);
+    try{
+      const r=await fetch('/api/dashboard',{method:'POST',headers:{'X-Work':'1','Content-Type':'application/json'},
+        body:JSON.stringify({...this.panels,revision:this.dashboardRevision})});
+      if(!r.ok){
+        this.message.set(r.status===409?'Dashboard changed elsewhere. Reload before editing.':'Could not save dashboard.');
+        return;
+      }
+      this.dashboardDirty=false;
+      await this.refresh();
+      this.message.set('Dashboard saved to your account.');
+    }catch{this.message.set('Could not save dashboard.');}
+    finally{this.busy.set(false);}
+  }
   panels={queues:true,links:true,deadlines:true,days:3};
   settingsUnavailable=false;
   loadPanels(w:Work){
     const key='work.dashboard.v1.'+JSON.stringify([...w.mine].sort());
-    if(key===this.dashboardKey)return;
+    const revision=w.dashboard?.revision??0;
+    if(key===this.dashboardKey&&(this.dashboardDirty||revision===this.dashboardRevision))return;
+    this.dashboardDirty=false;
+    this.dashboardRevision=revision;
     this.dashboardKey=key;
     this.panels={queues:true,links:true,deadlines:true,days:3};
     this.settingsUnavailable=false;
+    if(w.dashboard){
+      const {queues,links,deadlines,days}=w.dashboard;
+      this.panels={queues,links,deadlines,days};
+      return;
+    }
     try{
       const p=JSON.parse(localStorage.getItem(key)??'null');
       if(p)this.panels={queues:p.queues!==false,links:p.links!==false,deadlines:p.deadlines!==false,
@@ -673,6 +700,8 @@ class WorkApp {
     }catch{this.settingsUnavailable=true;}
   }
   savePanels(){
+    this.dashboardDirty=true;
+    if(this.dashboardRevision>0)return;
     try{
       localStorage.setItem(this.dashboardKey,JSON.stringify(this.panels));
       this.settingsUnavailable=false;
@@ -1148,7 +1177,19 @@ class WorkApp {
     await this.post('workflow',{id,edges:this.edges,reasons:this.reasons,revision:this.revision});
     if(id===this.team&&!this.message()){this.loadFlow();this.message.set('Workflow published.');}
   }
+  auditQuery='';
+  activityQuery='';
+  get filteredAudit(){
+    const q=this.auditQuery.trim().toLowerCase();
+    return this.audit().filter(e=>[e.action,e.at,e.detail,this.adminLabel(e.actor),this.adminLabel(e.target)]
+      .join(' ').toLowerCase().includes(q));
+  }
+  get filteredHistory(){
+    const q=this.activityQuery.trim().toLowerCase();
+    return this.history().filter(line=>line.toLowerCase().includes(q));
+  }
   async readAudit(){
+    this.auditQuery='';
     const id=this.managed?.id;
     this.audit.set([]);
     if(!id)return;
@@ -1294,7 +1335,7 @@ class WorkApp {
   async edit(t?:Ticket) {
     this.logDay=this.work()?.today??'';this.logId=crypto.randomUUID();this.minutes=null;
     this.message.set("");
-    this.history.set([]); this.notes.set([]);
+    this.activityQuery='';this.history.set([]); this.notes.set([]);
     this.comment=''; this.mention=null; this.file=null; this.noteId=crypto.randomUUID();
     if(t){if(this.team!==t.teamId){this.sprint='';this.nextId=null;}this.team=t.teamId;this.area=t.areaId;this.parent=null;}
     this.draft = t ? {...t,reason:null} : {title:'',description:'',rank:0,parentId:null,sprintId:null,milestoneId:null,teamId:this.team,areaId:this.area,kind:'Task',priority:this.profile?.priority??'Normal',status:'Backlog',assignee:null,due:null,revision:0};
