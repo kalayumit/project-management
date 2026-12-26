@@ -32,7 +32,12 @@ interface AccountProfile {
   name:string; jobTitle:string; theme:string; language:string;
   landing:string; compact:boolean; revision:number;
 }
+interface Card {
+  id?:string; teamId:string; planId:string|null; name:string; body:string; actions:string;
+  kind:string; priority:string; estimateMinutes:number|null; revision:number;
+}
 interface Work {
+  cards:Card[];
   personal:AccountProfile|null;
   workspaces:Profile[]; editable:string[];
   mailReady:boolean;
@@ -139,6 +144,38 @@ class WorkApp {
   metrics=['Open','Blocked','Overdue','Unassigned','Done'];
   get plans(){return this.work()?.plans.filter(p=>p.teamId===this.team)??[];}
   get current(){return this.plans.find(p=>p.id===this.sprint);}
+  card:Card|null=null;
+  get templates(){return this.work()?.cards.filter(c=>c.teamId===this.team&&!c.planId)??[];}
+  get review(){return this.work()?.cards.find(c=>c.teamId===this.team&&c.planId===this.sprint);}
+  startCard(planId:string|null,existing?:Card){
+    this.card=existing?{...existing}:{teamId:this.team,planId,name:'',body:'',actions:'',
+      kind:'Task',priority:'Normal',estimateMinutes:null,revision:0};
+  }
+  useTemplate(c:Card){
+    if(c.teamId!==this.team || !this.lead || this.archived)return;
+    void this.edit();
+    Object.assign(this.draft!,{title:c.name,description:c.body,kind:c.kind,priority:c.priority,estimateMinutes:c.estimateMinutes});
+  }
+  dragged='';
+  ordering=false;
+  get reorderable(){return this.lead&&!this.sprint&&!this.urgentFirst&&!this.ordering;}
+  beginRank(event:DragEvent,t:Ticket){
+    if(!this.reorderable||!event.dataTransfer||!t.id){event.preventDefault();return;}
+    this.dragged=t.id;
+    event.dataTransfer.effectAllowed='move';
+    event.dataTransfer.setData('text/plain',t.id);
+  }
+  async moveRank(id:string,index:number){
+    this.dragged='';
+    if(!this.reorderable)return;
+    const items=this.backlog.map(t=>({id:t.id,revision:t.revision}));
+    const from=items.findIndex(t=>t.id===id);
+    if(from<0||from===index||index<0||index>=items.length)return;
+    items.splice(index,0,items.splice(from,1)[0]);
+    this.ordering=true;
+    try{await this.post('planning/order',{teamId:this.team,items});}
+    finally{this.ordering=false;}
+  }
   urgentFirst=false;
   waiting(t:Ticket){return (t.requires??[]).filter(id=>this.ticket(id)?.status!=='Done').length;}
   children(id:string){return this.tickets.filter(t=>t.parentId===id);}
@@ -169,7 +206,7 @@ class WorkApp {
   get backlog(){
     const order=['Urgent','High','Normal','Low'];
     return this.work()?.tickets.filter(t=>t.teamId===this.team &&
-      (this.sprint ? t.sprintId===this.sprint : !t.sprintId && t.status!=='Done'))
+      (this.sprint ? t.sprintId===this.sprint : !t.sprintId && t.status!=='Done' && this.areas.some(a=>a.id===t.areaId&&!a.archived)))
       .sort((a,b)=>(this.urgentFirst?order.indexOf(a.priority)-order.indexOf(b.priority):0)||(a.rank??0)-(b.rank??0)||a.title.localeCompare(b.title))??[];
   }
   get scope(){
@@ -483,13 +520,21 @@ class WorkApp {
   code=signal<{title:string;url:string;state:string}[]>([]);
   trend=signal<SprintResult[]>([]);
   trendId=''; trendTeam=''; portfolioTeam='';
+  get overview(){
+    const rows=this.portfolio;
+    const total=rows.reduce((n,p)=>n+p.total,0);
+    const done=rows.reduce((n,p)=>n+p.done,0);
+    return {total,done,percent:total?Math.round(done*100/total):0,
+      late:rows.reduce((n,p)=>n+p.late,0),blocked:rows.reduce((n,p)=>n+p.blocked,0),
+      risks:rows.reduce((n,p)=>n+p.risks,0),issues:rows.reduce((n,p)=>n+p.issues,0)};
+  }
   get portfolio(){
     const w=this.work()!;
     return w.areas.filter(a=>!this.portfolioTeam||a.teams.includes(this.portfolioTeam)).map(a=>{
       const items=w.tickets.filter(t=>t.areaId===a.id&&(!this.portfolioTeam||t.teamId===this.portfolioTeam));
       const open=items.filter(t=>t.status!=='Done');
       const records=w.deliveries.filter(d=>d.areaId===a.id&&(!this.portfolioTeam||d.teamId===this.portfolioTeam));
-      return {a,total:items.length,done:items.length-open.length,blocked:open.filter(t=>t.blocker).length,
+      return {a,total:items.length,done:items.length-open.length,blocked:open.filter(t=>t.blocker||this.waiting(t)).length,
         late:open.filter(t=>t.due&&t.due<w.today).length,risks:records.filter(d=>d.kind==='Risk'&&d.state!=='Resolved').length,
         issues:records.filter(d=>d.kind==='Issue'&&d.state!=='Resolved').length,
         releases:records.filter(d=>d.kind==='Release'&&d.state!=='Released').length};
@@ -533,7 +578,7 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
-    this.view=tab;this.draft=null;this.entry=null;this.message.set('');
+    this.view=tab;this.card=null;this.draft=null;this.entry=null;this.message.set('');
     if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
@@ -677,6 +722,7 @@ class WorkApp {
         this.message.set((await r.json().catch(()=>null))?.toString() || 'Check required fields and workflow rules.');return;
       }
       if (!r.ok) { this.message.set(r.status === 409 ? 'Work changed or was archived. Reload before editing.' : 'Unable to save. Check access and required fields.'); return; }
+      if(path==='planning/cards')this.card=null;
       if(path==='preferences'){await this.refresh();this.message.set('Email preferences saved.');return;}
       if (path === 'logout') { location.reload(); return; }
       if (path==='plans') {const p:Plan=await r.json();this.planName='';if(p.kind==='Sprint')this.sprint=p.id;}
