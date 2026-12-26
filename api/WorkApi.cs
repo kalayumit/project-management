@@ -22,6 +22,7 @@ public static partial class WorkApi
             http.Items["mine"] = mine;
             return await next(ctx);
         });
+        api.MapPost("/workspace", SaveWorkspace);
         GovernanceRoutes(api);
         Collaboration(api);
         MapPlans(api);
@@ -77,7 +78,13 @@ public static partial class WorkApi
             var mine = Mine(ctx);
             var subjectId = mine[0].Subject;
             var ids = mine.Select(m => m.TeamId).ToArray();
+            var adminIds=mine.Where(m=>m.Role=="Admin").Select(m=>m.TeamId).ToArray();
+            var workspaces=await db.Workspaces.Where(w=>db.Teams.Any(t=>t.Workspace==w.Id && ids.Contains(t.Id)))
+                .OrderBy(w=>w.Name).ToListAsync();
+            var editable=await db.Workspaces.Where(w=>db.Teams.Any(t=>t.Workspace==w.Id && adminIds.Contains(t.Id)) &&
+                !db.Teams.Any(t=>t.Workspace==w.Id && !adminIds.Contains(t.Id))).Select(w=>w.Id).ToListAsync();
             return Results.Ok(new {
+                workspaces,editable,
                 today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
                     app.Configuration["WorkspaceZone"] ?? "Africa/Addis_Ababa")),
                 workflows=await db.Workflows.Where(x=>ids.Contains(x.Id)).ToListAsync(),
