@@ -1564,7 +1564,8 @@ class WorkApp {
     this.roster=(a.contributors??[]).filter(id=>this.people.some(m=>m.id===id&&m.active));
     this.projectForm={name:a.name,teamId:this.team,productId:a.productId??'',description:a.description??'',
       startDate:a.startDate??'',targetDate:a.targetDate??'',leadId:a.leadId??'',kitId:'',template:false};
-    this.projectError.set('');dialog.showModal();
+    this.projectError.set('');this.changes.detectChanges();
+    queueMicrotask(()=>{if(dialog.isConnected&&!dialog.open)dialog.showModal();});
   }
   toggleContributor(id:string,checked:boolean){
     this.roster=checked?[...this.roster,id]:this.roster.filter(x=>x!==id);
@@ -1618,7 +1619,8 @@ class WorkApp {
     this.projectForm={name:'',teamId,productId:'',description:'',startDate:'',targetDate:'',leadId:'',kitId:'',template:false};
     if(this.projectProducts.some(p=>p.id===this.gridProduct))this.projectForm.productId=this.gridProduct;
     this.projectError.set('');
-    dialog.showModal();
+    this.changes.detectChanges();
+    queueMicrotask(()=>{if(dialog.isConnected&&!dialog.open)dialog.showModal();});
   }
   get projectProducts(){return this.work()!.areas.filter(a=>a.kind==='Product'&&!a.archived&&a.teams.includes(this.projectForm.teamId));}
   dialogKits:ProjectKit[]=[];
