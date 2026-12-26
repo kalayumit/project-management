@@ -10,7 +10,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 interface Profile {id:string;organization:string;name:string;contact:string;accent:string;landing:string;priority:string;revision:number}
 interface Team { id:string; name:string; workspace:string }
 interface Person { canComment:boolean; canLog:boolean; canComplete:boolean; canDelivery:boolean; active:boolean; id:string; teamId:string; name:string; role:string }
-interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
+interface Area { description?:string|null;startDate?:string|null;targetDate?:string|null;leadId?:string|null; id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Delivery {
   readyBy?:string|null;approvedBy?:string|null;reviewRequired?:boolean;
@@ -370,7 +370,7 @@ class WorkApp {
   }
   get groups(){
     const sections=[
-      {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
+      {title:'Workspace',items:['Dashboard','Projects','My Tasks','Inbox','Search']},
       {title:'Execution',items:['Discussions','Timesheets','Knowledge','Templates','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
       {title:'Insights',items:['Portfolio','Availability','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
@@ -379,6 +379,7 @@ class WorkApp {
   }
   icons:Record<string,string>={
     Profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2z',
+    Projects:'M3 6V4h7l3 3h8v13H3z M3 10h18',
     Dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     'My Tasks':'M20 12v8H4V4h11 M8 11l4 4 9-10',
     Inbox:'M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5',
@@ -433,7 +434,7 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Discussions','Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
+    const tabs=['Projects','Discussions','Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
     if(this.managedTeams.length)tabs.push('Templates','Availability','Budgets','Weekly reports','Project controls');
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
@@ -1507,6 +1508,75 @@ class WorkApp {
       this.draft = null;
       await this.refresh();
     } catch { this.message.set('Connection interrupted. Reload to confirm changes.'); }
+  }
+  projectQuery='';
+  gridTeam='';
+  gridProduct='';
+  projectList=false;
+  includeArchived=false;
+  projectForm={name:'',teamId:'',productId:'',description:'',startDate:'',targetDate:'',leadId:'',kitId:'',template:false};
+  projectSaving=signal(false);
+  projectError=signal('');
+  get projectRows(){
+    const w=this.work()!, q=this.projectQuery.trim().toLowerCase();
+    const products=new Map(w.areas.filter(a=>a.kind==='Product').map(a=>[a.id,a]));
+    const members=new Map(w.members.map(m=>[m.id,m]));
+    const rows=w.areas.filter(a=>a.kind==='Project'&&(!this.gridTeam||a.teams.includes(this.gridTeam))
+      &&(!this.gridProduct||this.gridProduct===(a.productId||'standalone')));
+    return rows.map(a=>{
+      const parent=a.productId?products.get(a.productId):null;
+      const archived=!!(a.archived||parent?.archived);
+      const tasks=w.tickets.filter(t=>t.areaId===a.id&&(!this.gridTeam||t.teamId===this.gridTeam));
+      const open=tasks.filter(t=>t.status!=='Done');
+      const attention=open.some(t=>t.blocker||this.waiting(t)||(t.due&&t.due<w.today))||
+        (!!open.length&&!!a.targetDate&&a.targetDate<w.today)||
+        w.deliveries.some(d=>d.areaId===a.id&&(!this.gridTeam||d.teamId===this.gridTeam)&&this.escalationReason(d,w.today));
+      const status=archived?'Archived':attention?'At risk':!tasks.length?'Planning':!open.length?'Completed':'On track';
+      const people=[...new Set([a.leadId,...tasks.map(t=>t.assignee)])].flatMap(id=>{
+        const member=id&&members.get(id);
+        return member?[{name:member.name,initials:member.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('')}]:[];
+      });
+      const team=this.gridTeam||a.teams[0];
+      return {a,team,parent:parent?.name||this.tr('Standalone'),archived,status,people,
+        done:tasks.length-open.length,total:tasks.length,percent:this.completionPercent(tasks)};
+    }).filter(r=>(this.includeArchived||!r.archived)&&[r.a.name,r.parent,r.a.description,...r.people.map(p=>p.name)]
+      .join(' ').toLowerCase().includes(q)).sort((a,b)=>a.a.name.localeCompare(b.a.name));
+  }
+  openProject(a:Area,team:string,view:string){
+    this.navigate(view);this.team=team;this.area=a.id;this.sprint='';this.entry=null;
+  }
+  startProject(dialog:HTMLDialogElement){
+    const teams=this.managedTeams;
+    const teamId=teams.find(t=>t.id===this.gridTeam)?.id||teams[0]?.id||'';
+    this.projectForm={name:'',teamId,productId:'',description:'',startDate:'',targetDate:'',leadId:'',kitId:'',template:false};
+    if(this.projectProducts.some(p=>p.id===this.gridProduct))this.projectForm.productId=this.gridProduct;
+    this.projectError.set('');
+    dialog.showModal();
+  }
+  get projectProducts(){return this.work()!.areas.filter(a=>a.kind==='Product'&&!a.archived&&a.teams.includes(this.projectForm.teamId));}
+  get projectKits(){return this.work()!.kits.filter(k=>k.teamId===this.projectForm.teamId);}
+  get invalidProjectDates(){
+    const p=this.projectForm;
+    return !!(p.startDate&&p.targetDate&&p.targetDate<p.startDate);
+  }
+  async submitProject(dialog:HTMLDialogElement){
+    const p=this.projectForm,kit=this.projectKits.find(k=>k.id===p.kitId);
+    if(!p.name.trim()||!p.teamId||this.projectSaving()||this.invalidProjectDates||(p.template&&!kit))return;
+    this.projectSaving.set(true);this.projectError.set('');
+    try{
+      const body={name:p.name.trim(),description:p.description.trim(),productId:p.productId||null,
+        startDate:p.startDate||null,targetDate:p.targetDate||null,leadId:p.leadId||null,
+        ...(p.template?{teamId:p.teamId,kitId:kit!.id,revision:kit!.revision}:{teams:[p.teamId],kind:'Project'})};
+      const r=await fetch(p.template?'/api/kits/create':'/api/areas',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Work':'1'},body:JSON.stringify(body)});
+      if(!r.ok){this.projectError.set('Check the project fields and your team access. Refresh if the template changed.');return;}
+      const created:Area=await r.json();
+      dialog.close();
+      this.projectQuery='';this.gridTeam=p.teamId;this.gridProduct='';
+      await this.refresh();
+      if(this.work()?.areas.some(a=>a.id===created.id))this.openProject(created,p.teamId,'Board');
+    }catch{this.projectError.set('Refresh Projects to check whether the project was created.');}
+    finally{this.projectSaving.set(false);}
   }
   createArea() { void this.post('areas',{name:this.name, kind:this.kind, teams:[this.team], productId:this.kind === 'Project' ? this.parent : null}); }
   async edit(t?:Ticket) {
