@@ -34,6 +34,7 @@ public static partial class WorkApi
         api.MapPost("/quarters", ReviewQuarter);
         api.MapPost("/budgets", SaveBudget);
         api.MapPost("/sheets", ChangeSheet);
+        api.MapPost("/controls", SaveControl);
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
@@ -119,6 +120,9 @@ public static partial class WorkApi
                     m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
                 logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
                     t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
+                forecasts=await db.Forecasts.Where(x=>leadIds.Contains(x.TeamId)).ToListAsync(),
+                expenses=await db.Expenses.Where(x=>leadIds.Contains(x.TeamId)).OrderByDescending(x=>x.Day).ToListAsync(),
+                reservations=await db.Reservations.Where(x=>leadIds.Contains(x.TeamId)).ToListAsync(),
                 budgets=await db.Budgets.Where(b=>leadIds.Contains(b.TeamId)).ToListAsync(),
                 charges=await db.Charges.Where(c=>leadIds.Contains(c.TeamId)).ToListAsync(),
                 sheets=await db.Sheets.Where(s=>leadIds.Contains(s.TeamId)||myIds.Contains(s.MemberId)).ToListAsync(),

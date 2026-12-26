@@ -94,6 +94,56 @@
 <label>{{tr('Reason')}}<input #reason maxlength="500"></label>
 <button (click)="sendSheet(r.m.id,r.sheet!.revision,'Return',reason.value)">{{tr('Return for changes')}}</button></section>}
 </article>}
+} @else if(view==='Project controls'){
+<header><h2>{{tr('Project controls')}} · ETB</h2>
+<select aria-label="Control project" [ngModel]="controlKey||controlAreas[0]?.key" (ngModelChange)="controlKey=$event">
+@for(v of controlAreas;track v.key){<option [value]="v.key">{{v.t.name}} · {{v.a.name}}</option>}</select></header>
+@for(c of controls;track c.key){
+<section class="panel" data-health>
+@if(c.plan){<strong>{{tr('Health score')}} {{c.score}} / 100</strong><progress max="100" [value]="c.score"></progress>}
+@else {<strong>{{tr('Baseline not set')}}</strong>}
+@for(warning of c.warnings;track warning.label){<em>{{tr(warning.label)}} @if(warning.points){−{{warning.points}}}</em>}
+</section>
+<h3>{{tr('Budget and schedule')}}</h3>
+<section class="panel"><span>{{tr('Approved labor')}} {{money(c.labor)}}</span>
+<span>{{tr('Expenses')}} {{money(c.other)}}</span><strong>{{tr('Actual cost')}} {{money(c.actual)}}</strong></section>
+@if(c.plan;as p){
+<section class="panel" data-variance>
+<span>{{tr('Baseline')}} {{money(c.baseline)}} · {{p.originalFinish}}</span>
+<span>{{tr('Current budget')}} {{money(c.current)}} · {{p.finish}}</span>
+<strong>{{tr('Budget change')}} {{money(c.current-c.baseline)}}</strong>
+<strong>{{tr('Remaining')}} {{money(c.current-c.actual)}}</strong>
+<span>{{tr('Finish change in days')}} {{c.days}}</span></section>}
+@if(c.budget;as b){
+<section><span>{{tr('Labor budget')}} {{money(b.amount)}}</span>
+<label>{{tr('Non-labor budget')}}<input #allowance type="number" min="0" step="0.01" required [value]="c.plan?.other??0"></label>
+<label>{{tr('Planned finish')}}<input #finish type="date" required [value]="c.plan?.finish||''"></label>
+<button (click)="allowance.reportValidity()&&finish.reportValidity()&&control('Plan',{amount:allowance.valueAsNumber,day:finish.value,revision:c.plan?.revision||0,budgetRevision:b.revision})">{{tr(c.plan?'Revise plan':'Set baseline')}}</button></section>}
+@else {<p>{{tr('Set a labor budget in Budgets first.')}}</p>}
+<h3>{{tr('Expenses')}}</h3>
+<section>
+<label>{{tr('Category')}}<select #category>@for(k of ['Equipment','Travel','Services','Licenses','Other'];track k){<option [value]="k">{{tr(k)}}</option>}</select></label>
+<label>{{tr('Reference')}}<input #reference maxlength="120" required></label>
+<label>{{tr('Date')}}<input type="date" #day [max]="w.today" [value]="w.today" required></label>
+<label>{{tr('Amount')}}<input type="number" #amount min="0.01" step="0.01" required></label>
+<button (click)="reference.reportValidity()&&day.reportValidity()&&amount.reportValidity()&&control('Expense',{category:category.value,reference:reference.value,day:day.value,amount:amount.valueAsNumber})">{{tr('Record expense')}}</button></section>
+@for(e of c.expenses;track e.id){
+<section class="panel"><b>{{e.reference}}</b><span>{{e.day}} · {{tr(e.category)}} · {{money(e.amount)}}</span>
+@if(e.voidReason){<em>{{tr('Voided')}} · {{e.voidReason}}</em>}
+@else {<details><summary>{{tr('Void expense')}}</summary><label>{{tr('Reason')}}<input #reason required maxlength="250"></label>
+<button (click)="reason.reportValidity()&&control('Void',{expenseId:e.id,reference:reason.value})">{{tr('Confirm void')}}</button></details>}</section>}
+<h3>{{tr('Staffing plan')}}</h3>
+<label>{{tr('Week containing')}}<input type="date" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
+<p>{{week}} – {{shift(week,6)}}</p>
+@for(s of c.staff;track s.m.id+week){
+<section class="panel" data-staff><strong>{{s.m.name}}</strong>
+<span>{{tr('All projects')}} {{hours(s.committed)}} h / {{s.cap==null?'—':hours(s.cap)+' h'}}</span>
+@if(s.free==null){<span>{{tr('Capacity unset')}}</span>}
+@else if(s.free<0){<em>{{tr('Over capacity')}} {{hours(-s.free)}} h</em>}
+@else {<span>{{tr('Available hours')}} {{hours(s.free)}}</span>}
+<label>{{tr('Project minutes')}}<input #minutesPlan type="number" min="0" max="10080" required [value]="s.own?.minutes??0"></label>
+<button (click)="minutesPlan.reportValidity()&&control('Reserve',{memberId:s.m.id,day:week,minutes:minutesPlan.valueAsNumber,revision:s.own?.revision||0})">{{tr('Allocate')}}</button></section>}
+} @empty {<p>{{tr('No matching work.')}}</p>}
 } @else if(view==='Budgets'){
 <header><h2>{{tr('Labor budgets')}} · ETB</h2>
 <select aria-label="Budget team" [(ngModel)]="costTeam" (change)="budgetDraft=null"><option value="">{{tr('All teams')}}</option>
