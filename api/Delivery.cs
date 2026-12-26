@@ -35,7 +35,7 @@ public static partial class WorkApi
 {
     static async Task<IResult> SaveDelivery(Delivery d, WorkDb db, HttpContext ctx)
     {
-        if (!Mine(ctx).Any(m=>m.TeamId==d.TeamId && Lead(m))) return Results.StatusCode(403);
+        if (!Mine(ctx).Any(m=>m.TeamId==d.TeamId && (Lead(m) || (m.Role=="Member" && m.CanDelivery)))) return Results.StatusCode(403);
         if (d.Kind is not ("Release" or "Risk" or "Issue") || string.IsNullOrWhiteSpace(d.Name) ||
             d.Name.Length>100 || d.Notes==null || d.Notes.Length>4000 ||
             d.Severity is not ("Low" or "Medium" or "High" or "Critical")) return Results.BadRequest();
@@ -61,6 +61,7 @@ public static partial class WorkApi
         var saved=d with { Id=old?.Id??Guid.NewGuid(), Name=name, Revision=d.Revision+1 };
         if(old==null)db.Deliveries.Add(saved);
         else db.Entry(old).CurrentValues.SetValues(saved);
+        Audit(db,Mine(ctx).Single(m=>m.TeamId==d.TeamId),"Delivery saved",saved.Id,saved.Kind+" · "+saved.State);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Results.Ok(saved);

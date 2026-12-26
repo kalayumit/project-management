@@ -40,16 +40,22 @@ public static partial class WorkApi
             var result = field with { Id=Guid.NewGuid(), Name=field.Name.Trim() };
             if (await db.Fields.AnyAsync(x=>x.TeamId==field.TeamId && x.Name==result.Name)) return Results.Conflict();
             db.Fields.Add(result);
+            Audit(db,Mine(ctx).Single(m=>m.TeamId==field.TeamId),"Field added",result.Id,result.Name+" · "+result.Kind);
             await db.SaveChangesAsync();
             return Results.Ok(result);
         });
         api.MapPost("/rules", async Task<IResult> (Rules r, WorkDb db, HttpContext ctx) =>
         {
             if (!Mine(ctx).Any(m=>m.TeamId==r.Id && Lead(m))) return Results.StatusCode(403);
+            await using var tx=await db.Database.BeginTransactionAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "Rules" VALUES ({r.Id},{r.UrgentBlocked},{r.HighBugs})
                 ON CONFLICT ("Id") DO UPDATE SET "UrgentBlocked"=EXCLUDED."UrgentBlocked","HighBugs"=EXCLUDED."HighBugs"
                 """);
+            Audit(db,Mine(ctx).Single(m=>m.TeamId==r.Id),"Rules changed",r.Id,
+                $"Urgent blocked {r.UrgentBlocked}, high bugs {r.HighBugs}");
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.NoContent();
         });
         api.MapPost("/views", async Task<IResult> (PersonalView v, WorkDb db, HttpContext ctx) =>

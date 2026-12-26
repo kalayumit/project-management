@@ -10,6 +10,10 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
     public DbSet<SprintClose> SprintCloses => Set<SprintClose>();
     public DbSet<Delivery> Deliveries => Set<Delivery>();
     public DbSet<CodeLink> CodeLinks => Set<CodeLink>();
+    public DbSet<Workflow> Workflows => Set<Workflow>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<Preference> Preferences => Set<Preference>();
+    public DbSet<Receipt> Receipts => Set<Receipt>();
     public DbSet<Plan> Plans => Set<Plan>();
     protected override void OnModelCreating(ModelBuilder model) =>
         model.Entity<Allocation>().HasKey(a => new { a.MemberId, a.Monday });
@@ -28,6 +32,10 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
 public record Team(Guid Id, Guid Workspace, string Name);
 public record Member(Guid Id, Guid TeamId, string Issuer, string Subject, string Name, string Role)
 {
+    public bool CanComment { get; init; } = true;
+    public bool CanLog { get; init; } = true;
+    public bool CanComplete { get; init; } = true;
+    public bool CanDelivery { get; init; }
     public bool Active { get; init; } = true;
 }
 public record Area(Guid Id, string Kind, string Name, Guid? ProductId, Guid[] Teams, bool Archived);

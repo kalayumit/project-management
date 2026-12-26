@@ -13,11 +13,18 @@ public static partial class WorkApi
         api.MapPost("/policy", async Task<IResult> (Policy policy, WorkDb db, HttpContext ctx) =>
         {
             if (!Mine(ctx).Any(m => m.TeamId == policy.Id && Lead(m))) return Results.StatusCode(403);
+            await using var tx=await db.Database.BeginTransactionAsync();
+            await LockTeam(db,policy.Id);
+            if(await db.Workflows.AnyAsync(w=>w.Id==policy.Id))return Results.Conflict();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "Policies" VALUES ({policy.Id},{policy.AllowReopen},{policy.AllowDirectApproval})
                 ON CONFLICT ("Id") DO UPDATE SET "AllowReopen" = EXCLUDED."AllowReopen",
                 "AllowDirectApproval" = EXCLUDED."AllowDirectApproval"
                 """);
+            Audit(db,Mine(ctx).Single(m=>m.TeamId==policy.Id),"Policy changed",policy.Id,
+                $"Reopen {policy.AllowReopen}, direct approval {policy.AllowDirectApproval}");
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.NoContent();
         });
         api.MapPost("/alerts/{id:guid}/read", async Task<IResult> (Guid id, WorkDb db, HttpContext ctx) =>
@@ -52,7 +59,7 @@ public static partial class WorkApi
     {
         var actor = await Access(id, db, ctx);
         if (actor == null) return Results.NotFound();
-        if (actor.Role == "Viewer") return Results.StatusCode(403);
+        if (actor.Role == "Viewer" || !actor.CanComment) return Results.StatusCode(403);
         if (note.Id == Guid.Empty || string.IsNullOrWhiteSpace(note.Body) || note.Body.Length > 4000
             || note.Data?.Length > 2097152 || (note.Data == null) != (note.Filename == null)
             || (note.Filename != null && (string.IsNullOrWhiteSpace(note.Filename) || note.Filename.Length > 128

@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 interface Team { id:string; name:string; workspace:string }
-interface Person { active:boolean; id:string; teamId:string; name:string; role:string }
+interface Person { canComment:boolean; canLog:boolean; canComplete:boolean; canDelivery:boolean; active:boolean; id:string; teamId:string; name:string; role:string }
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Delivery {
@@ -26,6 +26,9 @@ interface Ticket {
 }
 interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
 interface Work {
+  mailReady:boolean;
+  preferences:{id:string;assignment:boolean;mention:boolean;reminder:boolean;days:number}[];
+  workflows:{id:string;edges:string[];reasons:string[];revision:number}[];
   deliveries:Delivery[];
   fields:{id:string;teamId:string;name:string;kind:string}[];
   rules:{id:string;urgentBlocked:boolean;highBugs:boolean}[];
@@ -75,9 +78,14 @@ class WorkApp {
   ticket(id:string) { return this.work()?.tickets.find(t=>t.id===id); }
   get options() {
     const s = this.draft?.id ? this.ticket(this.draft.id)?.status : 'Backlog';
+    if(!this.draft?.id && this.flow)return this.transitions('Backlog').filter(x=>x==='Backlog'||(x==='To Do'&&!this.requiresReason('Backlog',x)));
     return s ? this.transitions(s) : [];
   }
   transitions(s:string){
+    const choices=this.flow?[s,...this.stages.filter(to=>this.flow?.edges.includes(s+'>'+to))]:this.defaults(s);
+    return choices.filter(x=>x!=='Done'||s==='Done'||this.me?.canComplete);
+  }
+  defaults(s:string){
     const next:Record<string,string[]> = {
       'Backlog':['To Do'], 'To Do':['Backlog','In Progress'], 'In Progress':['In Review'],
       'In Review':['In Progress','Testing',...(this.policy?.allowDirectApproval ? ['Done'] : [])],
@@ -86,8 +94,7 @@ class WorkApp {
     return s ? [s,...next[s]] : [];
   }
   get needsReason() {
-    return this.draft?.status==='In Progress' && !!this.draft.id &&
-      ['In Review','Testing','Done'].includes(this.ticket(this.draft.id)?.status || '');
+    return !!this.draft?.id && this.requiresReason(this.ticket(this.draft.id)?.status||'',this.draft.status);
   }
   async send() {
     const d = this.draft, file = this.file;
@@ -172,7 +179,7 @@ class WorkApp {
   }
   get recipients(){return this.people.filter(m=>m.active);}
   get tabs(){
-    const tabs=['Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox'];
+    const tabs=['Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications'];
     if(this.adminTeams.length) tabs.push('Administration');
     return tabs;
   }
@@ -251,10 +258,10 @@ class WorkApp {
     if(!t || !this.canMove(t) || t.status===stage)return;
     if(!allowed){this.message.set('This move is outside the team workflow.');return;}
     if(!t.assignee || (stage==='Done' && t.blocker) ||
-       (stage==='In Progress' && t.status!=='To Do')){
+       this.requiresReason(t.status,stage)){
       void this.edit(t);
       if(this.draft)this.draft.status=stage;
-      this.message.set(!t.assignee?'Choose an owner first.':t.blocker && stage==='Done'?'Resolve the blocker first.':'Enter a reason for returning this task.');
+      this.message.set(!t.assignee?'Choose an owner first.':t.blocker && stage==='Done'?'Resolve the blocker first.':'Enter the required transition reason.');
       return;
     }
     await this.post('tickets',{...t,status:stage,reason:null});
@@ -428,12 +435,47 @@ class WorkApp {
   }
   navigate(tab:string){
     this.view=tab;this.draft=null;this.entry=null;this.message.set('');
+    if(tab==='Workflow')this.loadFlow();
+    this.audit.set([]);
     if(tab==='Sprints')void this.loadTrend();
   }
   async loadCode(id:string){
     const r=await fetch('/api/tickets/'+id+'/code');
     if(r.ok && this.draft?.id===id)this.code.set(await r.json());
   }
+  audit=signal<{id:string;actor:string;target:string;action:string;at:string;detail:string}[]>([]);
+  edges:string[]=[]; reasons:string[]=[]; revision=0;
+  get me(){return this.people.find(m=>this.work()?.mine.includes(m.id));}
+  get deliveryAccess(){return this.lead || (this.role==='Member' && this.me?.canDelivery);}
+  get flow(){return this.work()?.workflows.find(x=>x.id===this.team);}
+  get pref(){return this.work()?.preferences.find(p=>p.id===this.me?.id);}
+  requiresReason(from:string,to:string){
+    if(this.flow)return this.flow.reasons.includes(from+'>'+to);
+    return to==='In Progress' && ['In Review','Testing','Done'].includes(from);
+  }
+  loadFlow(){
+    this.revision=this.flow?.revision??0;
+    this.edges=this.flow?[...this.flow.edges]:this.stages.flatMap(s=>this.defaults(s).filter(t=>t!==s).map(t=>s+'>'+t));
+    this.reasons=this.flow?[...this.flow.reasons]:this.edges.filter(e=>e.endsWith('>In Progress')&&!e.startsWith('To Do>'));
+  }
+  choose(key:string,mode:string){
+    this.edges=this.edges.filter(x=>x!==key);this.reasons=this.reasons.filter(x=>x!==key);
+    if(mode!=='Off')this.edges.push(key);
+    if(mode==='Reason')this.reasons.push(key);
+  }
+  async publish(){
+    const id=this.team;
+    await this.post('workflow',{id,edges:this.edges,reasons:this.reasons,revision:this.revision});
+    if(id===this.team&&!this.message()){this.loadFlow();this.message.set('Workflow published.');}
+  }
+  async readAudit(){
+    const id=this.managed?.id;
+    this.audit.set([]);
+    if(!id)return;
+    const r=await fetch('/api/audit/'+id);
+    if(r.ok && this.managed?.id===id)this.audit.set(await r.json());
+  }
+  adminLabel(id:string){return this.work()?.members.find(m=>m.id===id)?.name??id;}
   constructor() {
     this.hub.on('InboxChanged',()=>void this.refresh(true));
     this.hub.onreconnecting(()=>this.live.set(false));
@@ -472,10 +514,11 @@ class WorkApp {
   async post(path:string, body:unknown) {
     try {
       const r = await fetch('/api/'+path, {method:'POST', headers:{'X-Work':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
-      if (!r.ok && r.status===400 && path==='tickets'){
+      if (!r.ok && r.status===400 && (path==='tickets'||path==='workflow')){
         this.message.set((await r.json().catch(()=>null))?.toString() || 'Check required fields and workflow rules.');return;
       }
       if (!r.ok) { this.message.set(r.status === 409 ? 'Work changed or was archived. Reload before editing.' : 'Unable to save. Check access and required fields.'); return; }
+      if(path==='preferences'){await this.refresh();this.message.set('Email preferences saved.');return;}
       if (path === 'logout') { location.reload(); return; }
       if (path==='plans') {const p:Plan=await r.json();this.planName='';if(p.kind==='Sprint')this.sprint=p.id;}
       if (path === 'areas') { this.area = (await r.json()).id; this.name = ''; }
