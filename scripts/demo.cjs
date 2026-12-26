@@ -71,6 +71,16 @@ const assert=require('node:assert/strict');
     await page.goto('/');
     await page.locator('.persona').filter({hasText:'Admin'}).click();
     await page.getByText('Workspace overview').waitFor();
+    await page.locator('.focus-panel h3').filter({hasText:'Assign an owner'}).waitFor();
+    await page.getByLabel('Jump to page').selectOption('My Tasks');
+    await page.locator('.slices').waitFor();
+    for(const filter of ['Open','Overdue','Blocked','Done','All assignments']){
+      const chip=page.locator('.slices button').filter({hasText:filter});
+      await chip.click();
+      await page.locator('.slices [aria-pressed=true]').filter({hasText:filter}).waitFor();
+      assert.equal(await page.locator('.content .row').count(),Number(await chip.locator('b').innerText()));
+    }
+    await page.getByLabel('Jump to page').selectOption('Dashboard');
     const tab=name=>page.getByRole('button',{name,exact:true}).click();
     await tab('Objectives');
     await page.getByLabel('Objective team').selectOption(memberTeam);

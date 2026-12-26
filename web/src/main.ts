@@ -111,6 +111,32 @@ class WorkApp {
   file:File|null = null;
   noteId = ''; sending = signal(false);
   get policy() { return this.work()?.policies.find(p=>p.id===this.team); }
+  taskSlice='All assignments';
+  readonly slices=['All assignments','Open','Overdue','Blocked','Done'];
+  matchesSlice(t:Ticket,key:string){
+    if(key==='All assignments')return true;
+    if(t.status==='Done')return key==='Done';
+    if(key==='Overdue')return !!t.due && t.due<(this.work()?.today??'');
+    return key==='Blocked'?!!t.blocker:key==='Open';
+  }
+  sliceCount(items:Ticket[],key:string){
+    return items.filter(t=>this.matchesSlice(t,key)).length;
+  }
+  get focusGroups(){
+    const w=this.work();
+    if(!w)return [];
+    const mine=new Set(w.mine);
+    const roles=new Map(w.members.filter(m=>m.active&&mine.has(m.id)).map(m=>[m.teamId,m.role]));
+    return [
+      {role:'Admin',title:'Assign an owner',test:(t:Ticket)=>!t.assignee},
+      {role:'Lead',title:'Resolve blockers',test:(t:Ticket)=>!!t.blocker},
+      {role:'Member',title:'Your next tasks',test:(t:Ticket)=>!!t.assignee&&mine.has(t.assignee)},
+      {role:'Viewer',title:'Upcoming deadlines',test:(t:Ticket)=>!!t.due&&t.due>=w.today}
+    ].filter(g=>[...roles.values()].includes(g.role)).map(g=>({
+      ...g,items:w.tickets.filter(t=>roles.get(t.teamId)===g.role&&t.status!=='Done'&&g.test(t))
+        .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))
+    }));
+  }
   get personal() {
     const w = this.work();
     return w?.tickets.filter(t => t.assignee && w.mine.includes(t.assignee)

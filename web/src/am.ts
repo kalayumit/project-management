@@ -513,5 +513,13 @@ export const am:Record<string,string> = {
   "Bullet": "ነጥብ",
   "Code": "ኮድ",
   "Format and preview": "ቅርጸቱን አሳይ",
-  "Remove attachment": "አባሪውን አስወግድ"
+  "Remove attachment": "አባሪውን አስወግድ",
+  "Jump to page": "ወደ ገጽ ይሂዱ",
+  "All assignments": "ሁሉም ሥራዎች",
+  "Assignment filters": "የሥራ ማጣሪያዎች",
+  "Assign an owner": "ኃላፊ ይመድቡ",
+  "Your next tasks": "ቀጣይ ሥራዎችዎ",
+  "Resolve blockers": "እንቅፋቶችን ያስወግዱ",
+  "Upcoming deadlines": "የሚቀርቡ የማጠናቀቂያ ቀናት",
+  "Nothing pending in this queue.": "በዚህ ዝርዝር ውስጥ የሚጠብቅ ሥራ የለም።"
 };
