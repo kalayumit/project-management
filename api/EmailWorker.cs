@@ -22,6 +22,34 @@ public sealed class EmailWorker(IServiceScopeFactory scopes,IConfiguration confi
         var db=scope.ServiceProvider.GetRequiredService<WorkDb>();
         var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
             DateTime.UtcNow,config["WorkspaceZone"]??"Africa/Addis_Ababa"));
+        var subscriptions=await (from s in db.BriefSubscriptions join m in db.Members on s.Id equals m.Id
+            where s.Enabled&&m.Active&&(m.Role=="Admin"||m.Role=="Lead")
+            select new {s,m.TeamId}).AsNoTracking().ToListAsync(stop);
+        foreach(var user in subscriptions){
+            var brief=await db.WeeklyBriefs.Where(b=>b.TeamId==user.TeamId)
+                .OrderByDescending(b=>b.Monday).FirstOrDefaultAsync(stop);
+            if(brief==null)continue;
+            var key=$"weekly:{user.s.Id:N}:{brief.Id:N}";
+            if(await db.Receipts.AnyAsync(r=>r.Id==key,stop))continue;
+            await using var tx=await db.Database.BeginTransactionAsync(stop);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({key}))",stop);
+            if(await db.Receipts.AnyAsync(r=>r.Id==key,stop)||
+                !await db.BriefSubscriptions.AnyAsync(s=>s.Id==user.s.Id&&s.Enabled&&s.Email==user.s.Email,stop)||
+                !await db.Members.AnyAsync(m=>m.Id==user.s.Id&&m.Active&&m.TeamId==user.TeamId&&
+                    (m.Role=="Lead"||m.Role=="Admin"),stop))continue;
+            var name=await db.Teams.Where(t=>t.Id==user.TeamId).Select(t=>t.Name).SingleAsync(stop);
+            var body=$"""
+                {name} · {brief.Monday:yyyy-MM-dd} – {brief.Monday.AddDays(6):yyyy-MM-dd}
+                First completions {brief.Completed} · Logged hours {brief.Logged/60m:0.##}
+                Snapshot {brief.Generated:u}
+                Open {brief.Open} · Overdue {brief.Overdue} · Risks {brief.Risks}
+                Pending expenses {brief.Pending} · Staffing conflicts {brief.Conflicts}
+                Cumulative approved costs ETB {brief.Labor+brief.Other:0.00}
+                {config["Mail:AppUrl"]}
+                """;
+            await Deliver(db,user.s.Email,key,"Weekly executive report",body,stop);
+            await tx.CommitAsync(stop);
+        }
         var users=await (from p in db.Preferences join m in db.Members on p.Id equals m.Id
                          where m.Active && p.Email!=null select new {p,m.TeamId}).ToListAsync(stop);
         foreach(var user in users)
@@ -48,6 +76,11 @@ public sealed class EmailWorker(IServiceScopeFactory scopes,IConfiguration confi
         if(await db.Receipts.AnyAsync(r=>r.Id==key,stop) ||
             !await db.Members.AnyAsync(m=>m.Id==p.Id && m.Active,stop) ||
             !await db.Preferences.AnyAsync(x=>x.Id==p.Id && x.Since==p.Since && x.Email==p.Email,stop))return;
+        await Deliver(db,p.Email!,key,kind,"Open Project Management to review your tasks and inbox. "+config["Mail:AppUrl"],stop);
+    }
+
+    async Task Deliver(WorkDb db,string address,string key,string kind,string body,CancellationToken stop)
+    {
         using var client=new SmtpClient(config["Mail:Host"]!,config.GetValue("Mail:Port",587)){
             EnableSsl=!env.IsEnvironment("IntegrationTest")
         };
@@ -55,9 +88,7 @@ public sealed class EmailWorker(IServiceScopeFactory scopes,IConfiguration confi
             client.Credentials=new NetworkCredential(config["Mail:User"],config["Mail:Password"]);
         try
         {
-            using var message=new MailMessage(config["Mail:From"]!,p.Email!,
-                "Project Management · "+kind,
-                "Open Project Management to review your tasks and inbox. "+config["Mail:AppUrl"]);
+            using var message=new MailMessage(config["Mail:From"]!,address,"Project Management · "+kind,body);
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(TimeSpan.FromSeconds(20));
             await client.SendMailAsync(message,timeout.Token);
