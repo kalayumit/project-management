@@ -18,7 +18,7 @@
 <details data-reminders><summary>{{tr('My deadlines')}} · {{due.length}} · {{tr('Days ahead')}} {{panels.days}}</summary>
 @for(t of due;track t.id){
 <button class="attention" (click)="edit(t)"><b>{{t.title}}</b>
-<small>{{label(t)}} · <span [class.late]="t.due!<w.today">{{tr(t.due!<w.today?'Overdue':t.due===w.today?'Due today':'Upcoming')}} · {{t.due}}</span></small></button>
+<small>{{label(t)}} · <span [class.late]="matchesSlice(t,'Overdue')">{{tr(matchesSlice(t,'Overdue')?'Overdue':t.due===w.today?'Due today':'Upcoming')}} · {{t.due}}</span></small></button>
 } @empty {<p>{{tr('No deadlines in this window.')}}</p>}</details>
 </ng-template>
 <header class="route">
