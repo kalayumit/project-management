@@ -15,7 +15,7 @@
 <div class="content">
 <header class="route">
 <div>{{profile?.name||tr('Workspace')}}　/　<strong>{{tr(view)}}</strong></div>
-<select #jump [attr.aria-label]="tr('Jump to page')" (change)="navigate(jump.value);jump.selectedIndex=0">
+<select #pagePicker [attr.aria-label]="tr('Jump to page')" (change)="navigate(pagePicker.value);pagePicker.selectedIndex=0">
 <option disabled selected>{{tr('Jump to page')}}</option>
 @for(group of groups;track group.title){
 <optgroup [label]="tr(group.title)">@for(tab of group.items;track tab){<option [value]="tab">{{tr(tab)}}</option>}</optgroup>}

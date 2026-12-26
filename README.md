@@ -8,6 +8,8 @@ Run `docker compose -f compose.demo.yaml up --build -d` from the repository root
 
 ## Implementation plan for the internal pilot
 
+[First session for administrators, leads, contributors and viewers](docs/onboarding.md)
+
 [Run the development environment and review architecture decisions](docs/foundation.md)
 
 [Team workspace setup and integration tests](docs/pilot.md)
