@@ -133,7 +133,7 @@
 @else {<details><summary>{{tr('Void expense')}}</summary><label>{{tr('Reason')}}<input #reason required maxlength="250"></label>
 <button (click)="reason.reportValidity()&&control('Void',{expenseId:e.id,reference:reason.value})">{{tr('Confirm void')}}</button></details>}</section>}
 <h3>{{tr('Staffing plan')}}</h3>
-<label>{{tr('Week containing')}}<input type="date" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
+<label>{{tr('Week containing')}}<input data-staff-week type="date" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
 <p>{{week}} – {{shift(week,6)}}</p>
 @for(s of c.staff;track s.m.id+week){
 <section class="panel" data-staff><strong>{{s.m.name}}</strong>
