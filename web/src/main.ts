@@ -523,13 +523,89 @@ class WorkApp {
   }
   query=''; byTeam=''; byArea=''; byOwner=''; byStage=''; byPriority=''; from=''; through=''; blockedOnly=false;
   month=''; week=''; logDay=''; minutes:number|null=null; logId='';
+  searchKind='';
+  deadlineMode='';
+  bulkIds=new Map<string,number>();
+  bulkOwner='';
+  bulkPriority='';
+  bulkRunning=false;
+  bulkResult=signal('');
+  get bulkAllowed(){return this.managedTeams.some(t=>t.id===this.byTeam);}
+  get candidates(){
+    if(!this.bulkAllowed)return [];
+    const areas=this.work()!.areas;
+    return this.matches.filter(t=>t.id&&t.status!=='Done'&&
+      !areas.some(a=>a.archived&&(a.id===t.areaId||a.id===areas.find(x=>x.id===t.areaId)?.productId)));
+  }
+  get picked(){
+    return this.candidates.filter(t=>this.bulkIds.get(t.id!)===t.revision);
+  }
+  resetBatch(){
+    this.bulkIds.clear();
+    this.bulkOwner=this.bulkPriority='';
+    this.bulkResult.set('');
+  }
+  togglePick(t:Ticket,on:boolean){
+    if(on)this.bulkIds.set(t.id!,t.revision);
+    else this.bulkIds.delete(t.id!);
+  }
+  get projection(){
+    const c=this.capacity.find(row=>row.m.id===this.bulkOwner);
+    if(!c)return null;
+    const end=this.shift(this.week,6);
+    const added=this.picked.filter(t=>t.assignee!==c.m.id&&t.due&&t.due>=this.week&&t.due<=end)
+      .reduce((sum,t)=>sum+Math.max(0,(t.estimateMinutes??0)-this.spent(t)),0);
+    return {load:c.load+added,limit:c.limit};
+  }
+  get teamBalance(){
+    const rows=this.capacity;
+    return (this.work()?.teams??[]).filter(team=>!this.byTeam||team.id===this.byTeam).map(team=>{
+      const group=rows.filter(c=>c.m.teamId===team.id);
+      return {team,spare:group.reduce((s,c)=>s+Math.max(0,(c.limit??0)-c.load),0),
+        excess:group.reduce((s,c)=>s+Math.max(0,c.load-(c.limit??c.load)),0),
+        unset:group.filter(c=>c.limit===undefined).length};
+    });
+  }
+  balanceTeam(id:string){
+    this.clearSearch();
+    this.byTeam=id;
+    this.from=this.week;
+    this.through=this.shift(this.week,6);
+    this.deadlineMode='Open';
+    this.navigate('Search');
+  }
+  async applyBatch(){
+    const tasks=this.picked, owner=this.bulkOwner, priority=this.bulkPriority;
+    if(this.bulkRunning||!tasks.length||tasks.length!==this.bulkIds.size||(!owner&&!priority)||
+       (owner&&!this.capacity.some(c=>c.m.id===owner)))return;
+    if(!confirm(this.tr('Apply changes to selected tasks?')+' '+tasks.length))return;
+    this.bulkRunning=true;
+    const failed:string[]=[];
+    try{
+      for(const t of tasks){
+        try{
+          const r=await fetch('/api/tickets',{method:'POST',headers:{'X-Work':'1','Content-Type':'application/json'},
+            body:JSON.stringify({...t,assignee:owner||t.assignee,priority:priority||t.priority})});
+          if(!r.ok)failed.push(t.title+' ('+r.status+')');
+        }catch{failed.push(t.title+' (?)');}
+      }
+      this.resetBatch();
+      await this.refresh();
+      if(this.bulkAllowed&&this.byTeam===tasks[0].teamId)
+        this.bulkResult.set(this.tr('Saved')+' '+(tasks.length-failed.length)+' / '+tasks.length+
+          (failed.length?' · '+this.tr('Review before retrying')+' '+failed.join(', '):''));
+    }finally{this.bulkRunning=false;}
+  }
   get matches(){
     const w=this.work(), words=this.query.toLowerCase().trim().split(/\s+/);
     return w?.tickets.filter(t=>{
       const a=w.areas.find(x=>x.id===t.areaId);
       const text=[t.title,t.description,t.id,t.kind,t.blocker,...Object.values(JSON.parse(t.extras||"{}")),this.label(t),
         w.areas.find(x=>x.id===a?.productId)?.name,w.members.find(m=>m.id===t.assignee)?.name].join(' ').toLowerCase();
-      return words.every(word=>text.includes(word)) && (!this.byTeam||t.teamId===this.byTeam)
+      return (!this.searchKind||t.kind===this.searchKind)
+        && (!this.deadlineMode||(t.status!=='Done'&&(this.deadlineMode==='Open'||
+          (this.deadlineMode==='Undated'?!t.due:this.deadlineMode==='Overdue'?t.due&&t.due<w!.today:t.due===w!.today))))
+        && words.every(word=>text.includes(word)) && (!this.byTeam||t.teamId===this.byTeam)
         && (!this.byArea||t.areaId===this.byArea||a?.productId===this.byArea)
         && (!this.byOwner||(t.assignee??'none')===this.byOwner) && (!this.byStage||t.status===this.byStage)
         && (!this.byPriority||t.priority===this.byPriority) && (!this.blockedOnly||t.blocker)
@@ -537,6 +613,8 @@ class WorkApp {
     }).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))??[];
   }
   clearSearch(){
+    this.resetBatch();
+    this.searchKind=this.deadlineMode='';
     this.query=this.byTeam=this.byArea=this.byOwner=this.byStage=this.byPriority=this.from=this.through='';
     this.blockedOnly=false;
   }
@@ -609,10 +687,13 @@ class WorkApp {
   saveView(){
     const {query,byTeam,byArea,byOwner,byStage,byPriority,from,through,blockedOnly,month,view}=this;
     void this.post('views',{name:this.viewName.trim(),filters:JSON.stringify({
-      query,byTeam,byArea,byOwner,byStage,byPriority,from,through,blockedOnly,month,view})});
+      query,byTeam,byArea,byOwner,byStage,byPriority,from,through,blockedOnly,month,view,searchKind:this.searchKind,deadlineMode:this.deadlineMode})});
   }
   restoreView(filters:string){
     const x=JSON.parse(filters);
+    this.resetBatch();
+    this.searchKind=['Task','Bug'].includes(x.searchKind)?x.searchKind:'';
+    this.deadlineMode=['Open','Overdue','Due today','Undated'].includes(x.deadlineMode)?x.deadlineMode:'';
     for(const key of ['query','byTeam','byArea','byOwner','byStage','byPriority','from','through'] as const)
       this[key]=typeof x[key]==='string'?x[key]:'';
     this.blockedOnly=x.blockedOnly===true;
@@ -1138,6 +1219,7 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
+    this.resetBatch();
     if(tab==='Templates'&&!this.lead&&this.managedTeams.length){
       this.team=this.managedTeams[0].id;this.sprint='';this.reset();
     }
