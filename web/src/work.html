@@ -13,6 +13,22 @@
 <button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[tab]"/></svg>{{tr(tab)}}@if(tab==='Inbox'&&(w.alerts.length+dueNotices.length+escalations.length)){<span class="count">{{w.alerts.length+dueNotices.length+escalations.length}}</span>}</button>}}
 <button (click)="draft=null;refresh()">{{tr('Refresh')}}</button></nav>
 <div class="content">
+<ng-template #sharedBoard><section class="board-tools">
+<label>{{tr('Find a card')}}<input type="search" [(ngModel)]="boardQuery" [placeholder]="tr('Title, ID or owner')"></label>
+<label>{{tr('Show cards')}}<select [(ngModel)]="boardFilter">
+@for(key of ['All cards','Open','Overdue','Blocked','Done'];track key){<option [value]="key">{{tr(key)}}</option>}
+</select></label>
+<output>{{boardItems.length}} / {{tickets.length}}</output>
+<button (click)="boardQuery='';boardFilter='All cards'">{{tr('Reset board filters')}}</button>
+</section>
+<div class="board" (dragover)="scrollBoard($event)">
+@for(stage of stages;track stage){
+<div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{tr(stage)}} · {{column(stage).length}}</strong>
+@for(t of column(stage);track t.id){
+<button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{tr(t.kind)}} <span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span></small>
+<b>{{t.title}}</b><small>{{person(t.assignee)}} · <span [class.late]="matchesSlice(t,'Overdue')">{{t.due||tr('Undated')}}</span></small>
+@if(t.blocker){<em>{{tr('Blocked')}} · {{t.blocker}}</em>}</button>}
+</div>}</div></ng-template>
 <ng-template #deadlineList>
 @let due=reminders;
 <details data-reminders><summary>{{tr('My deadlines')}} · {{due.length}} · {{tr('Days ahead')}} {{panels.days}}</summary>
@@ -30,6 +46,68 @@
 </select></header>
 @if(!draft && message()){<p role="status">{{tr(message())}}</p>}
 @if(view==='Projects'){
+@if(detailProject;as project){
+<div data-project-space>
+<header><button (click)="detailsId='';feed.set(null)">← {{tr('Projects')}}</button>
+@if(lead&&!archived&&project.teams.length===1){<nav>
+<button data-edit-project (click)="editProjectInfo(project,projectDialog)">{{tr('Edit project')}}</button>
+<button data-archive-project (click)="archiveProject(project)">{{tr('Archive')}}</button></nav>}</header>
+<article class="project-banner">
+<small>{{project.productId?areaName(project.productId):tr('Standalone')}} · {{teamNameFor(team)}} @if(archived){ · {{tr('Archived')}}}</small>
+<h2>{{project.name}}</h2>
+@if(project.description){<p>{{project.description}}</p>}
+<header><span>{{tr('Project lead')}} · {{deliveryOwner(project.leadId||null)}}</span>
+<span>{{project.startDate||tr('Undated')}} – {{project.targetDate||tr('Undated')}}</span></header>
+</article>
+<nav class="project-tabs">@for(tabName of ['Overview','Tasks','Board','Timeline','Milestones','Files','Team'];track tabName){
+<button [attr.data-panel]="tabName" [attr.aria-pressed]="projectTab===tabName" (click)="projectTab=tabName">{{tr(tabName)}}</button>}
+</nav>
+@if((projectTab==='Tasks'||projectTab==='Board')&&lead&&!archived){
+<button class="primary" (click)="edit()">+ {{tr('New task')}}</button>}
+@switch(projectTab){
+@case('Overview'){
+<div class="overview">
+<div><h3>{{tr('Completed')}} · {{completed(tickets)}} / {{tickets.length}} · {{completionPercent(tickets)}}%</h3>
+<progress [value]="completed(tickets)" [max]="tickets.length||1" [attr.aria-label]="tr('Completed')"></progress>
+@for(stage of stages;track stage){<div class="stage"><span>{{tr(stage)}}</span><b>{{projectStage(stage)}}</b></div>
+<progress [value]="projectStage(stage)" [max]="tickets.length||1" [attr.aria-label]="stage"></progress>}
+</div>
+<div><h3>{{tr('Recent task activity')}}</h3>
+@if(feed();as result){
+@for(event of result.activity;track event.id){@if(ticket(event.ticketId);as t){
+<button class="attention" data-change-entry (click)="edit(t)"><b>{{event.title}}</b>
+<small>{{person(event.actor)}} · {{tr('Revision')}} {{event.revision}} · {{event.at.slice(0,16).replace('T',' ')}} UTC</small></button>}}
+@empty {<small>{{tr('No task changes yet.')}}</small>}
+} @else {<small>{{tr(feedFailed()?'Could not load project details.':'Loading…')}}</small>}
+</div></div>}
+@case('Tasks'){
+@for(t of tickets;track t.id){<button class="row" (click)="edit(t)"><b>{{t.title}}</b><span>{{person(t.assignee)}}</span><span>{{tr(t.status)}}</span><span>{{t.due||tr('Undated')}}</span></button>}
+@empty {<p>{{tr('No tasks yet.')}}</p>}}
+@case('Board'){<ng-container [ngTemplateOutlet]="sharedBoard"></ng-container>}
+@case('Timeline'){
+@for(b of scheduleRows;track b.t.id){<button class="bar" (click)="edit(b.t)"><span>{{b.t.title}}<small>{{b.t.startDate||b.t.due}} – {{b.t.due}}</small></span>
+<span class="track"><i [style.left.%]="b.left" [style.width.%]="b.width" [class.finished]="b.t.status==='Done'"></i></span></button>}
+@empty {<p>{{tr('No scheduled tasks.')}}</p>}
+@for(t of tickets;track t.id){@if(!t.due){<button class="attention" (click)="edit(t)">{{t.title}} · {{tr('Undated')}}</button>}}}
+@case('Milestones'){
+@for(x of projectMilestones;track x.p.id){<article><h3>{{x.p.name}} · {{x.p.end}}</h3>
+<p>{{tr('Completed')}} {{completed(x.items)}} / {{x.items.length}}</p>
+@for(t of x.items;track t.id){<button class="attention" (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>}</article>}
+@empty {<p>{{tr('No milestones linked to project tasks.')}}</p>}}
+@case('Files'){
+<button (click)="openProject(project,team,'Knowledge')">{{tr('Knowledge')}}</button>
+@for(p of projectPages;track p.pageId){<article><a [href]="'/api/page-files/'+p.assetId" download>{{p.filename}}</a> · {{p.title}}</article>}
+@if(feed();as result){
+@for(file of result.files;track file.id){<article><a [href]="'/api/files/'+file.id" download>{{file.filename}}</a> · {{file.title}}</article>}
+@if(!projectPages.length&&!result.files.length){<p>{{tr('No project files yet.')}}</p>}
+} @else {<small>{{tr(feedFailed()?'Could not load project details.':'Loading…')}}</small>}}
+@case('Team'){
+@if(lead&&!archived&&project.teams.length===1){<button (click)="editProjectInfo(project,projectDialog)">{{tr('Manage contributors')}}</button>}
+@for(row of projectPeople;track row.m.id){<article><b>{{row.m.name}}</b> · {{tr(row.m.id===project.leadId?'Project lead':project.contributors?.includes(row.m.id)?'Contributor':'Assignee')}} · {{tr('Open')}} {{row.open}}</article>}
+@empty {<p>{{tr('No contributors yet.')}}</p>}}
+}
+</div>
+} @else {
 @let projects=projectRows;
 <header><h2>{{tr('Projects')}} <span class="role-pill">{{projects.length}}</span></h2>
 @if(managedTeams.length){<button class="primary" data-new-project (click)="startProject(projectDialog)"><span aria-hidden="true">+</span> {{tr('New project')}}</button>}</header>
@@ -53,7 +131,7 @@
 <b>{{teamNameFor(teamId)}}</b>
 @for(dest of ['Board','List','Delivery'];track dest){<button (click)="openProject(r.a,teamId,dest)">{{tr(dest)}}</button>}}
 </nav></details></header>
-<div><button class="project-title" (click)="openProject(r.a,r.team,'Board')">{{r.a.name}}</button>
+<div><button class="project-title" (click)="showProject(r.a,r.team)">{{r.a.name}}</button>
 <small>{{r.parent}} · {{teamNameFor(r.team)}}</small>
 @if(r.a.leadId){<small>{{tr('Project lead')}} · {{deliveryOwner(r.a.leadId)}}</small>}
 @if(r.a.description){<small class="project-desc" [title]="r.a.description">{{r.a.description}}</small>}</div>
@@ -66,20 +144,21 @@
 </article>
 } @empty {<p>{{tr('No projects match this view.')}}</p>}
 </div>
+}
 <dialog #projectDialog class="project-dialog" aria-labelledby="project-heading" (cancel)="projectSaving() && $event.preventDefault()">
 @let pf=projectForm;
 <form (ngSubmit)="submitProject(projectDialog)">
-<header><h2 id="project-heading">{{tr('Create project')}}</h2><button type="button" [disabled]="projectSaving()" [attr.aria-label]="tr('Close')" (click)="projectDialog.close()">×</button></header>
+<header><h2 id="project-heading">{{tr(editingProject?'Edit project':'Create project')}}</h2><button type="button" [disabled]="projectSaving()" [attr.aria-label]="tr('Close')" (click)="projectDialog.close()">×</button></header>
 <fieldset [disabled]="projectSaving()">
-<div class="project-pair">
+@if(!editingProject){<div class="project-pair">
 <button type="button" [attr.aria-pressed]="!pf.template" (click)="pf.template=false">{{tr('Start from scratch')}}</button>
-<button type="button" [attr.aria-pressed]="pf.template" (click)="pf.template=true">{{tr('Use template')}}</button></div>
+<button type="button" [attr.aria-pressed]="pf.template" (click)="pf.template=true">{{tr('Use template')}}</button></div>}
 <label>{{tr('Project name')}} *<input autofocus required name="name" maxlength="160" [(ngModel)]="pf.name"></label>
 <div class="project-pair">
-<label>{{tr('Parent product')}}<select name="parent" [(ngModel)]="pf.productId">
+<label>{{tr('Parent product')}}<select [disabled]="!!editingProject" name="parent" [(ngModel)]="pf.productId">
 <option value="">{{tr('Standalone')}}</option>
 @for(a of projectProducts;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
-<label>{{tr('Team')}} *<select name="team" required [(ngModel)]="pf.teamId" (ngModelChange)="pf.productId='';pf.leadId='';pf.kitId=''">
+<label>{{tr('Team')}} *<select [disabled]="!!editingProject" name="team" required [(ngModel)]="pf.teamId" (ngModelChange)="pf.productId='';pf.leadId='';pf.kitId=''">
 @for(t of managedTeams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 </div>
 @if(pf.template){<label>{{tr('Project template')}} *<select name="kit" required [(ngModel)]="pf.kitId">
@@ -94,9 +173,12 @@
 @if(invalidProjectDates){<p role="alert">{{tr('Target date cannot precede the start date.')}}</p>}
 <label>{{tr('Project lead')}}<select name="lead" [(ngModel)]="pf.leadId"><option value="">{{tr('Unassigned')}}</option>
 @for(p of w.members;track p.id){@if(p.active&&p.role!=='Viewer'&&p.teamId===pf.teamId){<option [value]="p.id">{{p.name}}</option>}}</select></label>
+@if(editingProject){
+<h3>{{tr('Contributors')}}</h3><small>{{tr('Roster changes do not change team access or task assignments.')}}</small>
+@for(member of people;track member.id){@if(member.active){<label class="check"><input type="checkbox" [attr.data-contributor]="member.id" [checked]="roster.includes(member.id)" (change)="toggleContributor(member.id,$any($event.target).checked)">{{member.name}}</label>}}}
 @if(projectError()){<p role="alert">{{tr(projectError())}}</p>}
 <footer><button type="button" (click)="projectDialog.close()">{{tr('Cancel')}}</button>
-<button type="submit" class="primary" [disabled]="!pf.name.trim()||invalidProjectDates||!pf.teamId||(pf.template&&!pf.kitId)">{{tr('Create project')}}</button></footer>
+<button type="submit" class="primary" [disabled]="!pf.name.trim()||invalidProjectDates||!pf.teamId||(pf.template&&!pf.kitId)">{{tr(editingProject?'Save changes':'Create project')}}</button></footer>
 </fieldset></form></dialog>
 } @else if(view==='Profile'){
 @if(account();as p){
@@ -1002,22 +1084,7 @@
 <header><h2>{{selected?.name}} {{tr(archived ? '· Archived' : '')}}</h2>
 @if(area && lead && !archived){<button class="primary" (click)="edit()">+ {{tr('New task')}}</button>@if(templates.length){<details><summary>{{tr('Use template')}}</summary>@for(k of templates;track k.id){<button (click)="useTemplate(k)">{{k.name}}</button>}</details>}}</header>
 @if(view==='Board'){
-<section class="board-tools">
-<label>{{tr('Find a card')}}<input type="search" [(ngModel)]="boardQuery" [placeholder]="tr('Title, ID or owner')"></label>
-<label>{{tr('Show cards')}}<select [(ngModel)]="boardFilter">
-@for(key of ['All cards','Open','Overdue','Blocked','Done'];track key){<option [value]="key">{{tr(key)}}</option>}
-</select></label>
-<output>{{boardItems.length}} / {{tickets.length}}</output>
-<button (click)="boardQuery='';boardFilter='All cards'">{{tr('Reset board filters')}}</button>
-</section>
-<div class="board" (dragover)="scrollBoard($event)">
-@for(stage of stages;track stage){
-<div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{tr(stage)}} · {{column(stage).length}}</strong>
-@for(t of column(stage);track t.id){
-<button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{tr(t.kind)}} <span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span></small>
-<b>{{t.title}}</b><small>{{person(t.assignee)}} · <span [class.late]="matchesSlice(t,'Overdue')">{{t.due||tr('Undated')}}</span></small>
-@if(t.blocker){<em>{{tr('Blocked')}} · {{t.blocker}}</em>}</button>}
-</div>}</div>
+<ng-container [ngTemplateOutlet]="sharedBoard"></ng-container>
 } @else {
 @for(t of tickets; track t.id){
 <button class="row" (click)="edit(t)"><b>{{tr(t.kind)}} · {{t.title}}</b><span>{{person(t.assignee)}}</span><span>{{tr(t.status)}}</span><span>{{t.due || tr('No deadline')}}</span></button>
