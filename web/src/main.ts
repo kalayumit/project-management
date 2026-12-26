@@ -1313,6 +1313,7 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
+    if(tab!=='Projects'){this.projectQuery=this.gridTeam=this.gridProduct='';this.includeArchived=false;}
     this.resetBatch();
     if(tab==='Templates'&&!this.lead&&this.managedTeams.length){
       this.team=this.managedTeams[0].id;this.sprint='';this.reset();
@@ -1529,7 +1530,7 @@ class WorkApp {
       const tasks=w.tickets.filter(t=>t.areaId===a.id&&(!this.gridTeam||t.teamId===this.gridTeam));
       const open=tasks.filter(t=>t.status!=='Done');
       const attention=open.some(t=>t.blocker||this.waiting(t)||(t.due&&t.due<w.today))||
-        (!!open.length&&!!a.targetDate&&a.targetDate<w.today)||
+        ((!!open.length||!tasks.length)&&!!a.targetDate&&a.targetDate<w.today)||
         w.deliveries.some(d=>d.areaId===a.id&&(!this.gridTeam||d.teamId===this.gridTeam)&&this.escalationReason(d,w.today));
       const status=archived?'Archived':attention?'At risk':!tasks.length?'Planning':!open.length?'Completed':'On track';
       const people=[...new Set([a.leadId,...tasks.map(t=>t.assignee)])].flatMap(id=>{
@@ -1554,6 +1555,8 @@ class WorkApp {
     dialog.showModal();
   }
   get projectProducts(){return this.work()!.areas.filter(a=>a.kind==='Product'&&!a.archived&&a.teams.includes(this.projectForm.teamId));}
+  selectedKitRevision:number|undefined;
+  kitRevision(id:string){return this.projectKits.find(k=>k.id===id)?.revision;}
   get projectKits(){return this.work()!.kits.filter(k=>k.teamId===this.projectForm.teamId);}
   get invalidProjectDates(){
     const p=this.projectForm;
@@ -1561,7 +1564,7 @@ class WorkApp {
   }
   async submitProject(dialog:HTMLDialogElement){
     const p=this.projectForm,kit=this.projectKits.find(k=>k.id===p.kitId);
-    if(!p.name.trim()||!p.teamId||this.projectSaving()||this.invalidProjectDates||(p.template&&!kit))return;
+    if(!p.name.trim()||!p.teamId||this.projectSaving()||this.invalidProjectDates||(p.template&&(!kit||kit.revision!==this.selectedKitRevision)))return;
     this.projectSaving.set(true);this.projectError.set('');
     try{
       const body={name:p.name.trim(),description:p.description.trim(),productId:p.productId||null,

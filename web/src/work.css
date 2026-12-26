@@ -234,7 +234,13 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 
 .project-tools,.project-grid,.project-pair{display:grid;gap:1rem;margin:1.25rem 0}
 .project-tools{grid-template-columns:2fr 1fr 1fr auto auto;align-items:center}
-.project-tools>*{min-width:0}.project-tools label{margin:0}
+.project-tools>*{min-width:0}.project-tools label{margin:0;display:flex;align-items:center;gap:.45rem}
+.project-tools label input{width:auto}
+.project-dialog:not([open]){display:none}
+.project-dialog form{height:fit-content}
+.project-progress progress{appearance:none;border:0;border-radius:1rem;overflow:hidden}
+.project-progress progress::-webkit-progress-bar{background:var(--edge)}
+.project-progress progress::-webkit-progress-value{background:var(--accent);border-radius:1rem}
 .project-tools nav{flex-wrap:nowrap;gap:.2rem}
 .project-tools svg,.folder-icon svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.7;fill:none;display:block}
 .shell :is(.project-tools,.project-dialog) button[aria-pressed=true]{background:var(--pale);color:var(--accent);border-color:var(--accent)}
@@ -263,7 +269,7 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .project-list .project-card header{gap:.2rem}.project-list .project-card nav{left:0}
 .project-list .project-progress,.project-list .project-state{align-self:center;margin:0}
 .project-list footer{padding:0;border:none}
-.shell .project-dialog{margin:auto;width:min(630px,94vw);height:auto;max-height:92dvh;border-radius:18px;background:var(--surface);box-shadow:0 18px 72px #10253935}
+.shell .project-dialog{margin:auto;width:min(630px,94vw);height:fit-content;max-height:92dvh;border-radius:18px;background:var(--surface);box-shadow:0 18px 72px #10253935}
 .project-dialog form{padding:0 1.5rem 1.5rem}
 .project-dialog fieldset{padding:0;margin:0}
 .project-dialog label{font-weight:600;margin-top:1rem}

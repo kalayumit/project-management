@@ -71,22 +71,6 @@ const assert=require('node:assert/strict');
     await page.goto('/');
     await page.locator('.persona').filter({hasText:'Admin'}).click();
     await page.getByText('Workspace overview').waitFor();
-    async function captureProjects(name){
-      await page.waitForTimeout(240);
-      const b=(await page.screenshot({type:'jpeg',quality:88})).toString('base64');
-      for(const x of b.match(/.{1,3500}/g))console.log('CAP_'+name+' '+x);
-    }
-    await page.setViewportSize({width:1500,height:950});
-    await page.locator('.route select').selectOption('Projects');
-    await page.locator('.project-card').first().waitFor();
-    await captureProjects('grid');
-    await page.locator('[data-new-project]').click();
-    await page.locator('.project-dialog input[name=name]').fill('Document approval workflow');
-    await page.locator('.project-dialog select[name=parent]').selectOption({index:1});
-    await captureProjects('form');
-    await page.keyboard.press('Escape');
-    await page.locator('.route select').selectOption('Dashboard');
-    await page.setViewportSize({width:1280,height:720});
     await page.locator('.focus-panel h3').filter({hasText:'Assign an owner'}).waitFor();
     await page.getByLabel('Jump to page').selectOption('My Tasks');
     await page.locator('.slices').waitFor();
@@ -670,6 +654,12 @@ const assert=require('node:assert/strict');
     assert.equal((await post('/api/areas',{...invalid,targetDate:null,leadId:outside.id})).status(),400);
     await route.selectOption('Projects');
     await projects.waitFor();
+    await page.locator('.project-tools select').first().selectOption(product.id);
+    await page.waitForFunction(ids=>{
+      const shown=Array.from(document.querySelectorAll('.project-card'),el=>el.dataset.project);
+      return shown.length===ids.length&&shown.every(id=>ids.includes(id));
+    },beforeProjects.areas.filter(a=>a.kind==='Project'&&!a.archived&&a.productId===product.id).map(a=>a.id));
+    await page.locator('.project-tools select').first().selectOption('');
     await page.locator('.project-tools nav button').last().click();
     await page.locator('.project-list').waitFor();
     await page.locator('.project-tools nav button').first().click();
@@ -682,6 +672,7 @@ const assert=require('node:assert/strict');
       if(fromKit){
         await dialogProject.locator('.project-pair button').last().click();
         await field('kit').selectOption(projectKit.id);
+        assert.equal((await post('/api/kits/create',{teamId:projectKit.teamId,kitId:projectKit.id,revision:projectKit.revision-1,name:'Stale project preview'})).status(),409);
       }else await field('parent').selectOption(product.id);
       await field('description').fill('Confirm the release with the team.');
       await field('start').fill('2027-01-04');
