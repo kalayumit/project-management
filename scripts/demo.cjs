@@ -319,8 +319,22 @@ const assert=require('node:assert/strict');
     assert.ok((await work()).cards.some(c=>c.planId&&c.actions==='Pair on smoke tests'));
     await page.getByLabel('Planning order').selectOption({label:'Priority'});
     await page.locator('[data-scope]').waitFor();
+    const filters=page.locator('[data-triage] button');
+    for(const i of [1,2,3,4,0]){
+      const option=filters.nth(i);
+      await option.click();
+      await page.locator('[data-triage] button[aria-pressed=true]').filter({hasText:await option.innerText()}).waitFor();
+      assert.equal(await page.locator('.rankline').count(),Number(await option.locator('b').innerText()));
+      assert.equal(await page.locator('.planning[draggable=true]').count(),0);
+    }
     await tab('Capacity');
     await page.locator('[data-load]').waitFor();
+    const loadFilter=page.locator('[data-load-filter]');
+    const allRows=await page.locator('.allocation').count();
+    await loadFilter.selectOption('Capacity unset');
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.allocation')).every(row=>row.textContent.includes('Unset')));
+    await loadFilter.selectOption('Everyone');
+    await page.waitForFunction(n=>document.querySelectorAll('.allocation').length===n,allRows);
     await tab('Profile');
     await page.getByLabel('Preferred name').fill('ሰላም');
     await page.getByLabel('Appearance',{exact:true}).selectOption('Dark');

@@ -72,3 +72,15 @@ Cases U16–U19 apply when those features enter the pilot. Record the reason and
 - [ ] Capture baseline reporting time and agreed thresholds for active use, ownership and reporting effort.
 - [ ] Attach test results, defects, severity, owners and retest dates. Resolve critical defects. Stop rollout for unauthorized disclosure, incorrect permissions, lost work, unreconciled counts or an unverified recovery path.
 - [ ] Operations and the product owner record the release decision, date and rollback owner.
+
+## Sprint and capacity release checks
+
+Run these cases on the candidate build and attach redacted evidence to the [pilot log](pilot-evidence.md). Record any failed case, owner and retest outcome before sign-off.
+
+| Case | Setup and action | Expected result |
+| --- | --- | --- |
+| Rank integrity | As lead, record the backlog order. Filter to high or urgent and attempt to drag. Clear filters and choose Rank. | Filtered rows cannot move. Original order survives reload. A deliberate move in the full backlog persists. |
+| Sprint scope | Add one open urgent task without owner or estimate and one completed urgent task. Select that sprint. | Only the open task contributes to the three relevant filters. It counts once in All items. |
+| Weekly allocation | Set 480 minutes, assign a task due this week estimated at 600 minutes and log 120 minutes against it. Use a member without other work. | Load is 120 logged plus 480 remaining, 125% allocated and 2 hours over. Open the task from Due this week. |
+| Zero and unset | Compare a member with zero capacity and an hour of work against a member with no limit. | The first is over by an hour. Only the second appears under Capacity unset. No invalid percentage appears. |
+| Access and language | Repeat as a viewer in Amharic and check a shared contributor in each team. | Viewer cannot change limits or rank. No unrelated assignments appear. Totals stay scoped to the team when filtering rows. |
