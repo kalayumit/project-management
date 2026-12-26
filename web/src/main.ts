@@ -139,10 +139,35 @@ class WorkApp {
   metrics=['Open','Blocked','Overdue','Unassigned','Done'];
   get plans(){return this.work()?.plans.filter(p=>p.teamId===this.team)??[];}
   get current(){return this.plans.find(p=>p.id===this.sprint);}
+  urgentFirst=false;
+  waiting(t:Ticket){return (t.requires??[]).filter(id=>this.ticket(id)?.status!=='Done').length;}
+  children(id:string){return this.tickets.filter(t=>t.parentId===id);}
+  completed(items:Ticket[]){return items.filter(t=>t.status==='Done').length;}
+  related(t:Ticket,child=false){
+    this.closeTask();
+    if(this.draft)return;
+    this.edit(child?undefined:t);
+    if(child)Object.assign(this.draft!,{parentId:t.id});
+    setTimeout(()=>document.querySelector<HTMLDialogElement>('dialog[open]')?.scrollTo(0,0));
+  }
+  get scopeStats(){
+    const open=this.backlog.filter(t=>t.status!=='Done');
+    return {waiting:open.filter(t=>this.waiting(t)||t.blocker).length,
+      missing:open.filter(t=>!t.estimateMinutes).length,
+      minutes:open.reduce((sum,t)=>sum+(t.estimateMinutes??0),0)};
+  }
+  get weeklySummary(){
+    const rows=this.capacity;
+    return {over:rows.filter(c=>c.limit!==undefined&&c.load>c.limit).length,
+      unset:rows.filter(c=>c.limit===undefined).length,
+      spare:rows.reduce((n,c)=>n+Math.max(0,(c.limit??0)-c.load),0),
+      excess:rows.reduce((n,c)=>n+Math.max(0,c.load-(c.limit??c.load)),0)};
+  }
   get backlog(){
+    const order=['Urgent','High','Normal','Low'];
     return this.work()?.tickets.filter(t=>t.teamId===this.team &&
       (this.sprint ? t.sprintId===this.sprint : !t.sprintId && t.status!=='Done'))
-      .sort((a,b)=>(a.rank??0)-(b.rank??0)||a.title.localeCompare(b.title))??[];
+      .sort((a,b)=>(this.urgentFirst?order.indexOf(a.priority)-order.indexOf(b.priority):0)||(a.rank??0)-(b.rank??0)||a.title.localeCompare(b.title))??[];
   }
   get scope(){
     const w=this.work();

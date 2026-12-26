@@ -172,6 +172,7 @@
 <section><label>Week containing<input type="date" aria-label="Capacity week" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
 <label>{{tr('Team')}}<select [(ngModel)]="byTeam"><option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
 <p>{{week}} – {{shift(week,6)}} · Hours logged this week plus remaining estimates due this week. Capacity is set per team membership.</p>
+@if(weeklySummary;as totals){<p class="panel" data-load>{{tr('Over capacity')}} {{totals.over}} · {{hours(totals.excess)}} h · {{tr('Available hours')}} {{hours(totals.spare)}} · {{tr('Capacity unset')}} {{totals.unset}}</p>}
 @for(c of capacity;track week + c.m.id){
 <section class="panel allocation">
 <div><b>{{c.m.name}} · {{c.team}}</b><small>{{hours(c.logged)}} h logged · {{hours(c.remaining)}} h remaining</small>
@@ -301,8 +302,10 @@
 <section><label>Carry unfinished work to<select [(ngModel)]="nextId"><option [ngValue]="null">Unscheduled backlog</option>
 @for(p of plans;track p.id){@if(p.kind==='Sprint'&&!p.closed&&p.start>c.end){<option [value]="p.id">{{p.name}}</option>}}</select></label>
 <button (click)="closeSprint()">Close sprint</button></section>}}
-<h3>{{backlog.length}} items · lowest rank first</h3>
-@for(t of backlog;track t.id){<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}}<small>{{label(t)}}</small></b>
+<section><h3>{{backlog.length}} {{tr('items')}}</h3>
+<label>{{tr('Sort by')}}<select aria-label="Planning order" [(ngModel)]="urgentFirst"><option [ngValue]="false">{{tr('Rank')}}</option><option [ngValue]="true">{{tr('Priority')}}</option></select></label></section>
+@if(scopeStats;as stats){<p class="panel" data-scope>{{tr('Open estimates')}} · {{hours(stats.minutes)}} h · {{tr('Missing estimates')}} {{stats.missing}} · {{tr('Blocked')}} {{stats.waiting}}</p>}
+@for(t of backlog;track t.id){<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}} · {{tr(t.priority)}} @if(waiting(t)||t.blocker){<em>{{tr("Blocked")}}</em>}<small>{{label(t)}}</small></b>
 <span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button>}
 <h3>Milestones</h3>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
@@ -408,12 +411,19 @@
 <button class="primary" [disabled]="savingTask()||sending()||!!errorFor(d)" (click)="saveTask()">{{tr(savingTask()?'Saving…':d.id?'Save':'Create task')}}</button>
 </div></fieldset>
 @if(d.repeatDays){<small>Completion creates the next task {{d.repeatDays}} days after its deadline.</small>}
+@if(d.parentId){@if(ticket(d.parentId);as parentTask){<button (click)="related(parentTask)">{{tr('Parent task')}} · {{parentTask.title}}</button>}}
+@if(d.id && !d.parentId){
+  @let kids=children(d.id);
+  <h3>{{tr('Subtasks')}} · {{completed(kids)}} / {{kids.length}}</h3>
+  @for(kid of kids;track kid.id){<button class="row" (click)="related(kid)">{{kid.title}} · {{tr(kid.status)}}</button>}
+  @if(lead){<button (click)="related(d,true)">{{tr('Add subtask')}}</button>}
+}
 @if(d.requires?.length || (d.id && dependents(d.id).length)){
-<h3>Dependencies</h3>
+<h3>{{tr('Dependencies')}} · {{tr('Unfinished prerequisites')}} {{waiting(d)}}</h3>
 <div class="links">
-<div><b>Requires</b>@for(id of d.requires;track id){<p>{{ticket(id)?.title}}<small>{{ticket(id)?.status}}</small></p>}</div>
+<div><b>Requires</b>@for(id of d.requires;track id){@if(ticket(id);as req){<button (click)="related(req)">{{req.title}} · {{tr(req.status)}}</button>}}</div>
 <span aria-hidden="true">→</span><strong>{{d.title}}</strong><span aria-hidden="true">→</span>
-<div><b>Required by</b>@if(d.id){@for(t of dependents(d.id);track t.id){<p>{{t.title}}<small>{{tr(t.status)}}</small></p>}}</div>
+<div><b>Required by</b>@if(d.id){@for(t of dependents(d.id);track t.id){<button (click)="related(t)">{{t.title}} · {{tr(t.status)}}</button>}}</div>
 </div>}
 @if(d.id){
 <h3>Time tracked · {{spent(d)}} min</h3>
