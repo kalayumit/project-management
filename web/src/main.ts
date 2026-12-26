@@ -32,11 +32,19 @@ interface AccountProfile {
   name:string; jobTitle:string; theme:string; language:string;
   landing:string; compact:boolean; revision:number;
 }
+interface Meeting {
+  id?:string;teamId:string;areaId:string;name:string;day:string;notes:string;actions:string;
+  revision:number;count:number;intervalDays:number;
+}
 interface Card {
+  actionAreaId?:string|null;
   id?:string; teamId:string; planId:string|null; name:string; body:string; actions:string;
   kind:string; priority:string; estimateMinutes:number|null; revision:number;
 }
 interface Work {
+  meetings:Meeting[];
+  actionLinks:{teamId:string;sourceId:string;ticketId:string}[];
+  throughput:{teamId:string;monday:string;total:number}[];
   cards:Card[];
   personal:AccountProfile|null;
   workspaces:Profile[]; editable:string[];
@@ -265,7 +273,7 @@ class WorkApp {
   get groups(){
     const sections=[
       {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
-      {title:'Execution',items:['List','Board','Planning','Calendar','Gantt','Delivery']},
+      {title:'Execution',items:['List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
       {title:'Insights',items:['Portfolio','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
     ];
@@ -283,6 +291,8 @@ class WorkApp {
     Calendar:'M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4',
     Gantt:'M3 3v18h18 M6 6h6 M9 11h8 M15 16h6',
     Delivery:'M5 22V3h15l-4 5 4 5H5',
+    Meetings:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 15h5',
+    Roadmap:'M3 4h8v4H3z M8 11h9v4H8z M14 18h7v3h-7z',
     Portfolio:'M3 7h18v13H3z M9 7V4h6v3 M3 12h18 M12 11v3',
     Sprints:'M3 17l5-8 5 5 8-10 M16 4h5v5',
     Capacity:'M3 20V9h4v11z M10 20V3h4v17z M17 20V13h4v7z',
@@ -314,7 +324,7 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
+    const tabs=['Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
     return tabs;
@@ -520,6 +530,43 @@ class WorkApp {
   code=signal<{title:string;url:string;state:string}[]>([]);
   trend=signal<SprintResult[]>([]);
   trendId=''; trendTeam=''; portfolioTeam='';
+  meeting:Meeting|null=null;
+  savingMeeting=false;
+  get destinations(){return this.areas.filter(a=>!a.archived&&!this.areas.some(p=>p.id===a.productId&&p.archived));}
+  startMeeting(m?:Meeting){
+    this.meeting=m?{...m,count:1,intervalDays:7}:{name:'',teamId:this.team,areaId:this.destinations[0]?.id??'',
+      notes:'',actions:'',day:this.work()!.today,revision:0,count:1,intervalDays:7};
+  }
+  async saveMeeting(m:Meeting){
+    if(this.savingMeeting)return;
+    this.savingMeeting=true;
+    try{await this.post('meetings',m);}finally{this.savingMeeting=false;}
+  }
+  actionTasks(id?:string){
+    const ids=new Set(this.work()!.actionLinks.filter(l=>l.sourceId===id&&l.teamId===this.team).map(l=>l.ticketId));
+    return this.work()!.tickets.filter(t=>ids.has(t.id!));
+  }
+  roadmapArea='';
+  get timeline(){
+    const w=this.work()!;
+    const areas=w.areas.filter(a=>!this.roadmapArea||a.id===this.roadmapArea||a.productId===this.roadmapArea);
+    const names=new Map(areas.map(a=>[a.id,a.name]));
+    return [...w.deliveries.filter(r=>r.kind==='Release'&&names.has(r.areaId)).map(r=>({
+      name:r.name,state:r.state,date:r.target,area:names.get(r.areaId),kind:r.kind,task:null as Ticket|null,
+      linked:w.tickets.filter(t=>t.releaseId===r.id).length})),
+      ...w.tickets.filter(t=>t.due&&names.has(t.areaId)).map(t=>({
+      name:t.title,state:t.status,date:t.due,area:names.get(t.areaId),kind:t.kind,task:t,linked:0}))]
+      .sort((a,b)=>(a.date||'9999-12-31').localeCompare(b.date||'9999-12-31'));
+  }
+  get weeks(){
+    const w=this.work()!, monday=this.monday(new Date().toISOString().slice(0,10));
+    return [4,3,2,1].map(i=>{
+      const day=this.shift(monday,-7*i);
+      return {day,total:w.throughput.filter(x=>x.monday===day&&(!this.portfolioTeam||x.teamId===this.portfolioTeam))
+        .reduce((sum,x)=>sum+x.total,0)};
+    });
+  }
+  get maxWeek(){return Math.max(1,...this.weeks.map(x=>x.total));}
   get overview(){
     const rows=this.portfolio;
     const total=rows.reduce((n,p)=>n+p.total,0);
@@ -578,7 +625,7 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
-    this.view=tab;this.card=null;this.draft=null;this.entry=null;this.message.set('');
+    this.view=tab;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
     if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
@@ -723,6 +770,7 @@ class WorkApp {
       }
       if (!r.ok) { this.message.set(r.status === 409 ? 'Work changed or was archived. Reload before editing.' : 'Unable to save. Check access and required fields.'); return; }
       if(path==='planning/cards')this.card=null;
+      if(path==='meetings')this.meeting=null;
       if(path==='preferences'){await this.refresh();this.message.set('Email preferences saved.');return;}
       if (path === 'logout') { location.reload(); return; }
       if (path==='plans') {const p:Plan=await r.json();this.planName='';if(p.kind==='Sprint')this.sprint=p.id;}
