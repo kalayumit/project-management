@@ -219,3 +219,15 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .track .today-line{position:absolute;top:-4px;bottom:-4px;width:2px;background:currentColor;z-index:1}
 .shell .track.behind i{background:#c54b2d}
 [data-forecast] small{flex-basis:100%}
+
+.compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:1rem}
+.compare-grid article{margin:0;border:1px solid var(--edge);padding:1rem;min-width:0}
+.compare-grid progress{width:100%;accent-color:var(--accent)}
+[data-compare-tools]{margin-block:1rem}
+@media print{
+  main.shell:has(.print-summary){display:block;background:white;color:black;box-shadow:none;clip-path:none;padding:0;min-height:0}
+  main:has(.print-summary)>:not(.content),.content:has(.print-summary)>:not(.print-summary){display:none!important}
+  .print-summary .compare-grid{display:block}
+  .print-summary .compare-grid article{break-inside:avoid;background:white;color:black;margin-bottom:1rem;border-color:#aaa}
+  .print-summary small{color:#222}
+}

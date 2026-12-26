@@ -1193,8 +1193,35 @@ class WorkApp {
     });
   }
   healthFilter='All areas';
-  health(p:{late:number;blocked:number;risks:number;issues:number;total:number;releases:number}){
-    return p.late||p.blocked?'At risk':p.risks||p.issues?'Watch':p.total||p.releases?'On track':'No activity';
+  comparisonIds:string[]=[];
+  compareArea(id:string,checked:boolean){
+    this.comparisonIds=checked?[...new Set([...this.comparisonIds,id])]:this.comparisonIds.filter(x=>x!==id);
+  }
+  get comparisons(){return this.visibleAreas.filter(p=>this.comparisonIds.includes(p.a.id));}
+  printComparison(){window.print();}
+  escalationReason(d:Delivery,today:string){
+    if(d.state==='Released'||d.state==='Resolved')return '';
+    if(d.kind!=='Release'&&d.severity==='Critical')return 'Critical';
+    if(d.target&&d.target<today)return d.kind==='Release'?'Overdue release':'Overdue response';
+    return '';
+  }
+  get escalations(){
+    const w=this.work()!, managed=new Set(this.managedTeams.map(t=>t.id));
+    const active=new Set(w.areas.filter(a=>!a.archived&&
+      !w.areas.some(b=>b.id===a.productId&&b.archived)).map(a=>a.id));
+    return w.deliveries.filter(d=>managed.has(d.teamId)&&active.has(d.areaId)&&this.escalationReason(d,w.today))
+      .sort((a,b)=>Number(b.severity==='Critical')-Number(a.severity==='Critical')||
+        (a.target||'9999').localeCompare(b.target||'9999'));
+  }
+  reviewEscalation(d:Delivery){
+    this.navigate('Delivery');
+    this.team=d.teamId;this.area=d.areaId;this.sprint='';this.entry=null;
+  }
+  deliveryOwner(id:string|null){
+    return this.work()?.members.find(m=>m.id===id)?.name??this.tr('Unassigned');
+  }
+  health(p:{alerts:Delivery[];late:number;blocked:number;risks:number;issues:number;total:number;releases:number}){
+    return p.alerts.length||p.late||p.blocked?'At risk':p.risks||p.issues?'Watch':p.total||p.releases?'On track':'No activity';
   }
   get visibleAreas(){
     return this.portfolio.filter(p=>this.healthFilter==='All areas'||this.health(p)===this.healthFilter);
@@ -1228,11 +1255,15 @@ class WorkApp {
       const items=w.tickets.filter(t=>t.areaId===a.id&&(!this.portfolioTeam||t.teamId===this.portfolioTeam));
       const open=items.filter(t=>t.status!=='Done');
       const records=w.deliveries.filter(d=>d.areaId===a.id&&(!this.portfolioTeam||d.teamId===this.portfolioTeam));
-      return {a,total:items.length,done:items.length-open.length,blocked:open.filter(t=>t.blocker||this.waiting(t)).length,
+      const archived=a.archived||w.areas.some(b=>b.id===a.productId&&b.archived);
+      const alerts=archived?[]:records.filter(d=>this.escalationReason(d,w.today));
+      const next=records.filter(d=>d.kind==='Release'&&d.state!=='Released'&&d.target)
+        .sort((x,y)=>x.target!.localeCompare(y.target!))[0];
+      return {a,alerts,next,total:items.length,done:items.length-open.length,blocked:open.filter(t=>t.blocker||this.waiting(t)).length,
         late:open.filter(t=>t.due&&t.due<w.today).length,risks:records.filter(d=>d.kind==='Risk'&&d.state!=='Resolved').length,
         issues:records.filter(d=>d.kind==='Issue'&&d.state!=='Resolved').length,
         releases:records.filter(d=>d.kind==='Release'&&d.state!=='Released').length};
-    }).sort((a,b)=>b.late-a.late||b.blocked-a.blocked);
+    }).sort((a,b)=>b.alerts.length-a.alerts.length||b.late-a.late||b.blocked-a.blocked);
   }
   openDelivery(a:Area){
     this.team=this.portfolioTeam||a.teams[0];this.area=a.id;this.entry=null;this.sprint='';this.view='Delivery';

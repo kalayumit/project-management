@@ -618,5 +618,13 @@ export const am:Record<string,string> = {
   "Assumes pooled work and repeats the selected week’s reservations from": "የቡድኑን ሥራ በጋራ በመቁጠር የተመረጠውን ሳምንት ምደባ ይደግማል ከ",
   "Other bookings take priority. Unset capacity is excluded.": "ሌሎች ምደባዎች ቅድሚያ ያገኛሉ። ያልተወሰነ አቅም አይካተትም።",
   "Due after planned finish": "ከታቀደው ማጠናቀቂያ ቀን በኋላ የሚያልቁ",
-  "Available for this project": "ለዚህ ፕሮጀክት የሚገኝ"
+  "Available for this project": "ለዚህ ፕሮጀክት የሚገኝ",
+  "Delivery escalations": "አስቸኳይ ትኩረት የሚሹ ጉዳዮች",
+  "Overdue response": "የምላሽ ጊዜ ያለፈበት",
+  "Compare up to three areas": "እስከ ሦስት መስኮችን ያወዳድሩ",
+  "Print summary": "ማጠቃለያ አትም",
+  "Delivery comparison": "የአፈጻጸም ንጽጽር",
+  "Next release target": "የቀጣዩ ልቀት ዕቅድ",
+  "Compare": "አወዳድር",
+  "Critical risks and issues, overdue responses and missed release targets.": "ከባድ ስጋቶችና ችግሮች፣ የዘገዩ ምላሾችና ልቀቶች።"
 };
