@@ -210,3 +210,12 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .load-bar b{position:absolute;top:0;bottom:0;width:3px;background:#e45035}
 .due-list button{display:block;width:100%;text-align:left;margin-top:.4rem}
 .allocation>div{min-width:0;overflow-wrap:anywhere}
+
+.month-label{color:var(--accent);border-bottom:1px solid var(--edge);padding:.65rem 0}
+.shell [data-timeline]{margin:.45rem 0;border-left:4px solid var(--accent)}
+.shell [data-timeline].at-risk{border-left-color:#db633a}
+.axis .today-mark{background:var(--accent);color:white;border-radius:.4rem;font-weight:bold}
+.dark .axis .today-mark{color:#102030}
+.track .today-line{position:absolute;top:-4px;bottom:-4px;width:2px;background:currentColor;z-index:1}
+.shell .track.behind i{background:#c54b2d}
+[data-forecast] small{flex-basis:100%}

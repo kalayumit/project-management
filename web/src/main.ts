@@ -643,7 +643,7 @@ class WorkApp {
       .map(t=>{
         const left=Math.max(0,days.indexOf(t.startDate||t.due!));
         const end=days.indexOf(t.due!);
-        return {t,left:100*left/days.length,width:100*((end<0?days.length:end)-left)/days.length};
+        return {t,late:t.status!=='Done'&&t.due!<this.work()!.today,left:100*left/days.length,width:100*((end<0?days.length:end)-left)/days.length};
       });
   }
   entries(t:Ticket){return this.work()?.logs.filter(l=>l.ticketId===t.id)??[];}
@@ -993,8 +993,17 @@ class WorkApp {
     if(staff.some(r=>r.own?.minutes&&r.free!=null&&r.free<0))warn('Over capacity',10);
     if(staff.some(r=>r.own?.minutes&&r.cap==null))warn('Capacity unset',0);
     const conflicts=staff.filter(s=>s.projects.length>1&&s.free!=null&&s.free<0);
-    const score=100-warnings.reduce((sum,v)=>sum+v.points,0);
-    return [{key,t,a,plan,budget,expenses,staff,conflicts,labor,other,actual,baseline,current,score,warnings,
+    const score=Math.max(0,100-warnings.reduce((sum,v)=>sum+v.points,0));
+    const usable=staff.reduce((sum,s)=>sum+Math.max(0,(s.own?.minutes??0)+Math.min(0,s.free??-s.committed)),0);
+    const remaining=open.reduce((sum,r)=>sum+Math.max(0,(r.estimateMinutes??0)-this.spent(r)),0);
+    const missing=open.filter(r=>!r.estimateMinutes||this.spent(r)>=r.estimateMinutes).length;
+    const start=this.week<w.today?this.shift(this.monday(w.today),7):this.week;
+    const weeks=usable&&!missing&&remaining?Math.ceil(remaining/usable):0;
+    const projected=weeks&&weeks<=5200?this.shift(start,weeks*7-1):null;
+    const forecast={usable,remaining,missing,start,weeks,projected,
+      variance:projected&&plan?this.dayDelta(projected,plan.originalFinish):null,
+      beyond:plan?open.filter(r=>r.due&&r.due>plan.finish):[]};
+    return [{forecast,key,t,a,plan,budget,expenses,staff,conflicts,labor,other,actual,baseline,current,score,warnings,
       days:plan?Math.round((Date.parse(plan.finish)-Date.parse(plan.originalFinish))/86400000):0}];
   }
   control(action:string,fields:object){
@@ -1151,6 +1160,19 @@ class WorkApp {
     return this.work()!.tickets.filter(t=>ids.has(t.id!));
   }
   roadmapArea='';
+  dayDelta(date:string,base:string){return Math.round((Date.parse(date)-Date.parse(base))/86400000);}
+  roadmapMode='All';
+  get visibleTimeline(){
+    const today=this.work()!.today;
+    return this.timeline.filter(i=>this.roadmapMode==='All'||
+      (this.roadmapMode==='Releases'?i.kind==='Release':
+        !!i.date&&i.state!=='Done'&&i.state!=='Released'&&
+        (this.roadmapMode==='Overdue'?i.date<today:i.date>=today&&i.date<=this.shift(today,29))));
+  }
+  get todayOffset(){
+    const days=this.days,index=days.indexOf(this.work()!.today);
+    return index<0?-1:100*(index+0.5)/days.length;
+  }
   get timeline(){
     const w=this.work()!;
     const areas=w.areas.filter(a=>!this.roadmapArea||a.id===this.roadmapArea||a.productId===this.roadmapArea);

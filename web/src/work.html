@@ -232,6 +232,21 @@
 @else {<strong>{{tr('Baseline not set')}}</strong>}
 @for(warning of c.warnings;track warning.label){<em>{{tr(warning.label)}} @if(warning.points){−{{warning.points}}}</em>}
 </section>
+<h3>{{tr('Delivery forecast')}}</h3>
+@let fc=c.forecast;
+<section class="panel" data-forecast>
+<span>{{tr('Remaining estimates')}} <b>{{hours(fc.remaining)}} h</b></span>
+<span>{{tr('Usable hours per week')}} <b>{{hours(fc.usable)}} h</b></span>
+@if(fc.missing){<em>{{tr('Missing or exhausted estimates')}} · {{fc.missing}}</em>}
+@if(fc.projected){
+<strong>{{tr('Projected finish')}} · {{fc.projected}}</strong>
+@if(fc.variance!==null){<span [class.late]="fc.variance>0">{{tr('Days from baseline')}} · {{fc.variance>0?'+':''}}{{fc.variance}}</span>}
+} @else if(!fc.usable){<small>{{tr('Reserve time within capacity to forecast delivery.')}}</small>}
+<small>{{tr('Assumes pooled work and repeats the selected week’s reservations from')}} {{fc.start}}. {{tr('Other bookings take priority. Unset capacity is excluded.')}}</small>
+</section>
+@if(fc.beyond.length){<details><summary>{{tr('Due after planned finish')}} · {{fc.beyond.length}}</summary>
+@for(t of fc.beyond;track t.id){<button (click)="edit(t)">{{t.title}} · {{t.due}}</button>}
+</details>}
 <h3>{{tr('Budget and schedule')}}</h3>
 <section class="panel"><span>{{tr('Approved labor')}} {{money(c.labor)}}</span>
 <span>{{tr('Expenses')}} {{money(c.other)}}</span><strong>{{tr('Actual cost')}} {{money(c.actual)}}</strong></section>
@@ -284,6 +299,7 @@
 @if(s.free==null){<span>{{tr('Capacity unset')}}</span>}
 @else if(s.free<0){<em>{{tr('Over capacity')}} {{hours(-s.free)}} h</em>}
 @else {<span>{{tr('Available hours')}} {{hours(s.free)}}</span>}
+@if(s.cap!=null){<small>{{tr('Available for this project')}} · {{hours((s.own?.minutes??0)+(s.free??0)>0?(s.own?.minutes??0)+(s.free??0):0)}} h</small>}
 <label>{{tr('Project minutes')}}<input #minutesPlan type="number" min="0" max="10080" required [value]="s.own?.minutes??0"></label>
 <button (click)="minutesPlan.reportValidity()&&control('Reserve',{memberId:s.m.id,day:week,minutes:minutesPlan.valueAsNumber,revision:s.own?.revision||0})">{{tr('Allocate')}}</button></section>}
 } @empty {<p>{{tr('No matching work.')}}</p>}
@@ -429,8 +445,15 @@
 <option value="">{{tr('All products and projects')}}</option>
 @for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></header>
 <h3>{{tr('Release targets and task deadlines')}}</h3>
-@for(item of timeline;track $index){
-<section class="panel" data-timeline><b>{{item.date||tr('Undated')}}</b><span>{{item.area}} · {{tr(item.kind)}}</span>
+<div class="slices" data-roadmap-options>
+@for(key of ['All','Releases','Overdue','Next 30 days'];track key){
+<button [attr.aria-pressed]="roadmapMode===key" (click)="roadmapMode=key">{{tr(key)}}</button>}
+</div>
+@let agenda=visibleTimeline;
+@for(item of agenda;track $index;let i=$index){
+@if(!i||agenda[i-1].date?.slice(0,7)!==item.date?.slice(0,7)){
+<h3 class="month-label">{{item.date?.slice(0,7)||tr('Undated')}}</h3>}
+<section class="panel" data-timeline [class.at-risk]="item.date&&item.date<w.today&&item.state!=='Done'&&item.state!=='Released'"><b>{{item.date||tr('Undated')}}</b><span>{{item.area}} · {{tr(item.kind)}}</span>
 @if(item.task;as task){<button (click)="edit(task)">{{item.name}}</button>}
 @else {<strong>{{item.name}} · {{item.linked}} {{tr('items')}}</strong>}
 <span>{{tr(item.state)}}</span></section>} @empty {<p>{{tr('No matching work.')}}</p>}
@@ -581,10 +604,16 @@
 </div></div>
 } @else {
 <p>{{tr('Start through deadline · A single day marks a deadline without a start date.')}}</p>
+<div class="slices" data-gantt-options>
+<button (click)="month=shift(month+'-01',-1).slice(0,7)" [disabled]="!month">{{tr('Previous month')}}</button>
+<button (click)="month=w.today.slice(0,7)">{{tr('This month')}}</button>
+<button (click)="month=shift(month+'-01',32).slice(0,7)" [disabled]="!month">{{tr('Next month')}}</button>
+</div>
+@let marker=todayOffset;
 <div class="scroll"><div class="timeline">
-<div class="axis"><b>{{month}}</b><div>@for(day of days;track day){<small>{{day.slice(8)}}</small>}</div></div>
-@for(b of bars;track b.t.id){<button class="bar" (click)="edit(b.t)"><span>{{b.t.title}}<small>{{b.t.startDate||b.t.due}} – {{b.t.due}}</small></span>
-<span class="track"><i [style.left.%]="b.left" [style.width.%]="b.width" [class.finished]="b.t.status==='Done'"></i></span></button>}
+<div class="axis"><b>{{month}}</b><div>@for(day of days;track day){<small [class.today-mark]="day===w.today">{{day.slice(8)}}</small>}</div></div>
+@for(b of bars;track b.t.id){<button class="bar" (click)="edit(b.t)"><span>{{b.t.title}}<small>{{b.t.startDate||b.t.due}} – {{b.t.due}} @if(b.late){ · {{tr('Overdue')}}}</small></span>
+<span class="track" [class.behind]="b.late">@if(marker>=0){<b class="today-line" [style.left.%]="marker" aria-hidden="true"></b>}<i [style.left.%]="b.left" [style.width.%]="b.width" [class.finished]="b.t.status==='Done'"></i></span></button>}
 @empty{<p>{{tr('No matching tasks scheduled this month.')}}</p>}</div></div>}
 } @else if(view==='Capacity'){
 <h2>{{tr('Weekly capacity')}}</h2>
