@@ -1,5 +1,11 @@
 # Project Management System
 
+## Local demonstration
+
+Run `docker compose -f compose.demo.yaml up --build -d` from the repository root, then visit [localhost:8090](http://localhost:8090). Choose a sample account. No external identity provider or mail service is required.
+
+[Demo walkthrough and reset instructions](docs/demo.md)
+
 ## Implementation plan for the internal pilot
 
 [Run the development environment and review architecture decisions](docs/foundation.md)

@@ -8,8 +8,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<WorkDb>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Work")));
 var test = builder.Environment.IsEnvironment("IntegrationTest");
+var demo=builder.Environment.IsEnvironment("LocalDemo") && builder.Configuration["DemoEnabled"]=="true";
+if(demo && new Npgsql.NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Work")).Database!="work_demo")
+    throw new InvalidOperationException("LocalDemo requires the isolated work_demo database.");
 var auth = builder.Services.AddAuthentication("Cookies").AddCookie(options =>
 {
+    if(demo)options.Cookie.Name="Work.LocalDemo";
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
     options.SlidingExpiration = false;
@@ -59,7 +63,19 @@ app.MapGet("/health/ready", async (WorkDb db, CancellationToken token) =>
 });
 app.UseAuthentication();
 app.UseAuthorization();
-if (test)
+if(demo)
+{
+    using var scope=app.Services.CreateScope();
+    await Demo.Seed(scope.ServiceProvider.GetRequiredService<WorkDb>());
+    app.MapGet("/demo/accounts",()=>Demo.Accounts);
+    app.MapPost("/demo/signin/{id}",async Task<IResult>(string id,HttpContext ctx)=>{
+        if(ctx.Request.Headers["X-Work"]!="1"||!Demo.Accounts.Any(a=>a.Id==id))return Results.BadRequest();
+        var user=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim("sub",id)},"Cookies"));
+        await ctx.SignInAsync("Cookies",user);
+        return Results.NoContent();
+    });
+}
+else if (test)
 {
     using var scope = app.Services.CreateScope();
     await Fixtures.Seed(scope.ServiceProvider.GetRequiredService<WorkDb>());
@@ -76,7 +92,7 @@ else if (issuer != null)
 else
     app.MapGet("/login", () => Results.Problem("Configure OIDC before signing in.", statusCode: 503));
 
-WorkApi.Map(app, test ? "fixture" : issuer);
+WorkApi.Map(app, test ? "fixture" : demo ? "local-demo" : issuer);
 app.MapHub<InboxHub>("/live/inbox", options => options.CloseOnAuthenticationExpiration = true)
     .RequireAuthorization();
 app.Run();

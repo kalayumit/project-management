@@ -318,3 +318,11 @@ assert len(messages)==3, [m["Subject"] for m in messages]
 assert all(m["To"][0]["Address"]=="demo@example.invalid" for m in messages)
 assert {m["Subject"].split(" · ")[-1] for m in messages}=={"Assigned","Mentioned","Deadline reminder"}
 worker("api/preferences",dict(prefs,assignment=False,mention=False,reminder=False),204)
+
+# Workspace-wide settings require administration of every team.
+settings=lead("api/work")
+assert settings["editable"]==[] # Other has a different lead
+profile=settings["workspaces"][0]
+other("api/workspace",profile,403)
+dev("api/workspace",profile,403)
+lead("api/workspace",profile,403)

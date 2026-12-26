@@ -1,0 +1,27 @@
+name: work-local-demo
+services:
+  demo-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: work_demo
+      POSTGRES_PASSWORD: local-demo-only
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d work_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  demo-app:
+    build: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: LocalDemo
+      DemoEnabled: "true"
+      ConnectionStrings__Work: Host=demo-db;Database=work_demo;Username=postgres;Password=local-demo-only
+    depends_on:
+      demo-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8090:8080"
+volumes:
+  demo-data:
