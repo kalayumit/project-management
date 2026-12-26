@@ -149,3 +149,11 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .dark .burn{background:#132032}.dark .burn polyline:last-of-type{stroke:var(--accent)}.dark .burn circle{fill:var(--accent)}
 @media(max-width:950px){.tabs button{white-space:nowrap;flex-shrink:0}.mast{flex-wrap:wrap}.user b{display:none}}
 @media(max-width:560px){.basics{grid-template-columns:minmax(0,1fr)}.profile{grid-template-columns:minmax(0,1fr)}.profile footer{flex-wrap:wrap}.user span{width:27px;height:27px}.session{gap:.2rem}.session button{font-size:.8rem}.brand{max-width:52%}.commit{flex-wrap:wrap}.tabs button,.persona,.session button{min-height:44px}}
+
+.rankline{display:flex;align-items:center;gap:.3rem}
+.rankline .planning{flex:1;min-width:0}
+.rankline[draggable=true] .planning{cursor:grab}
+.rankline[draggable=true]:active .planning{cursor:grabbing}
+[data-overview] div{display:grid;gap:.35rem;flex:1}
+[data-overview] strong{font-size:1.4rem}
+[data-overview] progress{max-width:100%}

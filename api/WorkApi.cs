@@ -26,6 +26,8 @@ public static partial class WorkApi
         api.MapPost("/profile", SaveProfile);
         GovernanceRoutes(api);
         Collaboration(api);
+        api.MapPost("/planning/cards", SaveCard);
+        api.MapPost("/planning/order", SaveOrder);
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
@@ -105,6 +107,7 @@ public static partial class WorkApi
                     m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
                 logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
                     t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
+                cards = await db.PlanningCards.Where(c=>ids.Contains(c.TeamId)).OrderBy(c=>c.Name).ToListAsync(),
                 plans = await db.Plans.Where(p => ids.Contains(p.TeamId)).OrderBy(p => p.Start).ToListAsync(),
                 policies = await db.Policies.Where(p => ids.Contains(p.Id)).ToListAsync(),
                 alerts = await db.Alerts.Where(a => !a.Seen && db.Members.Any(m =>

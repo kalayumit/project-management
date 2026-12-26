@@ -16,6 +16,7 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
     public DbSet<Receipt> Receipts => Set<Receipt>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<UserProfile> Profiles => Set<UserProfile>();
+    public DbSet<PlanningCard> PlanningCards => Set<PlanningCard>();
     public DbSet<Plan> Plans => Set<Plan>();
     protected override void OnModelCreating(ModelBuilder model) =>
         model.Entity<Allocation>().HasKey(a => new { a.MemberId, a.Monday });

@@ -80,6 +80,10 @@
 } @else if(view==='Portfolio'){
 <header><h2>{{tr('Portfolio overview')}}</h2><select aria-label="Portfolio team" [(ngModel)]="portfolioTeam">
 <option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></header>
+@if(overview;as o){<section class="panel" data-overview>
+<div>{{tr('Completed')}} <strong>{{o.done}} / {{o.total}} · {{o.percent}}%</strong><progress [value]="o.done" [max]="o.total||1"></progress></div>
+<div>{{tr('Overdue')}} <strong>{{o.late}}</strong></div><div>{{tr('Blocked')}} <strong>{{o.blocked}}</strong></div>
+<div>{{tr('Open risks')}} <strong>{{o.risks}}</strong></div><div>{{tr('Open issues')}} <strong>{{o.issues}}</strong></div></section>}
 <p>{{tr('Direct assignments only · Linked projects have separate rows. Select an area to review its delivery register.')}}</p>
 <div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Product or project')}}</th><th>{{tr('Completed')}}</th><th>{{tr('Overdue')}}</th><th>{{tr('Blocked')}}</th><th>{{tr('Open risks')}}</th><th>{{tr('Open issues')}}</th><th>{{tr('Upcoming releases')}}</th></tr></thead>
 <tbody>@for(p of portfolio;track p.a.id){<tr>
@@ -284,9 +288,9 @@
 } @else if(view==='Planning'){
 <h2>{{tr('Team planning')}}</h2>
 <section>
-<label>{{tr('Team')}}<select aria-label="Planning team" [(ngModel)]="team" (change)="sprint='';nextId=null;reset()">
+<label>{{tr('Team')}}<select aria-label="Planning team" [(ngModel)]="team" (change)="sprint='';nextId=null;card=null;reset()">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
-<label>{{tr('View')}}<select aria-label="Planning sprint" [(ngModel)]="sprint" (change)="nextId=null;draft=null"><option value="">{{tr('Unscheduled backlog')}}</option>
+<label>{{tr('View')}}<select aria-label="Planning sprint" [(ngModel)]="sprint" (change)="nextId=null;card=null;draft=null"><option value="">{{tr('Unscheduled backlog')}}</option>
 @for(p of plans;track p.id){@if(p.kind==='Sprint'){<option [value]="p.id">{{p.name}} {{tr(p.closed?'· Closed':'')}}</option>}}</select></label>
 </section>
 @if(lead){
@@ -296,6 +300,25 @@
 @if(planKind==='Sprint'){<label>{{tr('Starts')}}<input type="date" [(ngModel)]="start"></label>}
 <label>{{tr('Target date')}}<input type="date" [(ngModel)]="end"></label>
 <button (click)="addPlan()" [disabled]="!planName.trim()||!end||(planKind==='Sprint'&&(!start||end<start))">{{tr('Create')}}</button></section></details>}
+@if(lead && !sprint){
+<details><summary>{{tr('Task templates')}}</summary>
+<section><button (click)="startCard(null)">{{tr('New template')}}</button>
+@for(t of templates;track t.id){<button (click)="startCard(null,t)">{{tr('Edit')}} · {{t.name}}</button>}</section></details>}
+@if(current;as plan){
+@if(review;as r){<h3>{{tr('Sprint goal')}} · {{r.name}}</h3><p>{{tr('Retrospective')}} · {{r.body}}</p><p>{{tr('Follow-up actions')}} · {{r.actions}}</p>}
+@if(lead){<button (click)="startCard(plan.id,review)">{{tr('Edit sprint review')}}</button>}}
+@if(card;as k){
+@if(lead && k.teamId===team && (k.planId||'')===sprint){
+<section class="panel">
+<label>{{tr(k.planId?'Sprint goal':'Template title')}}<input maxlength="200" [(ngModel)]="k.name"></label>
+<label>{{tr(k.planId?'Retrospective':'Template description')}}<textarea maxlength="4000" [(ngModel)]="k.body"></textarea></label>
+@if(k.planId){<label>{{tr('Follow-up actions')}}<textarea maxlength="2000" [(ngModel)]="k.actions"></textarea></label>}
+@else {
+<label>{{tr('Type')}}<select [(ngModel)]="k.kind">@for(key of ['Task','Bug'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
+<label>{{tr('Priority')}}<select [(ngModel)]="k.priority">@for(key of ['Low','Normal','High','Urgent'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
+<label>{{tr('Estimate (minutes)')}}<input type="number" min="1" max="1000000" [(ngModel)]="k.estimateMinutes"></label>}
+<button [disabled]="!k.name.trim()" (click)="post('planning/cards',k)">{{tr(k.planId?'Save review':'Save template')}}</button>
+<button (click)="card=null">{{tr('Cancel')}}</button></section>}}
 @if(current;as c){
 <p>{{c.start}} – {{c.end}} · {{tr(c.closed?'Closed':'Open')}}</p>
 @if(lead&&!c.closed){
@@ -305,8 +328,12 @@
 <section><h3>{{backlog.length}} {{tr('items')}}</h3>
 <label>{{tr('Sort by')}}<select aria-label="Planning order" [(ngModel)]="urgentFirst"><option [ngValue]="false">{{tr('Rank')}}</option><option [ngValue]="true">{{tr('Priority')}}</option></select></label></section>
 @if(scopeStats;as stats){<p class="panel" data-scope>{{tr('Open estimates')}} · {{hours(stats.minutes)}} h · {{tr('Missing estimates')}} {{stats.missing}} · {{tr('Blocked')}} {{stats.waiting}}</p>}
-@for(t of backlog;track t.id){<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}} · {{tr(t.priority)}} @if(waiting(t)||t.blocker){<em>{{tr("Blocked")}}</em>}<small>{{label(t)}}</small></b>
-<span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button>}
+@for(t of backlog;track t.id;let i=$index;let last=$last){
+<div class="rankline" [attr.draggable]="reorderable" (dragstart)="dragged=t.id||''" (dragend)="dragged=''" (dragover)="dragged&&$event.preventDefault()" (drop)="$event.preventDefault();moveRank(dragged,i)">
+@if(reorderable){<button [attr.aria-label]="tr('Move up')+' '+t.title" [disabled]="i===0" (click)="moveRank(t.id!,i-1)">↑</button>
+<button [attr.aria-label]="tr('Move down')+' '+t.title" [disabled]="last" (click)="moveRank(t.id!,i+1)">↓</button>}
+<button class="row planning" (click)="edit(t)"><b>{{t.rank}} · {{t.title}} · {{tr(t.priority)}} @if(waiting(t)||t.blocker){<em>{{tr("Blocked")}}</em>}<small>{{label(t)}}</small></b>
+<span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button></div>}
 <h3>{{tr('Milestones')}}</h3>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
 } @else if(view==='Inbox'){
@@ -347,7 +374,7 @@
 </select>}
 <button [disabled]="!name.trim()" (click)="createArea()">{{tr('Create')}}</button></section></details>}
 <header><h2>{{selected?.name}} {{tr(archived ? '· Archived' : '')}}</h2>
-@if(area && lead && !archived){<button class="primary" (click)="edit()">+ {{tr('New task')}}</button>}</header>
+@if(area && lead && !archived){<button class="primary" (click)="edit()">+ {{tr('New task')}}</button>@if(templates.length){<details><summary>{{tr('Use template')}}</summary>@for(k of templates;track k.id){<button (click)="useTemplate(k)">{{k.name}}</button>}</details>}}</header>
 @if(view==='Board'){
 <div class="board" (dragover)="scrollBoard($event)">
 @for(stage of stages;track stage){
