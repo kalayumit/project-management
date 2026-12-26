@@ -617,13 +617,24 @@ class WorkApp {
     if(/^[0-9]{4}-(0[1-9]|1[012])$/.test(x.month))this.month=x.month;
     this.view=['Search','Calendar','Gantt'].includes(x.view)?x.view:'Search';
   }
-  async exportRows(format:string){
+  async exportRows(format:string,executive=false){
     this.busy.set(true);
     try{
       const r=await fetch('/api/work',{cache:'no-store'});
       if(!r.ok)throw new Error();
       const w:Work=await r.json();
       this.work.set(w);
+      if(executive){
+        const team=this.portfolioTeam?w.teams.find(t=>t.id===this.portfolioTeam)?.name:this.tr('All teams');
+        if(!team)throw new Error();
+        const {download}=await import('./export');
+        const rows=this.visibleAreas.map(p=>[p.a.name,this.tr(p.a.kind),this.tr(this.health(p)),
+          p.done+' / '+p.total,String(p.late),String(p.blocked),String(p.risks),String(p.issues)]);
+        await download(format,[this.tr('Portfolio overview'),team,this.tr(this.healthFilter),w.today].join(' · '),
+          [['Product or project','Type','Health','Completed','Overdue','Blocked','Open risks','Open issues'].map(k=>this.tr(k)),...rows],
+          'Portfolio-'+w.today);
+        return;
+      }
       const items=this.results;
       const rows=items.map(t=>[t.title,this.label(t),w.members.find(m=>m.id===t.assignee)?.name??'Unassigned',
         t.status,t.priority,t.due??'',String(t.estimateMinutes??''),String(this.spent(t))]);
@@ -980,6 +991,27 @@ class WorkApp {
       return {day,total:w.throughput.filter(x=>x.monday===day&&(!this.portfolioTeam||x.teamId===this.portfolioTeam))
         .reduce((sum,x)=>sum+x.total,0)};
     });
+  }
+  healthFilter='All areas';
+  health(p:{late:number;blocked:number;risks:number;issues:number;total:number;releases:number}){
+    return p.late||p.blocked?'At risk':p.risks||p.issues?'Watch':p.total||p.releases?'On track':'No activity';
+  }
+  get visibleAreas(){
+    return this.portfolio.filter(p=>this.healthFilter==='All areas'||this.health(p)===this.healthFilter);
+  }
+  get deliveryChange(){
+    const weeks=this.weeks;
+    return weeks[3].total+weeks[2].total-weeks[1].total-weeks[0].total;
+  }
+  get sprintSnapshot(){
+    const points=this.series;
+    if(!points.length)return null;
+    const last=points[points.length-1];
+    return {scope:last.scope,change:last.scope-points[0].scope,done:last.scope-last.remaining};
+  }
+  get averageVelocity(){
+    const closed=this.finishedSprints;
+    return closed.length?(closed.reduce((sum,p)=>sum+p.completed,0)/closed.length).toFixed(1):'—';
   }
   get maxWeek(){return Math.max(1,...this.weeks.map(x=>x.total));}
   get overview(){

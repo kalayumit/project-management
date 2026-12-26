@@ -282,6 +282,19 @@ const assert=require('node:assert/strict');
     await tab('Portfolio');
     await page.locator('[data-overview]').waitFor();
     assert.equal(await page.locator('[data-week]').count(),4);
+    const weeks=await page.locator('[data-week] strong').allTextContents();
+    assert.equal(Number(await page.locator('[data-change] b').innerText()),+weeks[3]+Number(weeks[2])-weeks[1]-weeks[0]);
+    const health=page.locator('[data-health-filter]');
+    await health.selectOption('At risk');
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.portfolio tbody strong')).every(x=>x.textContent==='At risk'));
+    await health.selectOption('All areas');
+    for(const ext of ['xlsx','pdf']){
+      const pending=page.waitForEvent('download');
+      await page.getByRole('button',{name:'Export portfolio · '+(ext==='xlsx'?'Excel':'PDF')}).click();
+      const file=await pending;
+      assert.ok(file.suggestedFilename().startsWith('Portfolio-')&&file.suggestedFilename().endsWith('.'+ext));
+      assert.equal(await file.failure(),null);
+    }
     await tab('Roadmap');
     await page.locator('[data-timeline]').first().waitFor();
     await tab('Meetings');

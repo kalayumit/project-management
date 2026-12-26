@@ -135,7 +135,7 @@ export const am:Record<string,string> = {
   "Clear filters": "ማጣሪያዎችን አጽዳ",
   "Stage": "ደረጃ",
   "All stages": "ሁሉም ደረጃዎች",
-  "All areas": "ሁሉም",
+  "All areas": "ሁሉም መስኮች",
   "Anyone": "ማንኛውም ሰው",
   "Due from": "ከቀን",
   "Due through": "እስከ ቀን",
@@ -539,5 +539,11 @@ export const am:Record<string,string> = {
   "Logged": "የተመዘገበ",
   "Due this week": "በዚህ ሳምንት የሚያልቅ",
   "allocated": "የተመደበ",
-  "available": "የሚገኝ"
+  "available": "የሚገኝ",
+  "Table health filter": "የሰንጠረዥ ሁኔታ ማጣሪያ",
+  "Export portfolio": "ፖርትፎሊዮ አውርድ",
+  "Last two full weeks vs previous two": "ያለፉት ሁለት ሙሉ ሳምንታት ከቀደሙት ሁለት ጋር ሲነጻጸሩ",
+  "Scope change since first day": "ከመጀመሪያው ቀን ጀምሮ የተግባር ብዛት ለውጥ",
+  "Average tasks per closed sprint": "በተጠናቀቁ ስፕሪንቶች አማካይ ተግባራት",
+  "Health": "ሁኔታ"
 };

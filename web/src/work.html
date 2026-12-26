@@ -436,11 +436,18 @@
 <span>{{tr('Overdue')}} {{stats.late}}</span><b>{{tr('Average progress')}} {{stats.average===null?'—':stats.average+'%'}}</b></section>
 @for(o of stats.active;track o.id){<div class="velocity"><span>{{o.title}}</span><progress [value]="percent(o)" max="100"></progress><b>{{percent(o)}}%</b></div>}}
 <h3>{{tr('First completions by week (UTC)')}}</h3>
+<p data-change>{{tr('Last two full weeks vs previous two')}} · <b>{{deliveryChange>0?'+':''}}{{deliveryChange}}</b></p>
 @for(row of weeks;track row.day){<div class="velocity" data-week><span>{{row.day}}</span><progress [value]="row.total" [max]="maxWeek"></progress><strong>{{row.total}}</strong></div>}
 <p>{{tr('Direct assignments only · Linked projects have separate rows. Select an area to review its delivery register.')}}</p>
+<section><label>{{tr('Table health filter')}}<select data-health-filter [(ngModel)]="healthFilter">
+@for(key of ['All areas','At risk','Watch','On track','No activity'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
+<span>{{visibleAreas.length}} / {{portfolio.length}}</span>
+@for(format of ['Excel','PDF'];track format){
+<button [disabled]="busy()||!visibleAreas.length" (click)="exportRows(format,true)">{{tr('Export portfolio')}} · {{format}}</button>}
+</section>
 <div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Product or project')}}</th><th>{{tr('Completed')}}</th><th>{{tr('Overdue')}}</th><th>{{tr('Blocked')}}</th><th>{{tr('Open risks')}}</th><th>{{tr('Open issues')}}</th><th>{{tr('Upcoming releases')}}</th></tr></thead>
-<tbody>@for(p of portfolio;track p.a.id){<tr>
-<td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><strong>{{tr(p.late||p.blocked?'At risk':p.risks||p.issues?'Watch':p.total||p.releases?'On track':'No activity')}}</strong><small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
+<tbody>@for(p of visibleAreas;track p.a.id){<tr>
+<td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><strong>{{tr(health(p))}}</strong><small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
 <td>{{p.done}} / {{p.total}}<progress [max]="p.total||1" [value]="p.done" aria-label="Completion"></progress></td>
 <td>{{p.late}}</td><td>{{p.blocked}}</td><td>{{p.risks}}</td><td>{{p.issues}}</td><td>{{p.releases}}</td>
 </tr>}</tbody></table></div>
@@ -475,6 +482,12 @@
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 <label>{{tr('Sprint')}}<select [(ngModel)]="trendId">@for(p of trend();track p.id){<option [value]="p.id">{{p.name}}</option>}</select></label>
 <button (click)="loadTrend()">{{tr('Update charts')}}</button></section>
+@if(sprintSnapshot;as snapshot){
+<section class="panel" data-sprint-summary>
+<span>{{tr('Completed')}} <b>{{snapshot.done}} / {{snapshot.scope}}</b></span>
+<span>{{tr('Scope change since first day')}} <b>{{snapshot.change>0?'+':''}}{{snapshot.change}}</b></span>
+<span>{{tr('Average tasks per closed sprint')}} <b>{{averageVelocity}}</b></span>
+</section>}
 <h3>{{tr('Burndown · remaining tasks')}}</h3>
 @if(series.length){
 <p>Green shows remaining tasks. The dashed line shows total scope. Scale 0–{{scale}}.</p>
