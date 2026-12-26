@@ -151,6 +151,7 @@ class WorkApp {
     this.changes.detectChanges();
     void this.edit(child?undefined:t);
     if(child && this.draft)Object.assign(this.draft,{parentId:t.id});
+    this.changes.detectChanges();
   }
   get scopeStats(){
     const open=this.backlog.filter(t=>t.status!=='Done');
