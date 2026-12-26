@@ -10,7 +10,7 @@
 @for(group of groups;track group.title){
 <small>{{tr(group.title)}}</small>
 @for(tab of group.items;track tab){
-<button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[tab]"/></svg>{{tr(tab)}}@if(tab==='Inbox'&&(w.alerts.length+dueNotices.length)){<span class="count">{{w.alerts.length+dueNotices.length}}</span>}</button>}}
+<button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[tab]"/></svg>{{tr(tab)}}@if(tab==='Inbox'&&(w.alerts.length+dueNotices.length+escalations.length)){<span class="count">{{w.alerts.length+dueNotices.length+escalations.length}}</span>}</button>}}
 <button (click)="draft=null;refresh()">{{tr('Refresh')}}</button></nav>
 <div class="content">
 <ng-template #deadlineList>
@@ -458,7 +458,7 @@
 @else {<strong>{{item.name}} · {{item.linked}} {{tr('items')}}</strong>}
 <span>{{tr(item.state)}}</span></section>} @empty {<p>{{tr('No matching work.')}}</p>}
 } @else if(view==='Portfolio'){
-<header><h2>{{tr('Portfolio overview')}}</h2><select aria-label="Portfolio team" [(ngModel)]="portfolioTeam">
+<header><h2>{{tr('Portfolio overview')}}</h2><select aria-label="Portfolio team" [(ngModel)]="portfolioTeam" (change)="comparisonIds=[]">
 <option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></header>
 @if(overview;as o){<section class="panel" data-overview>
 <div>{{tr('Completed')}} <strong>{{o.done}} / {{o.total}} · {{o.percent}}%</strong><progress [value]="o.done" [max]="o.total||1"></progress></div>
@@ -473,15 +473,38 @@
 <p data-change>{{tr('Last two full weeks vs previous two')}} · <b>{{deliveryChange>0?'+':''}}{{deliveryChange}}</b></p>
 @for(row of weeks;track row.day){<div class="velocity" data-week><span>{{row.day}}</span><progress [value]="row.total" [max]="maxWeek"></progress><strong>{{row.total}}</strong></div>}
 <p>{{tr('Direct assignments only · Linked projects have separate rows. Select an area to review its delivery register.')}}</p>
-<section><label>{{tr('Table health filter')}}<select data-health-filter [(ngModel)]="healthFilter">
+<section><label>{{tr('Table health filter')}}<select data-health-filter [(ngModel)]="healthFilter" (change)="comparisonIds=[]">
 @for(key of ['All areas','At risk','Watch','On track','No activity'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
 <span>{{visibleAreas.length}} / {{portfolio.length}}</span>
 @for(format of ['Excel','PDF'];track format){
 <button [disabled]="busy()||!visibleAreas.length" (click)="exportRows(format,true)">{{tr('Export portfolio')}} · {{format}}</button>}
 </section>
+@let selectedAreas=comparisons;
+<header data-compare-tools><b>{{tr('Compare up to three areas')}} · {{selectedAreas.length}} / 3</b>
+<nav><button [disabled]="!selectedAreas.length" (click)="comparisonIds=[]">{{tr('Clear selection')}}</button>
+<button data-print [disabled]="!selectedAreas.length" (click)="printComparison()">{{tr('Print summary')}}</button></nav></header>
+@if(selectedAreas.length){
+<div class="print-summary">
+<h3>{{tr('Delivery comparison')}} · {{portfolioTeam?teamNameFor(portfolioTeam):tr('All teams')}} · {{w.today}}</h3>
+<div class="compare-grid">
+@for(p of selectedAreas;track p.a.id){
+<article data-comparison>
+<small>{{tr(p.a.kind)}} {{tr(p.a.archived?'· Archived':'')}}</small>
+<h3>{{p.a.name}}</h3><b>{{tr(health(p))}}</b>
+<p>{{tr('Completed')}} {{p.done}} / {{p.total}}</p>
+<progress [value]="p.done" [max]="p.total||1" [attr.aria-label]="p.a.name"></progress>
+<p>{{tr('Overdue')}} {{p.late}} · {{tr('Blocked')}} {{p.blocked}}</p>
+<p>{{tr('Open risks')}} {{p.risks}} · {{tr('Open issues')}} {{p.issues}}</p>
+@if(p.next){<p>{{tr('Next release target')}} · {{p.next.name}} · {{p.next.target}}</p>}
+<strong>{{tr('Delivery escalations')}} · {{p.alerts.length}}</strong>
+@for(r of p.alerts;track r.id){<p>{{r.name}} · {{tr(escalationReason(r,w.today))}}
+<small>{{teamNameFor(r.teamId)}} · {{deliveryOwner(r.owner)}} · {{r.target||tr('Undated')}}</small></p>}
+</article>}
+</div></div>}
 <div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Product or project')}}</th><th>{{tr('Completed')}}</th><th>{{tr('Overdue')}}</th><th>{{tr('Blocked')}}</th><th>{{tr('Open risks')}}</th><th>{{tr('Open issues')}}</th><th>{{tr('Upcoming releases')}}</th></tr></thead>
 <tbody>@for(p of visibleAreas;track p.a.id){<tr>
-<td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><strong>{{tr(health(p))}}</strong><small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
+<td><input type="checkbox" [attr.aria-label]="tr('Compare')+' '+p.a.name" data-compare [attr.data-area-id]="p.a.id" [checked]="comparisonIds.includes(p.a.id)" [disabled]="selectedAreas.length>=3&&!comparisonIds.includes(p.a.id)" (change)="compareArea(p.a.id,$any($event.target).checked)">
+<button (click)="openDelivery(p.a)">{{p.a.name}}</button><strong>{{tr(health(p))}}</strong>@if(p.alerts.length){<small class="late">{{tr('Delivery escalations')}} · {{p.alerts.length}}</small>}<small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
 <td>{{p.done}} / {{p.total}}<progress [max]="p.total||1" [value]="p.done" aria-label="Completion"></progress></td>
 <td>{{p.late}}</td><td>{{p.blocked}}</td><td>{{p.risks}}</td><td>{{p.issues}}</td><td>{{p.releases}}</td>
 </tr>}</tbody></table></div>
@@ -856,6 +879,14 @@
 @if(p.end<w.today&&completed(tasks)<tasks.length){<em>{{tr('Overdue')}}</em>}
 <progress [value]="completed(tasks)" [max]="tasks.length||1" [attr.aria-label]="p.name"></progress></button>}}
 } @else if(view==='Inbox'){
+@if(escalations;as urgentRecords){@if(urgentRecords.length){
+<h3>{{tr('Delivery escalations')}} · {{urgentRecords.length}}</h3>
+<small>{{tr('Critical risks and issues, overdue responses and missed release targets.')}}</small>
+@for(record of urgentRecords;track record.id){
+<button class="attention" data-escalation (click)="reviewEscalation(record)">
+<b>{{record.name}}</b> · {{tr(escalationReason(record,w.today))}}
+<small>{{teamNameFor(record.teamId)}} · {{areaName(record.areaId)}} · {{deliveryOwner(record.owner)}} · {{record.target||tr('Undated')}}</small>
+</button>}}}
 <ng-container [ngTemplateOutlet]="deadlineList"></ng-container>
 <h2>{{tr('Unread notifications')}}</h2>
 @for(n of w.notices;track n.id){@if(postById(n.postId);as p){
@@ -864,7 +895,7 @@
 @for(a of w.alerts;track a.id){
 @if(ticket(a.ticketId);as t){<section><button (click)="edit(t)">{{a.kind}} · {{t.title}}</button>
 <button (click)="post('alerts/'+a.id+'/read',{})">{{tr('Mark read')}}</button></section>}
-} @empty {@if(!w.notices.length){<p>{{tr('You’re caught up.')}}</p>}}
+} @empty {@if(!w.notices.length&&!escalations.length){<p>{{tr('You’re caught up.')}}</p>}}
 } @else {
 <section>
 <label>{{tr('Team')}}<select [(ngModel)]="team" (change)="reset()">
