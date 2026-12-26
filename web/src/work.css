@@ -290,3 +290,11 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 [data-project-space] .overview>div:last-child{max-height:32rem;overflow:auto}
 [data-project-space] a{overflow-wrap:anywhere}
 @media(max-width:600px){[data-project-space] .bar{grid-template-columns:1fr;gap:.4rem}.project-tabs button{min-height:44px}}
+
+.product-tools{align-items:center}
+.product-tools input[type=search]{flex:1;min-width:0}
+.product-tools label.check{display:flex;align-items:center;margin:0}
+[data-product-report] tfoot{font-weight:700;background:var(--pale)}
+[data-product-report] td,[data-product-report] th{font-variant-numeric:tabular-nums}
+[data-product-report] progress{width:100%;min-width:5rem;accent-color:var(--accent)}
+@media(max-width:620px){.product-tools input[type=search]{flex-basis:100%}}
