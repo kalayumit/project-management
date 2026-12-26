@@ -8,6 +8,10 @@ public record Objective(Guid Id, Guid TeamId, string Title, Guid Owner, DateOnly
 {
     public string Level { get; init; } = "Team";
     public Guid? ParentId { get; init; }
+    public int Weight { get; init; } = 1;
+    public bool Rollup { get; init; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public decimal? Aggregate { get; init; }
     public bool Automatic { get; init; }
 }
 public record ObjectiveRequest(Objective Item, string Action, string? Comment);
@@ -46,6 +50,8 @@ public static partial class WorkApi
             case "Submit":
                 if(!Lead(actor))return Results.StatusCode(403);
                 if(old?.State is "Pending" or "Approved")return Results.Conflict();
+                if(x.Weight is <1 or >1000 || (x.Rollup&&(x.Automatic||x.Level=="Team")))return Results.BadRequest();
+                if(x.Rollup)x=x with {Results=["Weighted progress"],Baselines=[0m],Targets=[100m],Values=[0m]};
                 if(x.Automatic){
                     if(x.Tasks==null||x.Tasks.Length==0)return Results.BadRequest();
                     x=x with {Results=["Completed tasks"],Baselines=[0m],Targets=[x.Tasks.Length],Values=[0m]};
@@ -84,7 +90,7 @@ public static partial class WorkApi
                 next=old with {State="Draft",Step=0};
                 break;
             case "Check in":
-                if(old?.State!="Approved"||old.Automatic)return Results.Conflict();
+                if(old?.State!="Approved"||old.Automatic||old.Rollup)return Results.Conflict();
                 if(!Lead(actor)&&old.Owner!=actor.Id)return Results.StatusCode(403);
                 if(x.Values?.Length!=old.Results.Length)return Results.BadRequest();
                 next=old with {Values=x.Values};

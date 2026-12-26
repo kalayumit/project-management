@@ -32,6 +32,8 @@ public static partial class WorkApi
         api.MapPost("/objectives", SaveObjective);
         api.MapPost("/structure", SaveStructure);
         api.MapPost("/quarters", ReviewQuarter);
+        api.MapPost("/budgets", SaveBudget);
+        api.MapPost("/sheets", ChangeSheet);
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
@@ -85,6 +87,8 @@ public static partial class WorkApi
             var mine = Mine(ctx);
             var subjectId = mine[0].Subject;
             var ids = mine.Select(m => m.TeamId).ToArray();
+            var leadIds=mine.Where(Lead).Select(m=>m.TeamId).ToArray();
+            var myIds=mine.Select(m=>m.Id).ToArray();
             var adminIds=mine.Where(m=>m.Role=="Admin").Select(m=>m.TeamId).ToArray();
             var workspaces=await db.Workspaces.Where(w=>db.Teams.Any(t=>t.Workspace==w.Id && ids.Contains(t.Id)))
                 .OrderBy(w=>w.Name).ToListAsync();
@@ -115,7 +119,10 @@ public static partial class WorkApi
                     m.Id == a.MemberId && ids.Contains(m.TeamId))).ToListAsync(),
                 logs = await db.WorkLogs.Where(l => db.Tickets.Any(t =>
                     t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
-                objectives=await db.Objectives.Where(o=>ids.Contains(o.TeamId)).OrderBy(o=>o.End).ToListAsync(),
+                budgets=await db.Budgets.Where(b=>leadIds.Contains(b.TeamId)).ToListAsync(),
+                charges=await db.Charges.Where(c=>leadIds.Contains(c.TeamId)).ToListAsync(),
+                sheets=await db.Sheets.Where(s=>leadIds.Contains(s.TeamId)||myIds.Contains(s.MemberId)).ToListAsync(),
+                objectives=await ScoredObjectives(db,ids),
                 meetings=await db.Meetings.Where(x=>ids.Contains(x.TeamId)).OrderBy(x=>x.Day).ToListAsync(),
                 actionLinks=await db.ActionLinks.Where(x=>ids.Contains(x.TeamId)).ToListAsync(),
                 utcToday=DateOnly.FromDateTime(DateTime.UtcNow),

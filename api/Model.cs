@@ -20,6 +20,9 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<TeamPlacement> Placements => Set<TeamPlacement>();
     public DbSet<QuarterReview> QuarterReviews => Set<QuarterReview>();
+    public DbSet<LaborBudget> Budgets => Set<LaborBudget>();
+    public DbSet<TimeSheet> Sheets => Set<TimeSheet>();
+    public DbSet<LaborCharge> Charges => Set<LaborCharge>();
     public DbSet<Objective> Objectives => Set<Objective>();
     public DbSet<Meeting> Meetings => Set<Meeting>();
     public DbSet<ActionLink> ActionLinks => Set<ActionLink>();
