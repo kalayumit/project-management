@@ -537,8 +537,8 @@
 <p>{{tr('Only open tasks in active areas. Each change saves separately.')}}</p>
 <button (click)="resetBatch()">{{tr('Clear selection')}}</button>
 @for(t of candidates;track t.id){
-<label class="check"><input type="checkbox" [checked]="bulkIds.get(t.id!)===t.revision" (change)="togglePick(t,$any($event.target).checked)">
-{{t.title}} · {{label(t)}} · {{person(t.assignee)}} · {{tr(t.priority)}}</label>}
+<label class="check"><input type="checkbox" [attr.data-bulk-id]="t.id" [checked]="bulkIds.get(t.id!)===t.revision" (change)="togglePick(t,$any($event.target).checked)">
+<code [title]="t.id!">#{{t.id!.slice(0,8)}}</code> {{t.title}} · {{label(t)}} · {{person(t.assignee)}} · {{tr(t.priority)}}</label>}
 <section><label>{{tr('New priority')}}<select data-bulk-priority [(ngModel)]="bulkPriority"><option value="">{{tr('Unchanged')}}</option>
 @for(k of ['Low','Normal','High','Urgent'];track k){<option [value]="k">{{tr(k)}}</option>}</select></label>
 <label>{{tr('Reassign to')}}<select data-bulk-owner [(ngModel)]="bulkOwner"><option value="">{{tr('Unchanged')}}</option>

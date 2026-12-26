@@ -559,7 +559,7 @@ const assert=require('node:assert/strict');
     await page.locator('[data-deadline]').selectOption('Open');
     await page.locator('[data-batch] summary').click();
     for(const item of independent){
-      await page.locator('[data-batch] label.check').filter({hasText:item.title}).filter({hasText:(await work()).areas.find(a=>a.id===launched).name}).locator('input').check();
+      await page.locator('[data-bulk-id="'+item.id+'"]').check();
     }
     const recipient=(await work()).members.find(m=>m.teamId===independent[0].teamId&&m.active&&m.role!=='Viewer');
     await page.locator('[data-bulk-owner]').selectOption(recipient.id);
