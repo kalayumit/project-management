@@ -111,7 +111,7 @@
 <td>{{r.b?money(r.b.amount-r.spent):'—'}}</td></tr>}</tbody></table></div>
 <h3>{{tr('Weekly utilization')}}</h3><label>{{tr('Week containing')}}<input type="date" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
 <p>{{tr('Logged hours')}} {{hours(report.logged)}} · {{tr('Utilization with set capacity')}} {{report.utilization}}</p>
-@for(r of report.staff;track r.m.id){<p>{{reportingTeamName(r.m.teamId)}} · {{r.m.name}} · {{hours(r.minutes)}} h / {{r.capacity==null?'—':hours(r.capacity)+' h'}} · {{r.capacity?((100*r.minutes/r.capacity).toFixed(0)+'%'):'—'}}</p>}}
+@for(r of report.staff;track r.m.id){<p>{{reportingTeamName(r.m.teamId)}} · {{r.m.name}} · {{hours(r.minutes)}} h / {{r.capacity==null?'—':hours(r.capacity)+' h'}} · {{r.capacity?((100*r.minutes/r.capacity).toFixed(0)+'%'):'—'}} · {{tr('Approved cost')}} {{r.cost===null?'—':money(r.cost)+' ETB'}}</p>}}
 } @else if(view==='Organization'){
 <header><h2>{{tr('Organization')}}</h2>
 <select aria-label="Organization team" [(ngModel)]="team" (change)="placement=null;sprint='';reset()">

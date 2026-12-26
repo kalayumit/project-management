@@ -287,7 +287,7 @@ const assert=require('node:assert/strict');
     assert.equal(rollup.aggregate,(3*50+(linked.status==='Done'?100:0))/4);
     const areaId=objective.areas[0];
     const budget={teamId:memberTeam,areaId,amount:10000,rate:200,revision:0};
-    assert.equal((await post('/api/budgets',budget)).status(),204);
+    assert.equal((await post('/api/budgets',{...budget,rate:-1})).status(),400);
     const taskResponse=await post('/api/tickets',{teamId:memberTeam,areaId,kind:'Task',title:'Billable QA',
       description:'',status:'Backlog',priority:'Normal',assignee:reviewer.id,revision:0});
     assert.equal(taskResponse.status(),200);
@@ -308,11 +308,16 @@ const assert=require('node:assert/strict');
     assert.equal((await log()).status(),204);
     assert.equal((await sheet('Submit',2)).status(),204);
     await post('/demo/signin/admin',{});
+    assert.equal((await sheet('Approve',3)).status(),400);
+    assert.equal((await post('/api/budgets',budget)).status(),204);
     assert.equal((await sheet('Approve',3)).status(),204);
     assert.equal((await sheet('Approve',3)).status(),409);
     assert.equal((await post('/api/budgets',{...budget,rate:500,revision:1})).status(),204);
     const charges=(await work()).charges;
     assert.equal(charges.length,1);
     assert.equal(charges[0].cost,600);
+    await post('/demo/signin/developer',{});
+    assert.equal((await log()).status(),409);
+    assert.equal((await work()).charges.length,0);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

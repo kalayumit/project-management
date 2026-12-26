@@ -585,7 +585,9 @@ class WorkApp {
     const staff=members.map(m=>{
       const capacity=w.allocations.find(a=>a.memberId===m.id&&a.monday===this.week)?.minutes;
       const minutes=w.logs.filter(l=>l.memberId===m.id&&l.day>=this.week&&l.day<=end).reduce((n,l)=>n+l.minutes,0);
-      return {m,capacity,minutes};
+      const sheet=w.sheets.find(s=>s.memberId===m.id&&s.monday===this.week&&s.state==='Approved');
+      const cost=sheet?w.charges.filter(c=>c.sheetId===sheet.id).reduce((sum,c)=>sum+c.cost,0):null;
+      return {m,capacity,minutes,cost};
     }).filter(r=>r.m.active||r.minutes);
     const capacity=staff.reduce((n,r)=>n+(r.capacity??0),0);
     const logged=staff.reduce((n,r)=>n+r.minutes,0);
