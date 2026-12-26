@@ -1,17 +1,37 @@
-<main [class.shell]="work()">
-<header class="mast"><strong><span class="mark" aria-hidden="true">✓</span> Project Management</strong>
+<main [class.shell]="work()" [class.welcome]="!work()" [attr.data-accent]="profile?.accent">
+<header class="mast"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h9M3 12h6M3 19h12M11 11l4 4 7-9"/></svg></span>
+<div><strong>{{profile?.name||'Project Management'}}</strong><small>{{profile?.organization||'Team workspace'}}</small></div></div>
 @if (work()) { <input class="global" type="search" aria-label="Global task search" placeholder="Search tasks across teams" [(ngModel)]="query" (input)="view='Search'" (keydown.enter)="view='Search'">
-<div class="session"><span [class.online]="live()">{{live()?'Live':'Periodic sync'}}</span><button (click)="post('logout',{})">Sign out</button></div> }
+<div class="session"><b>{{displayName}}</b><span [class.online]="live()">{{live()?'Live':'Periodic sync'}}</span><button (click)="post('logout',{})">Sign out</button></div> }
 </header>
 @if(!work()){<p role="status">{{message()}}</p>}
 @if (work(); as w) {
 <nav class="tabs" aria-label="Workspace">
-@for(tab of tabs;track tab){
-<button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)">{{tab}} {{tab==='Inbox'?w.alerts.length:''}}</button>}
+@for(group of groups;track group.title){
+<small>{{group.title}}</small>
+@for(tab of group.items;track tab){
+<button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[tab]"/></svg>{{tab}}@if(tab==='Inbox'&&w.alerts.length){<span class="count">{{w.alerts.length}}</span>}</button>}}
 <button (click)="draft=null;refresh()">Refresh</button></nav>
 <div class="content">
 @if(!draft && message()){<p role="status">{{message()}}</p>}
-@if(view==='Workflow'||view==='Notifications'){
+@if(view==='Settings'){
+<header><h2>Organization and workspace</h2>
+<select aria-label="Workspace profile" [ngModel]="settings()?.id" (ngModelChange)="chooseProfile($event)">
+@for(p of w.workspaces;track p.id){@if(w.editable.includes(p.id)){<option [value]="p.id">{{p.name}}</option>}}</select></header>
+@if(settings();as p){
+<section class="profile panel">
+<h3>Workspace identity</h3>
+<label>Organization name<input maxlength="100" [(ngModel)]="p.organization"></label>
+<label>Workspace name<input maxlength="80" [(ngModel)]="p.name"></label>
+<label>Support contact<input type="email" [(ngModel)]="p.contact" placeholder="team@example.com"></label>
+<h3>Team defaults</h3>
+<label>Accent<select [(ngModel)]="p.accent"><option>Teal</option><option>Indigo</option><option>Ocean</option></select></label>
+<label>Landing page<select [(ngModel)]="p.landing"><option>Dashboard</option><option>My Tasks</option><option>Portfolio</option><option>Board</option></select></label>
+<label>New task priority<select [(ngModel)]="p.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></label>
+<footer><button (click)="chooseProfile(p.id)">Discard changes</button>
+<button class="primary" [disabled]="busy()||!p.name.trim()||!p.organization.trim()" (click)="saveProfile(p)">Save settings</button></footer>
+</section><small>These defaults apply to all teams in this workspace. The landing page takes effect on the next sign-in.</small>}
+} @else if(view==='Workflow'||view==='Notifications'){
 <h2>{{view==='Workflow'?'Workflow designer':'Email preferences'}}</h2>
 <label>Team<select aria-label="Settings team" [ngModel]="team" (ngModelChange)="team=$event;reset();sprint='';loadFlow();message.set('')">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
@@ -145,7 +165,7 @@
 </section>}
 } @else if(view==='Dashboard'){
 <header><h2>Workspace overview</h2><small>{{w.today}} · {{w.teams.length}} teams</small></header>
-<div class="metrics">
+<div class="metrics summary">
 @for(m of metrics;track m){<button (click)="drill(m)">{{m}}<b>{{count(m)}}</b></button>}
 </div>
 <div class="overview">
@@ -213,7 +233,7 @@
 <label>Due by<input type="date" [(ngModel)]="until"></label>
 <button (click)="product='';project='';priority='';until=''">Clear</button></section>
 @for(t of personal;track t.id){
-<button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span>{{t.priority}}</span><span>{{t.status}} {{t.blocker?'· Blocked':''}}</span><span>{{t.due||'No deadline'}}</span></button>
+<button class="row" (click)="edit(t)"><b>{{t.title}}<small>{{label(t)}}</small></b><span class="tag" [attr.data-priority]="t.priority">{{t.priority}}</span><span>{{t.status}} {{t.blocker?'· Blocked':''}}</span><span>{{t.due||'No deadline'}}</span></button>
 } @empty {<p>No assignments match these filters.</p>}
 } @else if(view==='Reports'){
 <h2>Delivery report</h2>
@@ -311,7 +331,7 @@
 @for(stage of stages;track stage){
 <div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{stage}} · {{column(stage).length}}</strong>
 @for(t of column(stage);track t.id){
-<button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{t.kind}} · {{t.priority}}</small>
+<button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{t.kind}} <span class="tag" [attr.data-priority]="t.priority">{{t.priority}}</span></small>
 <b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||'Undated'}}</small>
 @if(t.blocker){<em>Blocked · {{t.blocker}}</em>}</button>}
 </div>}</div>
@@ -393,5 +413,11 @@
 @if(history().length){<h3 id="activity">Activity</h3>@for(h of history();track $index){<p>{{h}}</p>}}
 </article></dialog>}
 </div>
-} @else {<a href="/login">Sign in with Keycloak</a>}
+} @else {
+@if(accounts().length){
+<small class="eyebrow">LOCAL DEMO · SAMPLE DATA</small>
+<h1>Choose a team role</h1><p>Explore projects, assign work and review delivery. Sign out to switch roles.</p>
+@for(account of accounts();track account.id){
+<button class="persona" (click)="signIn(account.id)"><span>{{account.name[0]}}</span><b>{{account.name}}</b><small>{{account.role}}</small></button>}
+} @else {<a href="/login">Sign in with Keycloak</a>}}
 </main>

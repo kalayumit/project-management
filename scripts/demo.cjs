@@ -21,5 +21,30 @@ const assert=require('node:assert/strict');
     await post('/demo/signin/developer',{});
     assert.equal((await work()).tickets.length,16);
     assert.equal((await post('/api/workspace',profile)).status(),403);
+    await page.context().clearCookies();
+    await page.goto('/');
+    await page.locator('.persona').filter({hasText:'Admin'}).click();
+    await page.getByText('Workspace overview').waitFor();
+    const tab=name=>page.getByRole('button',{name,exact:true}).click();
+    await tab('Settings');
+    await page.getByLabel('Workspace name').fill('Delivery studio');
+    await page.getByLabel('Accent').selectOption('Indigo');
+    await page.getByLabel('Landing page').selectOption('My Tasks');
+    await tab('Save settings');
+    await page.getByText('Workspace settings saved.').waitFor();
+    await page.reload();
+    await page.locator('main[data-accent="Indigo"]').waitFor();
+    await page.locator('h2').filter({hasText:'My Tasks'}).waitFor();
+    await page.locator('.brand').getByText('Delivery studio').waitFor();
+    await tab('Sign out');
+    await page.locator('.persona').filter({hasText:'Member'}).click();
+    await page.locator('.row').first().waitFor();
+    assert.equal(await page.getByRole('button',{name:'Settings',exact:true}).count(),0);
+    await page.setViewportSize({width:390,height:844});
+    for(const name of ['Dashboard','Board','Calendar','My Tasks']){
+      await tab(name);
+      await page.locator('.tabs button[aria-current="page"]').filter({hasText:name}).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
+    }
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

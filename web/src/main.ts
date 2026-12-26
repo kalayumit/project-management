@@ -4,6 +4,7 @@ import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
 
+interface Profile {id:string;organization:string;name:string;contact:string;accent:string;landing:string;priority:string;revision:number}
 interface Team { id:string; name:string; workspace:string }
 interface Person { canComment:boolean; canLog:boolean; canComplete:boolean; canDelivery:boolean; active:boolean; id:string; teamId:string; name:string; role:string }
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
@@ -26,6 +27,7 @@ interface Ticket {
 }
 interface Note {id:string; author:string; at:string; body:string; mention:string|null; filename:string|null}
 interface Work {
+  workspaces:Profile[]; editable:string[];
   mailReady:boolean;
   preferences:{id:string;assignment:boolean;mention:boolean;reminder:boolean;days:number}[];
   workflows:{id:string;edges:string[];reasons:string[];revision:number}[];
@@ -178,9 +180,70 @@ class WorkApp {
       m.name.toLowerCase().includes(this.search.trim().toLowerCase()))??[];
   }
   get recipients(){return this.people.filter(m=>m.active);}
+  accounts=signal<{id:string;name:string;role:string}[]>([]);
+  settings=signal<Profile|null>(null);
+  get profile(){
+    const w=this.work();
+    return w?.workspaces.find(p=>p.id===w.teams.find(t=>t.id===this.team)?.workspace)??w?.workspaces[0];
+  }
+  get displayName(){
+    const w=this.work();
+    return w?.members.find(m=>w.mine.includes(m.id))?.name??'';
+  }
+  get groups(){
+    const sections=[
+      {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
+      {title:'Execution',items:['List','Board','Planning','Calendar','Gantt','Delivery']},
+      {title:'Insights',items:['Portfolio','Sprints','Capacity','Reports']},
+      {title:'Manage',items:['Workflow','Notifications','Administration','Settings']}
+    ];
+    return sections.map(s=>({...s,items:s.items.filter(x=>this.tabs.includes(x))}));
+  }
+  icons:Record<string,string>={
+    Dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+    'My Tasks':'M20 12v8H4V4h11 M8 11l4 4 9-10',
+    Inbox:'M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5',
+    Search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M16 16l6 6',
+    List:'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1',
+    Board:'M3 4h4v16H3z M10 4h4v10h-4z M17 4h4v13h-4z',
+    Planning:'M5 5h14v16H5z M9 3h6v4H9z M9 11h6 M9 15h4',
+    Calendar:'M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4',
+    Gantt:'M3 3v18h18 M6 6h6 M9 11h8 M15 16h6',
+    Delivery:'M5 22V3h15l-4 5 4 5H5',
+    Portfolio:'M3 7h18v13H3z M9 7V4h6v3 M3 12h18 M12 11v3',
+    Sprints:'M3 17l5-8 5 5 8-10 M16 4h5v5',
+    Capacity:'M3 20V9h4v11z M10 20V3h4v17z M17 20V13h4v7z',
+    Reports:'M5 3h10l4 4v14H5z M9 11h6 M9 15h6',
+    Workflow:'M3 3h6v6H3z M15 15h6v6h-6z M9 6h9v9 M6 9v9h9',
+    Notifications:'M5 11a7 7 0 0 1 14 0v4l2 3H3l2-3z M10 21h4',
+    Administration:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 11l3 3 5-6',
+    Settings:'M3 6h5m4 0h9 M3 12h11m4 0h3 M3 18h5m4 0h9 M8 4h4v4H8z M14 10h4v4h-4z M8 16h4v4H8z'
+  };
+  async demoOptions(){
+    const r=await fetch('/demo/accounts');
+    if(r.ok)this.accounts.set(await r.json());
+  }
+  async signIn(id:string){
+    const r=await fetch('/demo/signin/'+id,{method:'POST',headers:{'X-Work':'1'}});
+    if(r.ok)location.reload();else this.message.set('Demo account unavailable.');
+  }
+  chooseProfile(id:string){
+    const p=this.work()?.workspaces.find(p=>p.id===id);
+    this.settings.set(p?{...p}:null);
+  }
+  async saveProfile(p:Profile){
+    this.busy.set(true);
+    try{
+      const r=await fetch('/api/workspace',{method:'POST',headers:{'X-Work':'1','Content-Type':'application/json'},body:JSON.stringify(p)});
+      if(!r.ok){this.message.set(r.status===409?'Another administrator made changes. Reload settings.':'Check workspace access, organization, name and email.');return;}
+      this.settings.set(await r.json());await this.refresh();
+      this.message.set('Workspace settings saved.');
+    }finally{this.busy.set(false);}
+  }
   get tabs(){
     const tabs=['Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications'];
     if(this.adminTeams.length) tabs.push('Administration');
+    if(this.work()?.editable.length)tabs.push('Settings');
     return tabs;
   }
   async manage(path:string, payload:unknown){
@@ -435,6 +498,7 @@ class WorkApp {
   }
   navigate(tab:string){
     this.view=tab;this.draft=null;this.entry=null;this.message.set('');
+    if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
     this.audit.set([]);
     if(tab==='Sprints')void this.loadTrend();
@@ -477,6 +541,7 @@ class WorkApp {
   }
   adminLabel(id:string){return this.work()?.members.find(m=>m.id===id)?.name??id;}
   constructor() {
+    void this.demoOptions();
     this.hub.on('InboxChanged',()=>void this.refresh(true));
     this.hub.onreconnecting(()=>this.live.set(false));
     this.hub.onclose(()=>this.live.set(false));
@@ -504,9 +569,12 @@ class WorkApp {
       if(this.draft && !updated.teams.some(t=>t.id===this.draft?.teamId))this.draft=null;
       if(!this.month)this.month=updated.today.slice(0,7);
       if(!this.week)this.week=this.monday(updated.today);
+      const initial=!this.work();
       this.work.set(updated);
+      if(this.view==='Settings'&&!updated.editable.includes(this.settings()?.id??''))this.navigate('My Tasks');
       if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
       if (!this.work()?.teams.some(t=>t.id===this.team)) { this.team = this.work()?.teams[0]?.id ?? ''; this.reset(); }
+      if(initial)this.view=this.profile?.landing??'My Tasks';
       if(this.view==='Sprints' && (this.trendTeam!==this.team || !background))void this.loadTrend();
       if(!background)this.message.set('');
     } catch { this.message.set('Unable to connect.'); }
@@ -533,7 +601,7 @@ class WorkApp {
     this.history.set([]); this.notes.set([]);
     this.comment=''; this.mention=null; this.file=null; this.noteId=crypto.randomUUID();
     if(t){if(this.team!==t.teamId){this.sprint='';this.nextId=null;}this.team=t.teamId;this.area=t.areaId;this.parent=null;}
-    this.draft = t ? {...t,reason:null} : {title:'',description:'',rank:0,parentId:null,sprintId:null,milestoneId:null,teamId:this.team,areaId:this.area,kind:'Task',priority:'Normal',status:'Backlog',assignee:null,due:null,revision:0};
+    this.draft = t ? {...t,reason:null} : {title:'',description:'',rank:0,parentId:null,sprintId:null,milestoneId:null,teamId:this.team,areaId:this.area,kind:'Task',priority:this.profile?.priority??'Normal',status:'Backlog',assignee:null,due:null,revision:0};
     if (!t?.id) return;
     this.code.set([]);void this.loadCode(t.id);
     void this.loadNotes(t.id);
