@@ -241,7 +241,7 @@ class WorkApp {
   }
   dragged='';
   ordering=false;
-  get reorderable(){return this.lead&&!this.sprint&&!this.urgentFirst&&!this.ordering;}
+  get reorderable(){return this.lead&&!this.sprint&&this.planFilter==='All items'&&!this.urgentFirst&&!this.ordering;}
   beginRank(event:DragEvent,t:Ticket){
     if(!this.reorderable||!event.dataTransfer||!t.id){event.preventDefault();return;}
     this.dragged=t.id;
@@ -272,6 +272,26 @@ class WorkApp {
     void this.edit(child?undefined:t);
     if(child && this.draft)Object.assign(this.draft,{parentId:t.id});
     this.changes.detectChanges();
+  }
+  planFilter='All items';
+  readonly planFilters=['All items','High or urgent','Unassigned','Missing estimates','Blocked'];
+  planningItems(items:Ticket[],filter:string){
+    if(filter==='All items')return items;
+    return items.filter(t=>t.status!=='Done' && (
+      filter==='High or urgent'?['High','Urgent'].includes(t.priority):
+      filter==='Unassigned'?!t.assignee:
+      filter==='Missing estimates'?!t.estimateMinutes:
+      this.waiting(t)||!!t.blocker));
+  }
+  loadFilter='Everyone';
+  get visibleCapacity(){
+    return this.capacity.filter(c=>this.loadFilter==='Everyone' ||
+      (this.loadFilter==='Capacity unset'?c.limit===undefined:
+       this.loadFilter==='Over capacity'?c.limit!==undefined&&c.load>c.limit:
+       c.limit!==undefined&&c.load<c.limit));
+  }
+  loadShare(minutes:number,load:number,limit?:number){
+    return 100*minutes/Math.max(load,limit??0,1);
   }
   get scopeStats(){
     const open=this.backlog.filter(t=>t.status!=='Done');
@@ -557,7 +577,7 @@ class WorkApp {
         const remaining=due.reduce((n,t)=>n+Math.max(0,(t.estimateMinutes??0)-this.spent(t)),0);
         const logged=w.logs.filter(l=>l.memberId===m.id&&l.day>=this.week&&l.day<=end).reduce((n,l)=>n+l.minutes,0);
         const limit=w.allocations.find(a=>a.memberId===m.id&&a.monday===this.week)?.minutes;
-        return {m,team:w.teams.find(t=>t.id===m.teamId)?.name,remaining,logged,limit,
+        return {m,due,team:w.teams.find(t=>t.id===m.teamId)?.name,remaining,logged,limit,
           load:remaining+logged,missing:open.filter(t=>!t.due||!t.estimateMinutes).length,
           admin:w.members.some(p=>p.teamId===m.teamId&&w.mine.includes(p.id)&&['Admin','Lead'].includes(p.role))};
       });

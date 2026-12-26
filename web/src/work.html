@@ -535,16 +535,26 @@
 <label>{{tr('Team')}}<select [(ngModel)]="byTeam"><option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
 <p>{{week}} – {{shift(week,6)}} · {{tr('Hours logged this week plus remaining estimates due this week. Capacity is set per team membership.')}}</p>
 @if(weeklySummary;as totals){<p class="panel" data-load>{{tr('Over capacity')}} {{totals.over}} · {{hours(totals.excess)}} h · {{tr('Available hours')}} {{hours(totals.spare)}} · {{tr('Capacity unset')}} {{totals.unset}}</p>}
-@for(c of capacity;track week + c.m.id){
+<label>{{tr('Workload filter')}}<select data-load-filter [(ngModel)]="loadFilter">
+@for(key of ['Everyone','Over capacity','Spare capacity','Capacity unset'];track key){<option [value]="key">{{tr(key)}}</option>}
+</select></label>
+<small>{{tr('Totals include everyone in the selected team scope.')}}</small>
+@for(c of visibleCapacity;track week + c.m.id){
 <section class="panel allocation">
-<div><b>{{c.m.name}} · {{c.team}}</b><small>{{hours(c.logged)}} h logged · {{hours(c.remaining)}} h remaining</small>
+<div><b>{{c.m.name}} · {{c.team}}</b><small>{{tr('Logged')}} {{hours(c.logged)}} h · {{tr('Remaining')}} {{hours(c.remaining)}} h</small>
+@if(c.due.length){<details class="due-list"><summary>{{tr('Due this week')}} · {{c.due.length}}</summary>
+@for(t of c.due;track t.id){<button (click)="edit(t)">{{t.title}} · {{t.due}}</button>}</details>}
 @if(c.missing){<small>{{c.missing}} {{tr('open tasks missing estimate or deadline')}}</small>}</div>
 <div><strong>{{hours(c.load)}} h / {{c.limit===undefined?tr('Unset'):hours(c.limit)+' h'}}</strong>
-@if(c.limit!==undefined){<progress [max]="c.limit||1" [value]="c.load" aria-label="Allocated workload"></progress>
+@if(c.limit!==undefined){<div class="load-bar" aria-hidden="true">
+<i [style.width.%]="loadShare(c.logged,c.load,c.limit)"></i><i [style.width.%]="loadShare(c.remaining,c.load,c.limit)"></i>
+@if(c.load>c.limit){<b [style.left.%]="loadShare(c.limit,c.load,c.limit)"></b>}</div>
+@if(c.limit>0){<small>{{loadShare(c.load,0,c.limit).toFixed(0)}}% {{tr('allocated')}}</small>}
+@if(c.limit>c.load){<small>{{hours(c.limit-c.load)}} h {{tr('available')}}</small>}
 @if(c.load>c.limit){<em>{{hours(c.load-c.limit)}} {{tr('h over capacity')}}</em>}}</div>
 @if(c.admin){<label>{{tr('Available minutes')}}<input #limit type="number" min="0" max="10080" required [value]="c.limit??''"></label>
 <button (click)="limit.reportValidity() && post('capacity',{memberId:c.m.id,monday:week,minutes:limit.valueAsNumber})">{{tr('Set capacity')}}</button>}
-</section>}
+</section>} @empty {<p>{{tr('No matching work.')}}</p>}
 } @else if(view==='Dashboard'){
 <header><h2>{{tr('Workspace overview')}}</h2><small>{{w.today}} · {{w.teams.length}} {{tr('teams')}}</small></header>
 <div class="metrics summary">
@@ -712,12 +722,17 @@
 <section><h3>{{backlog.length}} {{tr('items')}}</h3>
 <label>{{tr('Sort by')}}<select aria-label="Planning order" [(ngModel)]="urgentFirst"><option [ngValue]="false">{{tr('Rank')}}</option><option [ngValue]="true">{{tr('Priority')}}</option></select></label></section>
 @if(scopeStats;as stats){<p class="panel" data-scope>{{tr('Open estimates')}} · {{hours(stats.minutes)}} h · {{tr('Missing estimates')}} {{stats.missing}} · {{tr('Blocked')}} {{stats.waiting}}</p>}
-@for(t of backlog;track t.id;let i=$index;let last=$last){
+@let planned=backlog;
+<div class="slices" data-triage>
+@for(key of planFilters;track key){<button [attr.aria-pressed]="key===planFilter" (click)="planFilter=key">{{tr(key)}} <b>{{planningItems(planned,key).length}}</b></button>}
+</div>
+@if(planFilter!=='All items'){<small>{{tr('Filters show open work only. Select all items and rank order to reorder the backlog.')}}</small>}
+@for(t of planningItems(planned,planFilter);track t.id;let i=$index;let last=$last){
 <div class="rankline" (dragover)="$event.preventDefault()" (drop)="$event.preventDefault();moveRank(dragged,i)">
 @if(reorderable){<button [attr.aria-label]="tr('Move up')+' '+t.title" [disabled]="i===0" (click)="moveRank(t.id!,i-1)">↑</button>
 <button [attr.aria-label]="tr('Move down')+' '+t.title" [disabled]="last" (click)="moveRank(t.id!,i+1)">↓</button>}
 <button class="row planning" [attr.draggable]="reorderable" (dragstart)="beginRank($event,t)" (dragend)="dragged=''" (click)="edit(t)"><b>{{t.rank}} · {{t.title}} · {{tr(t.priority)}} @if(waiting(t)||t.blocker){<em>{{tr("Blocked")}}</em>}<small>{{label(t)}}</small></b>
-<span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button></div>}
+<span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button></div>} @empty {<p>{{tr('No matching work.')}}</p>}
 <h3>{{tr('Milestones')}}</h3>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
 } @else if(view==='Inbox'){

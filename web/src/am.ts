@@ -528,5 +528,16 @@ export const am:Record<string,string> = {
   "All cards": "ሁሉም ካርዶች",
   "Reset board filters": "የሰሌዳ ማጣሪያዎችን አጽዳ",
   "Select task ID": "የሥራ መለያ ምረጥ",
-  "Stages in current results": "በውጤቶቹ ውስጥ ያሉ ደረጃዎች"
+  "Stages in current results": "በውጤቶቹ ውስጥ ያሉ ደረጃዎች",
+  "All items": "ሁሉም ተግባራት",
+  "High or urgent": "ከፍተኛ ወይም አስቸኳይ",
+  "Filters show open work only. Select all items and rank order to reorder the backlog.": "ማጣሪያዎች ያልተጠናቀቁ ሥራዎችን ብቻ ያሳያሉ። ቅደም ተከተሉን ለመቀየር ሁሉንም ተግባራትና ደረጃን ይምረጡ።",
+  "Workload filter": "የሥራ ጫና ማጣሪያ",
+  "Everyone": "ሁሉም",
+  "Spare capacity": "ትርፍ ጊዜ",
+  "Totals include everyone in the selected team scope.": "ድምሩ በተመረጡት ቡድኖች ውስጥ ያሉ አባላትን ሁሉ ያካትታል።",
+  "Logged": "የተመዘገበ",
+  "Due this week": "በዚህ ሳምንት የሚያልቅ",
+  "allocated": "የተመደበ",
+  "available": "የሚገኝ"
 };

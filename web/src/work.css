@@ -203,3 +203,10 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .completion b{font-size:1.45rem;margin-right:.6rem}
 .task-code{user-select:all;font-family:monospace}
 .board-tools output{font-variant-numeric:tabular-nums;padding:.6rem}
+
+.load-bar{display:flex;position:relative;height:.8rem;background:var(--edge);border-radius:5px;overflow:hidden;margin:.45rem 0}
+.load-bar i{background:var(--accent)}
+.load-bar i+i{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,var(--pale) 3px 6px)}
+.load-bar b{position:absolute;top:0;bottom:0;width:3px;background:#e45035}
+.due-list button{display:block;width:100%;text-align:left;margin-top:.4rem}
+.allocation>div{min-width:0;overflow-wrap:anywhere}
