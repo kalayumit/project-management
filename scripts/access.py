@@ -326,3 +326,16 @@ profile=settings["workspaces"][0]
 other("api/workspace",profile,403)
 dev("api/workspace",profile,403)
 lead("api/workspace",profile,403)
+
+# The server derives personal profile identity from the authenticated session.
+profile_input=dict(name="Test alias",jobTitle="QA",theme="Dark",language="am",
+                   landing="Calendar",compact=True,revision=0,subject="lead")
+client(None)("api/profile",profile_input,401)
+worker("api/profile",dict(profile_input,language="unknown"),400)
+worker("api/profile",profile_input,204)
+worker("api/profile",profile_input,409)
+personal=worker("api/work")["personal"]
+assert personal["revision"]==1 and personal["language"]=="am" and "subject" not in personal
+assert lead("api/work")["personal"] is None
+worker("api/profile",dict(profile_input,theme="System",revision=1),204)
+assert worker("api/work")["personal"]["revision"]==2

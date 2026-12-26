@@ -25,6 +25,11 @@ const assert=require('node:assert/strict');
     await page.goto('/');
     await page.locator('.persona').filter({hasText:'Admin'}).click();
     await page.getByText('Workspace overview').waitFor();
+    const capture=async name=>{
+      const data=(await page.screenshot({type:'jpeg',quality:46})).toString('base64');
+      for(let i=0;i<data.length;i+=3000) console.log('PREVIEW_'+name+' '+data.slice(i,i+3000));
+    };
+    await capture('overview');
     const tab=name=>page.getByRole('button',{name,exact:true}).click();
     await tab('Settings');
     await page.getByLabel('Workspace name').fill('Delivery studio');
