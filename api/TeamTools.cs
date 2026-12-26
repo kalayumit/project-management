@@ -17,7 +17,8 @@ public record KnowledgePage(Guid Id,Guid PageId,Guid TeamId,Guid AreaId,string T
     public bool RemoveAsset {get;init;}
 }
 public record ProjectKit(Guid Id,Guid TeamId,string Name,Guid[] Steps,bool Sequential,int Revision);
-public record KitLaunch(Guid TeamId,Guid KitId,int Revision,string Name,Guid? ProductId);
+public record KitLaunch(Guid TeamId,Guid KitId,int Revision,string Name,Guid? ProductId,
+    string? Description=null, DateOnly? StartDate=null, DateOnly? TargetDate=null, Guid? LeadId=null);
 
 [DbContext(typeof(WorkDb))]
 [Migration("20261226001000_TeamTools")]
@@ -125,12 +126,16 @@ public static partial class WorkApi
         if(string.IsNullOrWhiteSpace(x.Name)||x.Name.Length>160)return Results.BadRequest();
         await using var tx=await db.Database.BeginTransactionAsync();
         await LockTeam(db,x.TeamId);
+        actor=await CurrentActor(db,ctx,x.TeamId);
+        if(actor==null||!Lead(actor))return Results.StatusCode(403);
         var kit=await db.ProjectKits.SingleOrDefaultAsync(k=>k.TeamId==x.TeamId&&k.Id==x.KitId);
         if(kit==null||kit.Revision!=x.Revision)return Results.Conflict();
         if(x.ProductId!=null&&!await db.Areas.AnyAsync(a=>a.Id==x.ProductId&&a.Kind=="Product"&&
             a.Teams.Contains(x.TeamId)&&!a.Archived))return Results.BadRequest();
         var cards=await db.PlanningCards.Where(c=>c.TeamId==x.TeamId&&c.PlanId==null).ToDictionaryAsync(c=>c.Id);
-        var project=new Area(Guid.NewGuid(),"Project",x.Name.Trim(),x.ProductId,[x.TeamId],false);
+        var project=new Area(Guid.NewGuid(),"Project",x.Name.Trim(),x.ProductId,[x.TeamId],false,
+            x.Description?.Trim(),x.StartDate,x.TargetDate,x.LeadId);
+        if(!await ValidProjectDetails(db,project))return Results.BadRequest();
         db.Areas.Add(project);
         await db.SaveChangesAsync();
         var rules=await db.Rules.FindAsync(x.TeamId);

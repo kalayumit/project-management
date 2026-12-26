@@ -29,7 +29,76 @@
 <optgroup [label]="tr(group.title)">@for(tab of group.items;track tab){<option [value]="tab" [label]="tr(tab)"></option>}</optgroup>}
 </select></header>
 @if(!draft && message()){<p role="status">{{tr(message())}}</p>}
-@if(view==='Profile'){
+@if(view==='Projects'){
+@let projects=projectRows;
+<header><h2>{{tr('Projects')}} <span class="role-pill">{{projects.length}}</span></h2>
+@if(managedTeams.length){<button class="primary" data-new-project (click)="startProject(projectDialog)"><span aria-hidden="true">+</span> {{tr('New project')}}</button>}</header>
+<div class="project-tools">
+<input type="search" [attr.aria-label]="tr('Search projects')" [placeholder]="tr('Search projects')" [(ngModel)]="projectQuery">
+<select [attr.aria-label]="tr('Parent product')" [(ngModel)]="gridProduct"><option value="">{{tr('All products')}}</option>
+<option value="standalone">{{tr('Standalone')}}</option>
+@for(a of w.areas;track a.id){@if(a.kind==='Product'){<option [value]="a.id">{{a.name}}</option>}}</select>
+<select [attr.aria-label]="tr('Team')" [(ngModel)]="gridTeam"><option value="">{{tr('All teams')}}</option>
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select>
+<label class="check"><input type="checkbox" [(ngModel)]="includeArchived">{{tr('Include archived')}}</label>
+<nav><button [attr.aria-label]="tr('Grid view')" [attr.aria-pressed]="!projectList" (click)="projectList=false"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+<button [attr.aria-label]="tr('List view')" [attr.aria-pressed]="projectList" (click)="projectList=true"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button></nav>
+</div>
+<div class="project-grid" [class.project-list]="projectList">
+@for(r of projects;track r.a.id){
+<article class="project-card" [attr.data-project]="r.a.id">
+<header><span class="folder-icon"><svg viewBox="0 0 24 24"><path [attr.d]="icons['Projects']"/></svg></span>
+<details><summary [attr.aria-label]="tr('Project actions')+' '+r.a.name">•••</summary>
+<nav>@for(teamId of r.a.teams;track teamId){
+<b>{{teamNameFor(teamId)}}</b>
+@for(dest of ['Board','List','Delivery'];track dest){<button (click)="openProject(r.a,teamId,dest)">{{tr(dest)}}</button>}}
+</nav></details></header>
+<div><button class="project-title" (click)="openProject(r.a,r.team,'Board')">{{r.a.name}}</button>
+<small>{{r.parent}} · {{teamNameFor(r.team)}}</small>
+@if(r.a.leadId){<small>{{tr('Project lead')}} · {{deliveryOwner(r.a.leadId)}}</small>}
+@if(r.a.description){<small class="project-desc" [title]="r.a.description">{{r.a.description}}</small>}</div>
+<span class="project-state" [attr.data-state]="r.status">{{tr(r.status)}}</span>
+<div class="project-progress"><header><span>{{r.done}} / {{r.total}} {{tr('tasks')}}</span><b>{{r.percent}}%</b></header>
+<progress [value]="r.done" [max]="r.total||1" [attr.aria-label]="r.a.name"></progress></div>
+<footer><div>@for(p of r.people.slice(0,3);track $index){<span [title]="p.name">{{p.initials}}</span>}
+@if(r.people.length>3){<span>+{{r.people.length-3}}</span>}</div>
+<small [title]="tr('Target date')">@if(r.a.startDate){<span>{{r.a.startDate}} – </span>}{{r.a.targetDate||tr('Undated')}}</small></footer>
+</article>
+} @empty {<p>{{tr('No projects match this view.')}}</p>}
+</div>
+<dialog #projectDialog class="project-dialog" aria-labelledby="project-heading" (cancel)="projectSaving() && $event.preventDefault()">
+@let pf=projectForm;
+<form (ngSubmit)="submitProject(projectDialog)">
+<header><h2 id="project-heading">{{tr('Create project')}}</h2><button type="button" [disabled]="projectSaving()" [attr.aria-label]="tr('Close')" (click)="projectDialog.close()">×</button></header>
+<fieldset [disabled]="projectSaving()">
+<div class="project-pair">
+<button type="button" [attr.aria-pressed]="!pf.template" (click)="pf.template=false">{{tr('Start from scratch')}}</button>
+<button type="button" [attr.aria-pressed]="pf.template" (click)="pf.template=true">{{tr('Use template')}}</button></div>
+<label>{{tr('Project name')}} *<input autofocus required name="name" maxlength="160" [(ngModel)]="pf.name"></label>
+<div class="project-pair">
+<label>{{tr('Parent product')}}<select name="parent" [(ngModel)]="pf.productId">
+<option value="">{{tr('Standalone')}}</option>
+@for(a of projectProducts;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>
+<label>{{tr('Team')}} *<select name="team" required [(ngModel)]="pf.teamId" (ngModelChange)="pf.productId='';pf.leadId='';pf.kitId=''">
+@for(t of managedTeams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+</div>
+@if(pf.template){<label>{{tr('Project template')}} *<select name="kit" required [(ngModel)]="pf.kitId">
+<option value="">{{tr('Select a template')}}</option>
+@for(k of projectKits;track k.id){<option [value]="k.id">{{k.name}} · {{k.steps.length}} {{tr('tasks')}}</option>}</select></label>
+@if(!projectKits.length){<small>{{tr('Create a template for this team in Templates first.')}}</small>}}
+<label>{{tr('Description')}}<textarea name="description" maxlength="2000" rows="2" [(ngModel)]="pf.description"></textarea></label>
+<div class="project-pair">
+<label>{{tr('Start date')}}<input type="date" name="start" [(ngModel)]="pf.startDate"></label>
+<label>{{tr('Target date')}}<input type="date" name="target" [(ngModel)]="pf.targetDate"></label>
+</div>
+@if(invalidProjectDates){<p role="alert">{{tr('Target date cannot precede the start date.')}}</p>}
+<label>{{tr('Project lead')}}<select name="lead" [(ngModel)]="pf.leadId"><option value="">{{tr('Unassigned')}}</option>
+@for(p of w.members;track p.id){@if(p.active&&p.role!=='Viewer'&&p.teamId===pf.teamId){<option [value]="p.id">{{p.name}}</option>}}</select></label>
+@if(projectError()){<p role="alert">{{tr(projectError())}}</p>}
+<footer><button type="button" (click)="projectDialog.close()">{{tr('Cancel')}}</button>
+<button type="submit" class="primary" [disabled]="!pf.name.trim()||invalidProjectDates||!pf.teamId||(pf.template&&!pf.kitId)">{{tr('Create project')}}</button></footer>
+</fieldset></form></dialog>
+} @else if(view==='Profile'){
 @if(account();as p){
 <h2>{{tr('Personal profile')}}</h2>
 <section class="panel profile">

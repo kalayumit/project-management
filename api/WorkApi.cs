@@ -173,17 +173,25 @@ public static partial class WorkApi
             if (a.Teams.Except(Mine(ctx).Where(Lead).Select(m => m.TeamId)).Any()) return Results.StatusCode(403);
             if (await db.Teams.Where(t => a.Teams.Contains(t.Id)).Select(t => t.Workspace).Distinct().CountAsync() != 1)
                 return Results.BadRequest();
+            await using var projectTx=await db.Database.BeginTransactionAsync();
+            foreach(var teamId in a.Teams.Distinct().Order()){
+                await LockTeam(db,teamId);
+                var creator=await CurrentActor(db,ctx,teamId);
+                if(creator==null||!Lead(creator))return Results.StatusCode(403);
+            }
+            if(!await ValidProjectDetails(db,a))return Results.BadRequest();
             if (a.ProductId != null)
             {
                 var parent = await db.Areas.FindAsync(a.ProductId);
                 if (a.Kind != "Project" || parent is not { Kind: "Product", Archived: false }
                     || a.Teams.Except(parent.Teams).Any()) return Results.BadRequest();
             }
-            var area = a with { Id = Guid.NewGuid(), Archived = false, Teams = a.Teams.Distinct().ToArray() };
+            var area = a with { Id = Guid.NewGuid(), Name=a.Name.Trim(), Description=a.Description?.Trim(), Archived = false, Teams = a.Teams.Distinct().ToArray() };
             db.Areas.Add(area);
             foreach(var team in area.Teams)
                 Audit(db,Mine(ctx).Single(m=>m.TeamId==team),area.Kind+" created",area.Id,area.Name);
             await db.SaveChangesAsync();
+            await projectTx.CommitAsync();
             return Results.Ok(area);
         });
         api.MapPost("/areas/{id:guid}/archive", async Task<IResult> (Guid id, WorkDb db, HttpContext ctx) =>
