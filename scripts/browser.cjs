@@ -46,9 +46,10 @@ const assert = require('node:assert/strict');
     await page.locator('dialog').waitFor({state:'hidden'});
     await page.getByRole('button',{name:'Board',exact:true}).click();
     const card=page.locator('.card').filter({hasText:input.title});
-    await card.dragTo(page.locator('[data-stage="To Do"]'));
-    await page.locator('[data-stage="To Do"] .card').filter({hasText:input.title}).waitFor();
     await page.setViewportSize({width:1920,height:1080});
+    await card.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await card.dragTo(page.locator('[data-stage="To Do"]'),{targetPosition:{x:80,y:40}});
+    await page.locator('[data-stage="To Do"] .card').filter({hasText:input.title}).waitFor();
     await page.locator('[data-stage="To Do"] .card').filter({hasText:input.title})
       .dragTo(page.locator('[data-stage="Done"]'),{targetPosition:{x:80,y:20}});
     await page.getByText('This move is outside the team workflow.').waitFor();
