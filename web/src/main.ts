@@ -585,7 +585,7 @@ class WorkApp {
   get threads(){return this.localPosts.filter(p=>!p.parentId&&p.channel===this.channel.trim()&&(!this.focusThread||p.id===this.focusThread)).reverse();}
   postById(id:string){return this.work()!.posts.find(p=>p.id===id);}
   resetThread(){this.channel='General';this.focusThread=this.replying=this.replyText=this.bodyText='';}
-  async publish(parentId:string|null){
+  async publishDiscussion(parentId:string|null){
     if(this.sendingPost)return;
     this.sendingPost=true;
     try{await this.post('discussions',{teamId:this.team,areaId:this.area,channel:this.channel,
@@ -594,6 +594,11 @@ class WorkApp {
   openDiscussion(p:Discussion){
     this.navigate('Discussions');this.team=p.teamId;this.area=p.areaId;this.sprint='';
     this.channel=p.channel;this.focusThread=p.parentId||p.id;
+  }
+  get resultCount(){
+    if(this.view!=='Search'||!this.query.trim())return this.matches.length;
+    const extra=this.globalResults;
+    return this.matches.length+extra.areas.length+extra.pages.length+extra.posts.length;
   }
   get globalResults(){
     const w=this.work()!, words=this.query.toLowerCase().trim().split(/\s+/);

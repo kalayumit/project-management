@@ -55,6 +55,30 @@ lead(path, note, 204)
 assert len(dev(path)) == 1
 assert dev("api/files/" + note["id"]) == b"hi"
 other("api/files/" + note["id"], status=404)
+# Project pages and replies must stay inside the authorizing team.
+page_input=dict(teamId=a,areaId=project["id"],title="Setup",body="**Private**",formatted=True,
+                filename="guide.txt",upload="aGk=")
+lead("api/knowledge",dict(page_input,filename="../guide.txt"),400)
+page_v1=lead("api/knowledge",page_input)
+other("api/page-files/"+page_v1["assetId"],status=404)
+assert not other("api/work")["pages"]
+thread=dict(teamId=a,areaId=project["id"],channel="Review",body="Ready?")
+reader("api/discussions",thread,403)
+root=lead("api/discussions",thread)
+reply=dict(thread,parentId=root["id"],body="Checked")
+lead("api/discussions",dict(reply,areaId=product["id"]),400)
+other("api/reminders",dict(postId=root["id"],day=work["today"]),404)
+assert not other("api/work")["posts"]
+mine_a=next(m["id"] for m in work["members"] if m["id"] in work["mine"] and m["teamId"]==a)
+dev("api/thread-settings",dict(id=mine_a,mode="Off"),403)
+dev("api/discussions",reply)
+received=lead("api/work")["notices"]
+assert len(received)==1
+lead("api/notices/"+received[0]["id"]+"/read",{},204)
+lead("api/thread-settings",dict(id=mine_a,mode="Off"),204)
+dev("api/discussions",reply)
+assert not lead("api/work")["notices"]
+lead("api/thread-settings",dict(id=mine_a,mode="Replies"),204)
 alerts = dev("api/work")["alerts"]
 assert sorted(x["kind"] for x in alerts) == ["Assigned","Mentioned"]
 assert not other("api/work")["alerts"]

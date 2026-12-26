@@ -124,7 +124,7 @@
 @if(focusThread){<button (click)="focusThread=''">{{tr('Show all threads')}}</button>}
 @if(me?.canComment&&role!=='Viewer'&&!archived&&selected){
 <label>{{tr('New discussion')}}<textarea maxlength="4000" [(ngModel)]="bodyText"></textarea></label>
-<button class="primary" [disabled]="sendingPost||!channel.trim()||!bodyText.trim()" (click)="publish(null)">{{tr('Post discussion')}}</button>}
+<button class="primary" [disabled]="sendingPost||!channel.trim()||!bodyText.trim()" (click)="publishDiscussion(null)">{{tr('Post discussion')}}</button>}
 @for(root of threads;track root.id){
 <article class="panel" data-thread><strong>{{person(root.author)}} · {{root.at}}</strong>
 <p class="prose">{{root.body}}</p>
@@ -132,7 +132,7 @@
 <blockquote><small>{{person(reply.author)}} · {{reply.at}}</small><p class="prose">{{reply.body}}</p></blockquote>}}
 @if(me?.canComment&&role!=='Viewer'&&!archived){
 @if(replying===root.id){<label>{{tr('Your reply')}}<textarea maxlength="4000" [(ngModel)]="replyText"></textarea></label>
-<button [disabled]="sendingPost||!replyText.trim()" (click)="publish(root.id)">{{tr('Send reply')}}</button>}
+<button [disabled]="sendingPost||!replyText.trim()" (click)="publishDiscussion(root.id)">{{tr('Send reply')}}</button>}
 @else {<button (click)="replying=root.id;replyText=''">{{tr('Reply')}}</button>}}
 <section><label>{{tr('Remind me')}}<input #when type="date" required [min]="w.today" [value]="w.today"></label>
 <button (click)="when.reportValidity()&&post('reminders',{postId:root.id,day:when.value})">{{tr('Set reminder')}}</button></section>
@@ -480,7 +480,7 @@
 <h3>{{tr('Velocity · completed tasks per closed sprint')}}</h3>
 @for(p of finishedSprints;track p.id){<div class="velocity"><span>{{p.name}}</span><progress [value]="p.completed" [max]="peak" aria-label="Completed tasks"></progress><b>{{p.completed}}</b></div>} @empty {<p>{{tr('No closed sprints.')}}</p>}
 } @else if(view==='Search'||view==='Calendar'||view==='Gantt'){
-<header><h2>{{tr(view)}} · {{matches.length}} {{tr('matches')}}</h2>
+<header><h2>{{tr(view)}} · {{resultCount}} {{tr('matches')}}</h2>
 @if(view!=='Search'){<label>{{tr('Month')}}<input type="month" aria-label="Schedule month" [ngModel]="month" (ngModelChange)="month=$event||w.today.slice(0,7)"></label>}</header>
 <details><summary>My saved views · {{w.views.length}}</summary>
 <section><input aria-label="View name" placeholder="View name" maxlength="80" [(ngModel)]="viewName">
