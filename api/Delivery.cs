@@ -5,7 +5,23 @@ using System.Text.Json;
 
 public record SprintClose(Guid Id, DateTimeOffset At, int Completed);
 public record Delivery(Guid Id, Guid TeamId, Guid AreaId, string Kind, string Name,
-    string State, string Severity, Guid? Owner, DateOnly? Target, string Notes, int Revision);
+    string State, string Severity, Guid? Owner, DateOnly? Target, string Notes, int Revision,
+    Guid? ReadyBy=null, Guid? ApprovedBy=null, bool ReviewRequired=false);
+
+[DbContext(typeof(WorkDb))]
+[Migration("20261227000300_ReleaseApproval")]
+public sealed class ReleaseApprovalMigration : Migration
+{
+    protected override void Up(MigrationBuilder m)=>m.Sql("""
+        ALTER TABLE "Rules" ADD "ReleaseApproval" boolean NOT NULL DEFAULT false;
+        ALTER TABLE "Deliveries" ADD "ReadyBy" uuid, ADD "ApprovedBy" uuid,
+            ADD "ReviewRequired" boolean NOT NULL DEFAULT false;
+        """);
+    protected override void Down(MigrationBuilder m)=>m.Sql("""
+        ALTER TABLE "Deliveries" DROP COLUMN "ReadyBy", DROP COLUMN "ApprovedBy", DROP COLUMN "ReviewRequired";
+        ALTER TABLE "Rules" DROP COLUMN "ReleaseApproval";
+        """);
+}
 public record CodeLink(Guid Id, Guid TicketId, string Url, string Title, string State, DateTimeOffset At);
 
 [DbContext(typeof(WorkDb))]
@@ -58,10 +74,22 @@ public static partial class WorkApi
             x.AreaId==d.AreaId && x.Kind=="Release" && x.Name.ToLower()==name.ToLower())) return Results.Conflict();
         if (d.State=="Released" && (old?.State!="Ready" ||
             await db.Tickets.AnyAsync(t=>t.ReleaseId==d.Id && t.Status!="Done"))) return Results.Conflict();
-        var saved=d with { Id=old?.Id??Guid.NewGuid(), Name=name, Revision=d.Revision+1 };
+        var actor=Mine(ctx).Single(m=>m.TeamId==d.TeamId);
+        var review=release && ((await db.Rules.FindAsync(d.TeamId))?.ReleaseApproval==true ||
+            old?.ReviewRequired==true);
+        if(review && d.State=="Released"){
+            if(!Lead(actor)||old!.ReadyBy==actor.Id)return Results.StatusCode(403);
+            if(old.ReadyBy==null || old.Name!=name || old.Owner!=d.Owner || old.Target!=d.Target ||
+                old.Notes!=d.Notes || old.Severity!=d.Severity)return Results.Conflict();
+        }
+        var saved=d with {
+            ReadyBy=d.State=="Ready"?actor.Id:d.State=="Released"?old?.ReadyBy:null,
+            ApprovedBy=review&&d.State=="Released"?actor.Id:null,
+            ReviewRequired=review&&d.State!="Planned",
+            Id=old?.Id??Guid.NewGuid(), Name=name, Revision=d.Revision+1 };
         if(old==null)db.Deliveries.Add(saved);
         else db.Entry(old).CurrentValues.SetValues(saved);
-        Audit(db,Mine(ctx).Single(m=>m.TeamId==d.TeamId),"Delivery saved",saved.Id,saved.Kind+" · "+saved.State);
+        Audit(db,actor,saved.ApprovedBy.HasValue?"Release approved":"Delivery saved",saved.Id,saved.Kind+" · "+saved.State);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Results.Ok(saved);

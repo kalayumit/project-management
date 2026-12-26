@@ -585,5 +585,26 @@ const assert=require('node:assert/strict');
     assert.equal((await post('/api/rules',automation)).status(),204);
     const savedRules=(await work()).rules.find(r=>r.id===recipient.teamId);
     assert.ok(savedRules.requireChecklist&&savedRules.resetChecklist);
+    await post('/demo/signin/lead',{});
+    const approverScope=await work();
+    const submitter=approverScope.members.find(m=>approverScope.mine.includes(m.id)&&m.role==='Lead');
+    const releaseArea=approverScope.areas.find(a=>a.teams.includes(submitter.teamId)&&!a.archived&&!a.productId);
+    const gate={...automation,id:submitter.teamId,releaseApproval:true};
+    assert.equal((await post('/api/rules',gate)).status(),403);
+    await post('/demo/signin/admin',{});
+    assert.equal((await post('/api/rules',gate)).status(),204);
+    await post('/demo/signin/lead',{});
+    const submission=await post('/api/delivery',{teamId:submitter.teamId,areaId:releaseArea.id,
+      kind:'Release',name:'Approval test 1.0',state:'Ready',severity:'Medium',notes:'Verified build',revision:0});
+    assert.equal(submission.status(),200);
+    const readyRelease=await submission.json();
+    assert.equal(readyRelease.readyBy,submitter.id);
+    const approval={...readyRelease,state:'Released'};
+    assert.equal((await post('/api/delivery',{...approval,readyBy:null})).status(),403);
+    await post('/demo/signin/admin',{});
+    assert.equal((await post('/api/delivery',{...approval,notes:'Different build'})).status(),409);
+    const signed=await post('/api/delivery',approval);
+    assert.equal(signed.status(),200);
+    assert.ok((await work()).mine.includes((await signed.json()).approvedBy));
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -13,6 +13,7 @@ interface Person { canComment:boolean; canLog:boolean; canComplete:boolean; canD
 interface Area { id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
 interface Delivery {
+  readyBy?:string|null;approvedBy?:string|null;reviewRequired?:boolean;
   id?:string;teamId:string;areaId:string;kind:string;name:string;state:string;
   severity:string;owner:string|null;target:string|null;notes:string;revision:number;
 }
@@ -83,7 +84,7 @@ interface Work {
   workflows:{id:string;edges:string[];reasons:string[];revision:number}[];
   deliveries:Delivery[];
   fields:{id:string;teamId:string;name:string;kind:string}[];
-  rules:{id:string;urgentBlocked:boolean;highBugs:boolean;requireChecklist:boolean;resetChecklist:boolean}[];
+  rules:{id:string;urgentBlocked:boolean;highBugs:boolean;requireChecklist:boolean;resetChecklist:boolean;releaseApproval:boolean}[];
   views:{name:string;id:string;filters:string}[];
   logs:{ticketId:string;memberId:string;day:string;minutes:number}[];
   allocations:{memberId:string;monday:string;minutes:number}[];
@@ -985,6 +986,10 @@ class WorkApp {
     if(open.some(r=>r.due&&r.due<w.today))warn('Overdue tasks',15);
     if(open.some(r=>r.blocker||this.waiting(r)))warn('Blocked tasks',15);
     if(risks.length)warn('Open risks',10);
+    if(w.deliveries.some(r=>match(r)&&r.kind==='Release'&&r.state!=='Released'&&r.target&&r.target<w.today))
+      warn('Overdue release',10);
+    if(w.deliveries.some(r=>match(r)&&r.kind==='Issue'&&r.state!=='Resolved'&&r.severity==='Critical'))
+      warn('Unresolved critical issue',15);
     if(staff.some(r=>r.own?.minutes&&r.free!=null&&r.free<0))warn('Over capacity',10);
     if(staff.some(r=>r.own?.minutes&&r.cap==null))warn('Capacity unset',0);
     const conflicts=staff.filter(s=>s.projects.length>1&&s.free!=null&&s.free<0);
@@ -1212,6 +1217,15 @@ class WorkApp {
   }
   get register(){return this.work()?.deliveries.filter(d=>d.teamId===this.team && d.areaId===this.area)??[];}
   get releases(){return this.register.filter(d=>d.kind==='Release');}
+  milestoneWork(p:Plan){
+    return this.work()!.tickets.filter(t=>t.teamId===p.teamId&&t.milestoneId===p.id);
+  }
+  approvalBlocked(e:Delivery){
+    if(e.state!=='Released'||!(this.rules?.releaseApproval||e.reviewRequired))return false;
+    const saved=this.register.find(r=>r.id===e.id);
+    return !this.lead||!saved?.readyBy||saved.readyBy===this.me?.id||saved.state!=='Ready'||
+      saved.name!==e.name.trim()||saved.target!==e.target||saved.owner!==e.owner||saved.notes!==e.notes;
+  }
   linkedWork(id?:string){return this.tickets.filter(t=>t.releaseId===id);}
   newDelivery(kind:string){
     this.entry={teamId:this.team,areaId:this.area,name:'',kind,state:kind==='Release'?'Planned':'Open',
