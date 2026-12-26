@@ -99,7 +99,7 @@
 } @else if(view==='Quarterly reviews'){
 <header><h2>{{tr('Quarterly reviews')}}</h2><button (click)="downloadQuarter()">{{tr('Export quarterly CSV')}}</button></header>
 <section><label>{{tr('Year')}}<input type="number" min="1900" max="9998" [(ngModel)]="year"></label>
-<label>{{tr('Quarter')}}<select [(ngModel)]="quarter">@for(q of [1,2,3,4];track q){<option [ngValue]="q">Q{{q}}</option>}</select></label>
+<label>{{tr('Quarter')}}<select [attr.aria-label]="tr('Quarter')" [(ngModel)]="quarter">@for(q of [1,2,3,4];track q){<option [ngValue]="q">Q{{q}}</option>}</select></label>
 <label>{{tr('Team')}}<select [(ngModel)]="reviewTeam"><option value="">{{tr('All teams')}}</option>
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label></section>
 <p>{{tr('Reviewed')}} {{reviewed.length}} / {{reviews.length}} · {{tr('Average progress')}} {{quarterMean}}</p>
