@@ -45,7 +45,43 @@
 <optgroup [label]="tr(group.title)">@for(tab of group.items;track tab){<option [value]="tab" [label]="tr(tab)"></option>}</optgroup>}
 </select></header>
 @if(!draft && message()){<p role="status">{{tr(message())}}</p>}
-@if(view==='Products'){
+@if(view==='Teams'){
+@if(roster;as group){
+<header><h2>{{tr('Teams')}}</h2>
+@if(group.admin){<button data-roster-admin (click)="adminTeam=group.id;audit.set([]);search='';memberName='';subject='';accessRole='Member';navigate('Administration')">{{tr('Manage team')}}</button>}</header>
+<section class="product-tools">
+<label>{{tr('Team')}}<select data-roster-team [ngModel]="group.id" (ngModelChange)="rosterTeam=$event;rosterQuery=''">
+@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<label>{{tr('Week containing')}}<input type="date" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label>
+<label>{{tr('Find member')}}<input type="search" [(ngModel)]="rosterQuery"></label>
+</section>
+<section><button data-roster-backlog (click)="rosterTasks(group.id,'none')">{{tr('Unassigned')}} · {{group.unassigned}}</button>
+<b>{{tr('Over capacity')}} · {{group.over}}</b></section>
+<p>{{week}} – {{shift(week,6)}} · {{tr('Hours logged this week plus remaining estimates due this week. Capacity is set per team membership.')}}</p>
+<div class="project-grid">
+@for(c of group.rows;track week+c.m.id){
+<article class="panel roster" [attr.data-roster]="c.m.id">
+<header><strong>{{c.m.name}}</strong><span class="role-pill">{{tr(c.m.role)}}</span></header>
+<button (click)="rosterTasks(group.id,c.m.id)">{{tr('Open')}} · {{c.count}}</button>
+<p>{{tr('Weekly workload')}} · {{hours(c.load)}} h / {{c.limit==null?tr('Capacity unset'):hours(c.limit)+' h'}}</p>
+@if(c.limit!=null){
+<progress [attr.aria-label]="tr('Weekly workload')" [max]="c.limit||1" [value]="c.load"></progress>
+@if(c.load>c.limit){<em>{{hours(c.load-c.limit)}} {{tr('h over capacity')}}</em>}}
+@if(c.missing){<small>{{tr('Missing dates or estimates')}} · {{c.missing}}</small>}
+@if(group.manage){
+<p>{{tr('Reserved hours')}} · {{hours(c.reserved)}} h</p>
+@if(c.limit!=null&&c.reserved>c.limit){<em>{{tr('Staffing conflict')}} · {{hours(c.reserved-c.limit)}} h</em>}
+<details><summary>{{tr('Staffing plan')}}</summary>
+<label>{{tr('Weekly minutes')}}<input #cap type="number" min="0" max="10080" required [value]="c.limit??''"></label>
+<button (click)="cap.reportValidity()&&post('capacity',{memberId:c.m.id,monday:week,minutes:cap.valueAsNumber})">{{tr('Set capacity')}}</button>
+@for(plan of c.plans;track plan.area.id+':'+(plan.booking?.revision??0)){
+<section><label>{{plan.area.name}} · {{tr('Project minutes')}}<input #minutes type="number" required min="0" max="10080" [value]="plan.booking?.minutes??0"></label>
+<button data-roster-save (click)="minutes.reportValidity()&&post('controls',{action:'Reserve',teamId:group.id,areaId:plan.area.id,memberId:c.m.id,day:week,minutes:minutes.valueAsNumber,revision:plan.booking?.revision||0})">{{tr('Allocate')}}</button></section>}
+</details>}
+</article>} </div>
+@for(m of group.others;track m.id){<p>{{m.name}} · {{tr(m.role)}} @if(!m.active){ · {{tr('Suspended')}} }</p>}
+}
+} @else if(view==='Products'){
 @let products=productSummaries;
 <header><h2>{{tr('Products')}} <span class="role-pill">{{products.length}}</span></h2>
 @if(managedTeams.length){<button class="primary" data-add-product (click)="startProduct(productDialog)">+ {{tr('New product')}}</button>}</header>
