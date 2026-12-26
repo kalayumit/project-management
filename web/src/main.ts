@@ -570,6 +570,7 @@ class WorkApp {
   areaName(id:string){return this.work()!.areas.find(a=>a.id===id)?.name;}
   async goalAction(item:Objective,action:string,comment=''){
     if(this.savingGoal)return;
+    if(action==='Return'&&!comment.trim()){this.message.set(this.tr('Enter a transition reason.'));return;}
     this.savingGoal=true;
     try{
       const r=await fetch('/api/objectives',{method:'POST',headers:{'X-Work':'1','Content-Type':'application/json'},

@@ -123,7 +123,7 @@
 @if(o.state==='Pending'){
 <p>{{tr('Reviewer')}} {{o.step+1}} / {{o.reviewers.length}} · {{person(o.reviewers[o.step])}}</p>
 @if(me?.id===o.reviewers[o.step]){<section><button (click)="goalAction(o,'Approve')">{{tr('Approve')}}</button>
-<label>{{tr('Reason')}}<input (input)="0" #reason maxlength="500"></label><button [disabled]="!reason.value.trim()" (click)="goalAction(o,'Return',reason.value)">{{tr('Return for changes')}}</button></section>}
+<label>{{tr('Reason')}}<input #reason maxlength="500"></label><button (click)="goalAction(o,'Return',reason.value)">{{tr('Return for changes')}}</button></section>}
 @if(lead){<button (click)="goalAction(o,'Withdraw')">{{tr('Withdraw')}}</button>}
 } @else if(o.state==='Approved'){
 @if(lead||me?.id===o.owner){<button (click)="startGoal(o)">{{tr('Check in')}}</button>}
