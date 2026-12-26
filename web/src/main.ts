@@ -41,7 +41,13 @@ interface Card {
   id?:string; teamId:string; planId:string|null; name:string; body:string; actions:string;
   kind:string; priority:string; estimateMinutes:number|null; revision:number;
 }
+interface Objective {
+  id?:string;teamId:string;title:string;owner:string;start:string;end:string;
+  areas:string[];tasks:string[];results:string[];baselines:number[];targets:number[];values:number[];
+  reviewers:string[];state:string;feedback:string;step:number;revision:number;
+}
 interface Work {
+  objectives:Objective[];
   meetings:Meeting[];
   actionLinks:{teamId:string;sourceId:string;ticketId:string}[];
   utcToday:string;
@@ -275,7 +281,7 @@ class WorkApp {
     const sections=[
       {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
       {title:'Execution',items:['List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
-      {title:'Insights',items:['Portfolio','Sprints','Capacity','Reports']},
+      {title:'Insights',items:['Portfolio','Objectives','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
     ];
     return sections.map(s=>({...s,items:s.items.filter(x=>this.tabs.includes(x))}));
@@ -294,6 +300,7 @@ class WorkApp {
     Delivery:'M5 22V3h15l-4 5 4 5H5',
     Meetings:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 15h5',
     Roadmap:'M3 4h8v4H3z M8 11h9v4H8z M14 18h7v3h-7z',
+    Objectives:'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10 M12 12l9-9',
     Portfolio:'M3 7h18v13H3z M9 7V4h6v3 M3 12h18 M12 11v3',
     Sprints:'M3 17l5-8 5 5 8-10 M16 4h5v5',
     Capacity:'M3 20V9h4v11z M10 20V3h4v17z M17 20V13h4v7z',
@@ -325,7 +332,7 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
+    const tabs=['Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
     return tabs;
@@ -531,6 +538,48 @@ class WorkApp {
   code=signal<{title:string;url:string;state:string}[]>([]);
   trend=signal<SprintResult[]>([]);
   trendId=''; trendTeam=''; portfolioTeam='';
+  goal:Objective|null=null;
+  savingGoal=false;
+  get objectivePeople(){return this.people.filter(p=>p.active&&p.role!=='Viewer');}
+  get objectiveTasks(){return this.work()!.tickets.filter(t=>t.teamId===this.team);}
+  get objectives(){return this.work()!.objectives.filter(o=>o.teamId===this.team);}
+  startGoal(o?:Objective){
+    const today=this.work()!.today;
+    this.goal=o?structuredClone(o):{teamId:this.team,title:'',owner:this.me!.id,start:today,end:this.shift(today,89),
+      areas:[],tasks:[],results:[''],baselines:[0],targets:[100],values:[0],reviewers:[],
+      state:'Draft',feedback:'',step:0,revision:0};
+  }
+  addResult(o:Objective){
+    o.results.push('');o.baselines.push(0);o.targets.push(100);o.values.push(0);
+  }
+  removeResult(o:Objective,i:number){
+    for(const list of [o.results,o.baselines,o.targets,o.values])list.splice(i,1);
+  }
+  score(o:Objective){
+    return o.results.reduce((sum,_,i)=>sum+Math.max(0,Math.min(1,
+      (o.values[i]-o.baselines[i])/(o.targets[i]-o.baselines[i]))),0)*100/o.results.length;
+  }
+  get performance(){
+    const w=this.work()!, all=w.objectives.filter(o=>!this.portfolioTeam||o.teamId===this.portfolioTeam);
+    const active=all.filter(o=>o.state==='Approved');
+    return {active,pending:all.filter(o=>o.state==='Pending').length,
+      late:active.filter(o=>o.end<w.today&&this.score(o)<100).length,
+      average:active.length?Math.floor(active.reduce((n,o)=>n+this.score(o),0)/active.length):null};
+  }
+  percent(o:Objective){return Math.floor(this.score(o));}
+  areaName(id:string){return this.work()!.areas.find(a=>a.id===id)?.name;}
+  async goalAction(item:Objective,action:string,comment=''){
+    if(this.savingGoal)return;
+    if(action==='Return'&&!comment.trim()){this.message.set(this.tr('Enter a transition reason.'));return;}
+    this.savingGoal=true;
+    try{
+      const r=await fetch('/api/objectives',{method:'POST',headers:{'X-Work':'1','Content-Type':'application/json'},
+        body:JSON.stringify({item,action,comment})});
+      if(!r.ok){this.message.set(r.status===409?'Work changed or was archived. Reload before editing.':'Check targets, links and reviewers.');return;}
+      this.goal=null;await this.refresh();
+    }catch{this.message.set('Connection interrupted. Reload to confirm changes.');}
+    finally{this.savingGoal=false;}
+  }
   meeting:Meeting|null=null;
   savingMeeting=false;
   get destinations(){return this.areas.filter(a=>!a.archived&&!this.areas.some(p=>p.id===a.productId&&p.archived));}
@@ -626,7 +675,7 @@ class WorkApp {
     return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
-    this.view=tab;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
+    this.view=tab;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
     if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
