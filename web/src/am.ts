@@ -595,5 +595,12 @@ export const am:Record<string,string> = {
   "Require completed checklist before closing": "ከመዝጋት በፊት የማረጋገጫ ዝርዝሩ ይጠናቀቅ",
   "Reset checklist on next occurrence": "በቀጣዩ ተግባር የማረጋገጫ ዝርዝሩን ዳግም ጀምር",
   "Complete the checklist before closing this task.": "ተግባሩን ከመዝጋትዎ በፊት የማረጋገጫ ዝርዝሩን ያጠናቅቁ።",
-  "Template description exceeds 4000 characters.": "የአብነቱ መግለጫ ከ4000 ቁምፊዎች በልጧል።"
+  "Template description exceeds 4000 characters.": "የአብነቱ መግለጫ ከ4000 ቁምፊዎች በልጧል።",
+  "Require independent release approval": "ለልቀት የሌላ ሰው ማጽደቅ ይጠይቁ",
+  "Approve and release": "አጽድቅና ልቀቅ",
+  "Approved by": "ያጸደቀው",
+  "Independent approval required": "የሌላ ሰው ማጽደቅ ያስፈልጋል",
+  "Overdue release": "ቀነ ገደቡ ያለፈ ልቀት",
+  "Unresolved critical issue": "ያልተፈታ ከባድ ችግር",
+  "Save changes as Ready. Another lead or administrator must approve the unchanged release.": "ለውጦችን ዝግጁ ብለው ያስቀምጡ። ሌላ የቡድን መሪ ወይም አስተዳዳሪ ሳይቀይር ማጽደቅ አለበት።"
 };

@@ -479,13 +479,22 @@
 @for(m of recipients;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>{{tr('Target date')}}<input type="date" [ngModel]="e.target" (ngModelChange)="e.target=$event||null"></label>
 <label>{{tr(e.kind==='Release'?'Release notes':'Response plan')}}<textarea maxlength="4000" [(ngModel)]="e.notes"></textarea></label>
-<button class="primary" [disabled]="busy()||!e.name.trim()" (click)="saveDelivery()">{{tr('Save record')}}</button>
+<button class="primary" [disabled]="busy()||!e.name.trim()||approvalBlocked(e)" (click)="saveDelivery()">{{tr(e.state==='Released'&&(rules?.releaseApproval||e.reviewRequired)?'Approve and release':'Save record')}}</button>
+@if(approvalBlocked(e)){<small>{{tr('Save changes as Ready. Another lead or administrator must approve the unchanged release.')}}</small>}
 <button (click)="entry=null">{{tr('Cancel')}}</button></section>}
 @for(d of register;track d.id){<article class="record"><header><b>{{tr(d.kind)}} · {{d.name}}</b><span>{{d.state}}</span>
 @if(deliveryAccess && !archived && d.state!=='Released'){<button (click)="editDelivery(d)">{{tr('Edit')}}</button>}</header>
 <small>{{person(d.owner)}} · {{d.target||tr('Undated')}} {{d.kind==='Release'?'':' · '+d.severity}}</small>
 <p>{{d.notes}}</p>
-@if(d.kind==='Release'){@for(t of linkedWork(d.id);track t.id){<button (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>} @empty {<small>{{tr('No linked tasks')}}</small>}}
+@if(d.kind==='Release'){
+@let linkedTasks=linkedWork(d.id);
+<p data-release-progress>{{tr('Completed')}} {{completed(linkedTasks)}} / {{linkedTasks.length}}
+@if(d.state!=='Released'&&d.target&&d.target<w.today){<em>{{tr('Overdue release')}}</em>}
+@if(d.readyBy){ · {{tr('Submitted by')}} {{person(d.readyBy)}}}
+@if(d.approvedBy){ · {{tr('Approved by')}} {{person(d.approvedBy)}}}
+@else if(d.state==='Ready'&&(d.reviewRequired||rules?.releaseApproval)){ · {{tr('Independent approval required')}}}
+</p>
+@for(t of linkedTasks;track t.id){<button (click)="edit(t)">{{t.title}} · {{tr(t.status)}}</button>} @empty {<small>{{tr('No linked tasks')}}</small>}}
 </article>} @empty {<p>{{tr('No records in this area.')}}</p>}
 } @else if(view==='Sprints'){
 <h2>{{tr('Sprint performance')}}</h2>
@@ -813,7 +822,10 @@
 <button class="row planning" [attr.draggable]="reorderable" (dragstart)="beginRank($event,t)" (dragend)="dragged=''" (click)="edit(t)"><b>{{t.rank}} · {{t.title}} · {{tr(t.priority)}} @if(waiting(t)||t.blocker){<em>{{tr("Blocked")}}</em>}<small>{{label(t)}}</small></b>
 <span>{{tr(t.status)}}</span><span>{{person(t.assignee)}}</span><span>{{t.due||tr('Undated')}}</span></button></div>} @empty {<p>{{tr('No matching work.')}}</p>}
 <h3>{{tr('Milestones')}}</h3>
-@for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
+@for(p of plans;track p.id){@if(p.kind==='Milestone'){@let tasks=milestoneWork(p);
+<button data-milestone (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}} · {{tr('Completed')}} {{completed(tasks)}} / {{tasks.length}}
+@if(p.end<w.today&&completed(tasks)<tasks.length){<em>{{tr('Overdue')}}</em>}
+<progress [value]="completed(tasks)" [max]="tasks.length||1" [attr.aria-label]="p.name"></progress></button>}}
 } @else if(view==='Inbox'){
 <ng-container [ngTemplateOutlet]="deadlineList"></ng-container>
 <h2>{{tr('Unread notifications')}}</h2>
@@ -841,7 +853,8 @@
 <label><input #bugRule type="checkbox" [checked]="rules?.highBugs||false">{{tr('Set bugs to at least High')}}</label>
 <label><input #requireList type="checkbox" [checked]="rules?.requireChecklist||false">{{tr('Require completed checklist before closing')}}</label>
 <label><input #resetList type="checkbox" [checked]="rules?.resetChecklist||false">{{tr('Reset checklist on next occurrence')}}</label>
-<button (click)="post('rules',{id:team,urgentBlocked:urgentRule.checked,highBugs:bugRule.checked,requireChecklist:requireList.checked,resetChecklist:resetList.checked})">{{tr('Save rules')}}</button>
+<label><input #approvalRule type="checkbox" [disabled]="role!=='Admin'" [checked]="rules?.releaseApproval||false">{{tr('Require independent release approval')}}</label>
+<button (click)="post('rules',{id:team,urgentBlocked:urgentRule.checked,highBugs:bugRule.checked,requireChecklist:requireList.checked,resetChecklist:resetList.checked,releaseApproval:approvalRule.checked})">{{tr('Save rules')}}</button>
 </section>
 <section><label>{{tr('Field name')}}<input maxlength="60" [(ngModel)]="fieldName"></label>
 <label>{{tr('Field type')}}<select [(ngModel)]="fieldKind"><option value="Text">{{tr('Text')}}</option><option value="Number">{{tr('Number')}}</option><option value="Date">{{tr('Date')}}</option></select></label>
