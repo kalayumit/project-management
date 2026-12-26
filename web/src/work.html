@@ -13,6 +13,14 @@
 <button [class.primary]="view===tab" [attr.aria-current]="view===tab?'page':null" (click)="navigate(tab)"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[tab]"/></svg>{{tr(tab)}}@if(tab==='Inbox'&&(w.alerts.length+dueNotices.length)){<span class="count">{{w.alerts.length+dueNotices.length}}</span>}</button>}}
 <button (click)="draft=null;refresh()">{{tr('Refresh')}}</button></nav>
 <div class="content">
+<ng-template #deadlineList>
+@let due=reminders;
+<details data-reminders><summary>{{tr('My deadlines')}} · {{due.length}} · {{tr('Days ahead')}} {{panels.days}}</summary>
+@for(t of due;track t.id){
+<button class="attention" (click)="edit(t)"><b>{{t.title}}</b>
+<small>{{label(t)}} · <span [class.late]="t.due!<w.today">{{tr(t.due!<w.today?'Overdue':t.due===w.today?'Due today':'Upcoming')}} · {{t.due}}</span></small></button>
+} @empty {<p>{{tr('No deadlines in this window.')}}</p>}</details>
+</ng-template>
 <header class="route">
 <div>{{profile?.name||tr('Workspace')}}<strong> / {{tr(view)}}</strong></div>
 <select #pagePicker [attr.aria-label]="tr('Jump to page')" (change)="navigate(pagePicker.value);pagePicker.selectedIndex=0">
@@ -573,7 +581,16 @@
 <div class="metrics summary">
 @for(m of metrics;track m){<button (click)="drill(m)">{{tr(m)}}<b>{{count(m)}}</b></button>}
 </div>
-<div class="focus-grid">
+<details data-customize><summary>{{tr('Customize dashboard')}}</summary>
+<small>{{tr('Saved in this browser for your current team memberships.')}}</small>
+<label class="check"><input type="checkbox" [(ngModel)]="panels.queues" (ngModelChange)="savePanels()">{{tr('Role queues')}}</label>
+<label class="check"><input type="checkbox" [(ngModel)]="panels.links" (ngModelChange)="savePanels()">{{tr('Cross-project dependencies')}}</label>
+<label class="check"><input type="checkbox" [(ngModel)]="panels.deadlines" (ngModelChange)="savePanels()">{{tr('Show my deadlines')}}</label>
+<label>{{tr('Days ahead including today and overdue work')}}<select data-window [(ngModel)]="panels.days" (ngModelChange)="savePanels()">
+@for(days of [0,1,3,7];track days){<option [ngValue]="days">{{days}}</option>}</select></label>
+@if(settingsUnavailable){<small role="alert">{{tr('Browser settings unavailable')}}</small>}
+</details>
+@if(panels.queues){<div class="focus-grid">
 @for(g of focusGroups;track g.role){
 <div class="focus-panel">
 <header><h3>{{tr(g.title)}} · {{g.items.length}}</h3><span class="role-pill">{{tr(g.role)}}</span></header>
@@ -584,6 +601,18 @@
 } @empty {<small>{{tr('Nothing pending in this queue.')}}</small>}
 </div>}
 </div>
+}
+@if(panels.deadlines){<ng-container [ngTemplateOutlet]="deadlineList"></ng-container>}
+@if(panels.links){
+@let edges=crossAreaLinks;
+<details data-dependencies><summary>{{tr('Cross-project dependencies')}} · {{edges.length}}</summary>
+@for(edge of edges;track $index){
+<section class="panel">
+<button (click)="edit(edge.task)">{{edge.task.title}}<small>{{label(edge.task)}}</small></button>
+<b>{{tr('Requires')}}</b>
+<button (click)="edit(edge.prerequisite)">{{edge.prerequisite.title}}<small>{{label(edge.prerequisite)}} · {{tr(edge.prerequisite.status)}} · {{edge.prerequisite.due||tr('Undated')}}</small></button>
+</section>
+} @empty {<p>{{tr('No unfinished cross-project links.')}}</p>}</details>}
 <div class="overview">
 <div><h3>{{tr('Due, overdue or blocked')}}</h3>
 @for(t of urgent;track t.id){
@@ -749,6 +778,7 @@
 <h3>{{tr('Milestones')}}</h3>
 @for(p of plans;track p.id){@if(p.kind==='Milestone'){<button (click)="reportTeam=team;reportProduct='';reportProject='';reportPlan=p.id;owner='';metric='Open';view='Reports';draft=null">{{p.name}} · {{p.end}}</button>}}
 } @else if(view==='Inbox'){
+<ng-container [ngTemplateOutlet]="deadlineList"></ng-container>
 <h2>{{tr('Unread notifications')}}</h2>
 @for(n of w.notices;track n.id){@if(postById(n.postId);as p){
 <section data-notice><button (click)="openDiscussion(p)">{{tr(n.kind)}} · {{n.day}} · {{p.channel}} · {{p.body.slice(0,90)}}</button>
@@ -854,7 +884,7 @@
 @for(r of releases;track r.id){@if(r.state!=='Released'||r.id===d.releaseId){<option [value]="r.id">{{r.name}}</option>}}</select></label>
 <label>{{tr('Repeat every (days)')}}<input type="number" min="1" max="365" placeholder="Once" [(ngModel)]="d.repeatDays"></label>
 <label>{{tr('Prerequisites')}}<select multiple aria-label="Prerequisites" [ngModel]="d.requires||[]" (ngModelChange)="d.requires=$event">
-@for(t of linked;track t.id){<option [value]="t.id">{{t.title}} · {{tr(t.status)}}</option>}</select></label>}
+@for(t of linked;track t.id){<option [value]="t.id">{{label(t)}} · {{t.title}} · {{tr(t.status)}}</option>}</select></label>}
 </section></details>}
 <div class="commit">
 @if(errorFor(d)){<span role="alert">{{tr(errorFor(d))}}</span>} @else {<small>Ctrl / ⌘ + Enter</small>}
@@ -872,9 +902,9 @@
 @if(d.requires?.length || (d.id && dependents(d.id).length)){
 <h3>{{tr('Dependencies')}} · {{tr('Unfinished prerequisites')}} {{waiting(d)}}</h3>
 <div class="links">
-<div><b>{{tr('Requires')}}</b>@for(id of d.requires;track id){@if(ticket(id);as req){<button (click)="related(req)">{{req.title}} · {{tr(req.status)}}</button>}}</div>
+<div><b>{{tr('Requires')}}</b>@for(id of d.requires;track id){@if(ticket(id);as req){<button (click)="related(req)">{{label(req)}} · {{req.title}} · {{tr(req.status)}}</button>}}</div>
 <span aria-hidden="true">→</span><strong>{{d.title}}</strong><span aria-hidden="true">→</span>
-<div><b>{{tr('Required by')}}</b>@if(d.id){@for(t of dependents(d.id);track t.id){<button (click)="related(t)">{{t.title}} · {{tr(t.status)}}</button>}}</div>
+<div><b>{{tr('Required by')}}</b>@if(d.id){@for(t of dependents(d.id);track t.id){<button (click)="related(t)">{{label(t)}} · {{t.title}} · {{tr(t.status)}}</button>}}</div>
 </div>}
 @if(d.id){
 <h3>{{tr('Time tracked')}} · {{spent(d)}} {{tr('min')}}</h3>

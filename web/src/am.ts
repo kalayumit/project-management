@@ -545,5 +545,18 @@ export const am:Record<string,string> = {
   "Last two full weeks vs previous two": "ያለፉት ሁለት ሙሉ ሳምንታት ከቀደሙት ሁለት ጋር ሲነጻጸሩ",
   "Scope change since first day": "ከመጀመሪያው ቀን ጀምሮ የተግባር ብዛት ለውጥ",
   "Average tasks per closed sprint": "በተጠናቀቁ ስፕሪንቶች አማካይ ተግባራት",
-  "Health": "ሁኔታ"
+  "Health": "ሁኔታ",
+  "Customize dashboard": "ዳሽቦርድ አስተካክል",
+  "Saved in this browser for your current team memberships.": "ለአሁኑ የቡድን አባልነትዎ በዚህ አሳሽ ይቀመጣል።",
+  "Role queues": "በሚና የተደረደሩ ሥራዎች",
+  "Cross-project dependencies": "በፕሮጀክቶች መካከል ያሉ ጥገኝነቶች",
+  "Show my deadlines": "የሥራዎቼን ቀነ ገደብ አሳይ",
+  "Days ahead including today and overdue work": "የሚቀጥሉት ቀናት ዛሬንና ጊዜያቸው ያለፈባቸውን ጨምሮ",
+  "Browser settings unavailable": "የአሳሽ ቅንብሮች አይገኙም",
+  "No unfinished cross-project links.": "ያልተጠናቀቁ የፕሮጀክት ጥገኝነቶች የሉም።",
+  "My deadlines": "የእኔ ቀነ ገደቦች",
+  "Days ahead": "የሚቀጥሉት ቀናት",
+  "Due today": "ዛሬ የሚያልቅ",
+  "Upcoming": "ቀጣይ",
+  "No deadlines in this window.": "በዚህ ጊዜ የሚያልቅ ሥራ የለም።"
 };
