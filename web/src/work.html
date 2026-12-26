@@ -287,12 +287,6 @@
 <label>{{tr('Budget')}}<input type="number" min="0" step="0.01" [(ngModel)]="b.amount"></label>
 <label>{{tr('Hourly rate')}}<input type="number" min="0" step="0.01" [(ngModel)]="b.rate"></label>
 <button (click)="post('budgets',b)">{{tr('Save budget')}}</button><button (click)="budgetDraft=null">{{tr('Cancel')}}</button></section>}
-<section><label>{{tr('Table health filter')}}<select data-health-filter [(ngModel)]="healthFilter">
-@for(key of ['All areas','At risk','Watch','On track','No activity'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
-<span>{{visibleAreas.length}} / {{portfolio.length}}</span>
-@for(format of ['Excel','PDF'];track format){
-<button [disabled]="busy()||!visibleAreas.length" (click)="exportRows(format,true)">{{tr('Export portfolio')}} · {{format}}</button>}
-</section>
 <div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Team')}}</th><th>{{tr('Product or project')}}</th><th>{{tr('Budget')}}</th><th>{{tr('Hourly rate')}}</th><th>{{tr('Approved hours')}}</th><th>{{tr('Approved cost')}}</th><th>{{tr('Remaining')}}</th></tr></thead>
 <tbody>@for(r of report.rows;track r.t.id+r.a.id){<tr><td>{{r.t.name}}</td><td><button (click)="setBudget(r.t.id,r.a.id,r.b)">{{r.a.name}}</button></td>
 <td>{{r.b?money(r.b.amount):'—'}}</td><td>{{r.b?money(r.b.rate):'—'}}</td><td>{{hours(r.minutes)}}</td><td>{{money(r.spent)}}</td>
@@ -445,6 +439,12 @@
 <p data-change>{{tr('Last two full weeks vs previous two')}} · <b>{{deliveryChange>0?'+':''}}{{deliveryChange}}</b></p>
 @for(row of weeks;track row.day){<div class="velocity" data-week><span>{{row.day}}</span><progress [value]="row.total" [max]="maxWeek"></progress><strong>{{row.total}}</strong></div>}
 <p>{{tr('Direct assignments only · Linked projects have separate rows. Select an area to review its delivery register.')}}</p>
+<section><label>{{tr('Table health filter')}}<select data-health-filter [(ngModel)]="healthFilter">
+@for(key of ['All areas','At risk','Watch','On track','No activity'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
+<span>{{visibleAreas.length}} / {{portfolio.length}}</span>
+@for(format of ['Excel','PDF'];track format){
+<button [disabled]="busy()||!visibleAreas.length" (click)="exportRows(format,true)">{{tr('Export portfolio')}} · {{format}}</button>}
+</section>
 <div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Product or project')}}</th><th>{{tr('Completed')}}</th><th>{{tr('Overdue')}}</th><th>{{tr('Blocked')}}</th><th>{{tr('Open risks')}}</th><th>{{tr('Open issues')}}</th><th>{{tr('Upcoming releases')}}</th></tr></thead>
 <tbody>@for(p of visibleAreas;track p.a.id){<tr>
 <td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><strong>{{tr(health(p))}}</strong><small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
