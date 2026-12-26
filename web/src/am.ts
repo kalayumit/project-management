@@ -602,5 +602,21 @@ export const am:Record<string,string> = {
   "Independent approval required": "የሌላ ሰው ማጽደቅ ያስፈልጋል",
   "Overdue release": "ቀነ ገደቡ ያለፈ ልቀት",
   "Unresolved critical issue": "ያልተፈታ ከባድ ችግር",
-  "Save changes as Ready. Another lead or administrator must approve the unchanged release.": "ለውጦችን ዝግጁ ብለው ያስቀምጡ። ሌላ የቡድን መሪ ወይም አስተዳዳሪ ሳይቀይር ማጽደቅ አለበት።"
+  "Save changes as Ready. Another lead or administrator must approve the unchanged release.": "ለውጦችን ዝግጁ ብለው ያስቀምጡ። ሌላ የቡድን መሪ ወይም አስተዳዳሪ ሳይቀይር ማጽደቅ አለበት።",
+  "Releases": "ልቀቶች",
+  "Next 30 days": "ቀጣዮቹ 30 ቀናት",
+  "Previous month": "ያለፈው ወር",
+  "This month": "በዚህ ወር",
+  "Next month": "ቀጣዩ ወር",
+  "Delivery forecast": "የማጠናቀቂያ ግምት",
+  "Remaining estimates": "ቀሪ ግምት",
+  "Usable hours per week": "በሳምንት የሚገኙ ሰዓታት",
+  "Missing or exhausted estimates": "ግምት የሌላቸው ወይም የተገመተውን ጊዜ የጨረሱ",
+  "Projected finish": "የሚጠበቅ የማጠናቀቂያ ቀን",
+  "Days from baseline": "ከመነሻ ዕቅድ የቀናት ልዩነት",
+  "Reserve time within capacity to forecast delivery.": "ማጠናቀቂያውን ለመገመት ባለው አቅም መሠረት ጊዜ ይመድቡ።",
+  "Assumes pooled work and repeats the selected week’s reservations from": "የቡድኑን ሥራ በጋራ በመቁጠር የተመረጠውን ሳምንት ምደባ ይደግማል ከ",
+  "Other bookings take priority. Unset capacity is excluded.": "ሌሎች ምደባዎች ቅድሚያ ያገኛሉ። ያልተወሰነ አቅም አይካተትም።",
+  "Due after planned finish": "ከታቀደው ማጠናቀቂያ ቀን በኋላ የሚያልቁ",
+  "Available for this project": "ለዚህ ፕሮጀክት የሚገኝ"
 };
