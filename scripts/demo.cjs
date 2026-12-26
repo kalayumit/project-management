@@ -80,7 +80,24 @@ const assert=require('node:assert/strict');
       await page.locator('.slices [aria-pressed=true]').filter({hasText:filter}).waitFor();
       assert.equal(await page.locator('.content .row').count(),Number(await chip.locator('b').innerText()));
     }
-    await page.getByLabel('Jump to page').selectOption('Dashboard');
+    const picker=page.getByLabel('Jump to page');
+    await picker.selectOption('Board');
+    const search=page.locator('.board-tools input');
+    await search.waitFor();
+    const initialCards=await page.locator('.board .card').count();
+    await search.fill('missing-card-00000000000');
+    await page.locator('.board .card').first().waitFor({state:'detached'});
+    assert.equal(await page.locator('.board .card').count(),0);
+    await page.locator('.board-tools button').click();
+    await page.waitForFunction(count=>document.querySelector('.board-tools input')?.value==='' &&
+      document.querySelectorAll('.board .card').length===count,initialCards);
+    assert.equal(await search.inputValue(),'');
+    await picker.selectOption('Reports');
+    await page.locator('.breakdown progress').first().waitFor();
+    const totals=await page.locator('.breakdown progress').evaluateAll(nodes=>nodes.reduce((n,p)=>n+p.value,0));
+    assert.equal(totals,await page.locator('.row.report').count());
+    await picker.selectOption('Dashboard');
+    await page.locator('.completion').waitFor();
     const tab=name=>page.getByRole('button',{name,exact:true}).click();
     await tab('Objectives');
     await page.getByLabel('Objective team').selectOption(memberTeam);

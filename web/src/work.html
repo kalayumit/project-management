@@ -569,6 +569,7 @@
 } @empty {<p>{{tr('No items need attention today.')}}</p>}
 </div>
 <div><h3>{{tr('Delivery by stage')}}</h3>
+@if(w.tickets.length){<div class="completion"><b>{{completionPercent(w.tickets)}}%</b> {{tr('Done')}} · {{completed(w.tickets)}} / {{w.tickets.length}}</div>}
 @for(stage of stages;track stage){
 <div class="stage"><span>{{tr(stage)}}</span><b>{{stageCount(stage)}}</b></div>
 <progress [value]="stageCount(stage)" [max]="w.tickets.length||1" [attr.aria-label]="stage"></progress>}
@@ -648,6 +649,12 @@
 <p>{{scope.length}} {{tr('work items as of')}} {{w.today}} · {{tr('Includes archived history and subtasks')}}</p>
 <div class="metrics">
 @for(m of metrics;track m){<button [class.active]="metric===m && !owner" (click)="metric=m;owner=''">{{tr(m)}}<b>{{matching(m).length}}</b></button>}
+</div>
+@let subset=results;
+<div class="breakdown">
+<h3>{{tr('Stages in current results')}} · {{subset.length}}</h3>
+@for(bar of distribution(subset);track bar.stage){
+<label><span>{{tr(bar.stage)}}</span><progress [value]="bar.count" [max]="subset.length||1"></progress><b>{{bar.count}}</b></label>}
 </div>
 <h3>{{tr('Open work by team member')}}</h3>
 <nav>@for(m of workload;track m.id){
@@ -756,13 +763,21 @@
 <header><h2>{{selected?.name}} {{tr(archived ? '· Archived' : '')}}</h2>
 @if(area && lead && !archived){<button class="primary" (click)="edit()">+ {{tr('New task')}}</button>@if(templates.length){<details><summary>{{tr('Use template')}}</summary>@for(k of templates;track k.id){<button (click)="useTemplate(k)">{{k.name}}</button>}</details>}}</header>
 @if(view==='Board'){
+<section class="board-tools">
+<label>{{tr('Find a card')}}<input type="search" [(ngModel)]="boardQuery" [placeholder]="tr('Title, ID or owner')"></label>
+<label>{{tr('Show cards')}}<select [(ngModel)]="boardFilter">
+@for(key of ['All cards','Open','Overdue','Blocked','Done'];track key){<option [value]="key">{{tr(key)}}</option>}
+</select></label>
+<output>{{boardItems.length}} / {{tickets.length}}</output>
+<button (click)="boardQuery='';boardFilter='All cards'">{{tr('Reset board filters')}}</button>
+</section>
 <div class="board" (dragover)="scrollBoard($event)">
 @for(stage of stages;track stage){
 <div [attr.data-stage]="stage" [class.target]="target(stage)" (dragover)="$event.preventDefault()" (drop)="drop($event,stage)"><strong>{{tr(stage)}} · {{column(stage).length}}</strong>
 @for(t of column(stage);track t.id){
 <button class="card" [attr.draggable]="canMove(t)" (dragstart)="startDrag($event,t)" (dragend)="dragging.set(null)" (click)="edit(t)"><small>{{tr(t.kind)}} <span class="tag" [attr.data-priority]="t.priority">{{tr(t.priority)}}</span></small>
-<b>{{t.title}}</b><small>{{person(t.assignee)}} · {{t.due||tr('Undated')}}</small>
-@if(t.blocker){<em>Blocked · {{t.blocker}}</em>}</button>}
+<b>{{t.title}}</b><small>{{person(t.assignee)}} · <span [class.late]="matchesSlice(t,'Overdue')">{{t.due||tr('Undated')}}</span></small>
+@if(t.blocker){<em>{{tr('Blocked')}} · {{t.blocker}}</em>}</button>}
 </div>}</div>
 } @else {
 @for(t of tickets; track t.id){
@@ -773,7 +788,7 @@
 <dialog #drawer aria-label="Task details" (cancel)="closeTask($event)" (keydown.control.enter)="saveTask($event)" (keydown.meta.enter)="saveTask($event)">
 <article><header><strong>{{tr(d.id ? 'Task details' : 'New work item')}}</strong><button (click)="closeTask()">{{tr('Close')}}</button></header>
 <small>{{label(d)}} · {{tr(d.kind)}} · {{tr(d.status)}}</small>
-@if(d.id){<small>{{d.id}} · {{tr("Revision")}} {{d.revision}}</small>}
+@if(d.id){<small><span #taskCode class="task-code">{{d.id}}</span> <button (click)="selectCode(taskCode)">{{tr('Select task ID')}}</button> · {{tr("Revision")}} {{d.revision}}</small>}
 @if(message()){<p role="status">{{tr(message())}}</p>}
 @if(d.id && ticket(d.id)?.revision!==d.revision){<p role="alert">{{tr('This task changed. Close and reopen it before saving.')}}</p>}
 <nav aria-label="Task sections"><button (click)="jump('fields')">{{tr('Details')}}</button>
@@ -821,6 +836,7 @@
 @if(d.parentId){@if(ticket(d.parentId);as parentTask){<button (click)="related(parentTask)">{{tr('Parent task')}} · {{parentTask.title}}</button>}}
 @if(d.id && !d.parentId){
   @let kids=children(d.id);
+  @if(kids.length){<progress class="child-progress" [value]="completed(kids)" [max]="kids.length" [attr.aria-label]="tr('Subtasks')"></progress>}
   <h3>{{tr('Subtasks')}} · {{completed(kids)}} / {{kids.length}}</h3>
   @for(kid of kids;track kid.id){<button class="row" (click)="related(kid)">{{kid.title}} · {{tr(kid.status)}}</button>}
   @if(lead){<button (click)="related(d,true)">{{tr('Add subtask')}}</button>}

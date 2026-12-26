@@ -521,5 +521,12 @@ export const am:Record<string,string> = {
   "Your next tasks": "ቀጣይ ሥራዎችዎ",
   "Resolve blockers": "እንቅፋቶችን ያስወግዱ",
   "Upcoming deadlines": "የሚቀርቡ የማጠናቀቂያ ቀናት",
-  "Nothing pending in this queue.": "በዚህ ዝርዝር ውስጥ የሚጠብቅ ሥራ የለም።"
+  "Nothing pending in this queue.": "በዚህ ዝርዝር ውስጥ የሚጠብቅ ሥራ የለም።",
+  "Find a card": "ካርድ ፈልግ",
+  "Title, ID or owner": "ርዕስ፣ መለያ ወይም ኃላፊ",
+  "Show cards": "ካርዶችን አሳይ",
+  "All cards": "ሁሉም ካርዶች",
+  "Reset board filters": "የሰሌዳ ማጣሪያዎችን አጽዳ",
+  "Select task ID": "የሥራ መለያ ምረጥ",
+  "Stages in current results": "በውጤቶቹ ውስጥ ያሉ ደረጃዎች"
 };
