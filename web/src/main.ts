@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { am } from './am';
 
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
@@ -90,7 +91,7 @@ interface Work {
   policies:{id:string;allowReopen:boolean;allowDirectApproval:boolean}[]; teams:Team[]; mine:string[]; members:Person[]; areas:Area[]; tickets:Ticket[] }
 
 @Component({
-  selector:'work-root', imports:[FormsModule],
+  selector:'work-root', imports:[FormsModule,NgTemplateOutlet],
   templateUrl:'./work.html', styleUrl:'./work.css'
 })
 class WorkApp {
@@ -656,6 +657,42 @@ class WorkApp {
   sendingPost=false;
   pageFile:File|null=null;
   savingPage=false;
+  private dashboardKey='';
+  panels={queues:true,links:true,deadlines:true,days:3};
+  settingsUnavailable=false;
+  loadPanels(w:Work){
+    const key='work.dashboard.v1.'+JSON.stringify([...w.mine].sort());
+    if(key===this.dashboardKey)return;
+    this.dashboardKey=key;
+    this.panels={queues:true,links:true,deadlines:true,days:3};
+    this.settingsUnavailable=false;
+    try{
+      const p=JSON.parse(localStorage.getItem(key)??'null');
+      if(p)this.panels={queues:p.queues!==false,links:p.links!==false,deadlines:p.deadlines!==false,
+        days:[0,1,3,7].includes(p.days)?p.days:3};
+    }catch{this.settingsUnavailable=true;}
+  }
+  savePanels(){
+    try{
+      localStorage.setItem(this.dashboardKey,JSON.stringify(this.panels));
+      this.settingsUnavailable=false;
+    }catch{this.settingsUnavailable=true;}
+  }
+  get reminders(){
+    const w=this.work()!, end=this.shift(w.today,this.panels.days);
+    return w.tickets.filter(t=>t.assignee&&w.mine.includes(t.assignee)&&t.status!=='Done'&&t.due&&t.due<=end)
+      .sort((a,b)=>a.due!.localeCompare(b.due!));
+  }
+  get crossAreaLinks(){
+    const tasks=this.work()!.tickets;
+    const byId=new Map(tasks.map(t=>[t.id,t]));
+    return tasks.filter(t=>t.status!=='Done').flatMap(task=>
+      (task.requires??[]).flatMap(id=>{
+        const prerequisite=byId.get(id);
+        return prerequisite&&prerequisite.teamId===task.teamId&&prerequisite.areaId!==task.areaId&&prerequisite.status!=='Done'
+          ?[{task,prerequisite}]:[];
+      }));
+  }
   get dueNotices(){return this.work()?.notices.filter(n=>n.day<=this.work()!.today)??[];}
   get discussionMode(){return this.work()?.threadSettings.find(s=>s.id===this.me?.id)?.mode??'Replies';}
   get localPosts(){return this.work()!.posts.filter(p=>p.teamId===this.team&&p.areaId===this.area);}
@@ -1214,6 +1251,7 @@ class WorkApp {
       if(!this.month)this.month=updated.today.slice(0,7);
       if(!this.week)this.week=this.monday(updated.today);
       const initial=!this.work();
+      this.loadPanels(updated);
       this.work.set(updated);
       if(this.view==='Settings'&&!updated.editable.includes(this.settings()?.id??''))this.navigate('My Tasks');
       if(this.view==='Administration'&&!this.adminTeams.length)this.view='My Tasks';
