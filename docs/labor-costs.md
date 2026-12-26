@@ -18,7 +18,7 @@ Budget and approved cost are cumulative. Weekly utilization uses logged minutes,
 
 Select **Insights → Project controls** as a lead or admin. Choose the team and active product or project. The first plan records the current labor budget, non-labor allowance and planned finish date. Revising either budget leaves that baseline intact. A positive budget change means an increase. A positive date change means a later finish.
 
-Actual cost includes approved labor charges and recorded expenses excluding voids. Remaining budget equals the current combined budget less actual cost. Use one reference per active expense within a team and area. To correct an entry, void it with a reason and record the replacement. No separate expense approval or payment is implied.
+Actual cost includes approved labor charges and approved expenses excluding voids. Remaining budget equals the current combined budget less actual cost. Use one reference per active expense within a team and area. To correct an entry, void it with a reason and record the replacement. A lead or administrator submits an expense. A different lead or administrator in that team must approve it before it counts toward actual cost. Rejection requires a reason. Void a rejected entry before reusing its reference. Expenses recorded before the approval workflow retain their original cost treatment. Approval records a cost and does not initiate a payment.
 
 Set each member’s weekly capacity under Capacity. Enter the minutes reserved for the selected project under Staffing plan. Enter zero to release the reservation. Availability subtracts all that membership’s reservations for the week from its capacity. Overbooking is allowed and flagged. Unset capacity is unknown. Memberships in different teams are separate.
 
@@ -29,11 +29,25 @@ Once a baseline exists, start at 100 and apply each applicable deduction once. T
 | Condition | Deduction |
 | --- | ---: |
 | Actual cost exceeds current budget | 30 |
-| Otherwise, at least 85% of a positive budget is spent and work remains open | 15 |
-| Planned finish slips beyond baseline or passes with open tasks | 20 |
+| Otherwise, at least the configured percentage of a positive budget is spent and work remains open | 15 |
+| Planned finish slips beyond baseline or passes with open tasks, outside the grace period | 20 |
 | Any open task is overdue | 15 |
 | Any open task is blocked or waiting on a prerequisite | 15 |
 | Any risk is unresolved | 10 |
 | A person reserved for this project is over capacity in the selected week | 10 |
 
 Missing capacity triggers a warning without deducting points. Costs cover the full project. Only staffing changes with the selected week.
+
+Use **Health thresholds** after setting the baseline. Budget warnings default to 85% and accept 1–100%. Schedule grace defaults to zero and accepts 0–90 calendar days. A four-day slip with five days of grace does not trigger the schedule deduction. The overdue-task and over-budget checks remain independent.
+
+When a member has positive reservations across two or more areas in the same team and the sum exceeds that membership’s weekly capacity, Staffing plan lists the contributing areas and excess hours. Select an area to adjust its reservation. Unset capacity cannot establish an overbooking. Different team memberships are evaluated separately.
+
+## Weekly executive reports
+
+Under Insights → Weekly reports, team leads and administrators can select a Monday–Sunday period. Reports are generated in the application. They are not sent by email.
+
+The server checks at startup and every 15 minutes, using the workspace time zone (Africa/Addis_Ababa by default). The first check after Monday starts creates one report per team for the most recently completed week. A unique team and week key prevents duplicate reports across replicas. After longer outages only the latest completed week is generated.
+
+- First completions and logged hours cover the selected week. A reopened task is counted only on its first recorded completion.
+- Open and overdue work, unresolved risks, pending expenses and cumulative approved costs reflect the generation time. Later approvals do not rewrite a saved report.
+- Staffing conflicts count members overbooked across multiple projects in the week following the report period.
