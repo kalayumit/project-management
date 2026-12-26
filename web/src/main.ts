@@ -1547,6 +1547,7 @@ class WorkApp {
     this.navigate(view);this.team=team;this.area=a.id;this.sprint='';this.entry=null;
   }
   startProject(dialog:HTMLDialogElement){
+    this.dialogKits=structuredClone(this.work()!.kits);
     const teams=this.managedTeams;
     const teamId=teams.find(t=>t.id===this.gridTeam)?.id||teams[0]?.id||'';
     this.projectForm={name:'',teamId,productId:'',description:'',startDate:'',targetDate:'',leadId:'',kitId:'',template:false};
@@ -1555,16 +1556,15 @@ class WorkApp {
     dialog.showModal();
   }
   get projectProducts(){return this.work()!.areas.filter(a=>a.kind==='Product'&&!a.archived&&a.teams.includes(this.projectForm.teamId));}
-  selectedKitRevision:number|undefined;
-  kitRevision(id:string){return this.projectKits.find(k=>k.id===id)?.revision;}
-  get projectKits(){return this.work()!.kits.filter(k=>k.teamId===this.projectForm.teamId);}
+  dialogKits:ProjectKit[]=[];
+  get projectKits(){return this.dialogKits.filter(k=>k.teamId===this.projectForm.teamId);}
   get invalidProjectDates(){
     const p=this.projectForm;
     return !!(p.startDate&&p.targetDate&&p.targetDate<p.startDate);
   }
   async submitProject(dialog:HTMLDialogElement){
     const p=this.projectForm,kit=this.projectKits.find(k=>k.id===p.kitId);
-    if(!p.name.trim()||!p.teamId||this.projectSaving()||this.invalidProjectDates||(p.template&&(!kit||kit.revision!==this.selectedKitRevision)))return;
+    if(!p.name.trim()||!p.teamId||this.projectSaving()||this.invalidProjectDates||(p.template&&!kit))return;
     this.projectSaving.set(true);this.projectError.set('');
     try{
       const body={name:p.name.trim(),description:p.description.trim(),productId:p.productId||null,

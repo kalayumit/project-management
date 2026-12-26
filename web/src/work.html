@@ -82,10 +82,9 @@
 <label>{{tr('Team')}} *<select name="team" required [(ngModel)]="pf.teamId" (ngModelChange)="pf.productId='';pf.leadId='';pf.kitId=''">
 @for(t of managedTeams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 </div>
-@if(pf.template){<label>{{tr('Project template')}} *<select name="kit" required [(ngModel)]="pf.kitId" (ngModelChange)="selectedKitRevision=kitRevision($event)">
+@if(pf.template){<label>{{tr('Project template')}} *<select name="kit" required [(ngModel)]="pf.kitId">
 <option value="">{{tr('Select a template')}}</option>
 @for(k of projectKits;track k.id){<option [value]="k.id">{{k.name}} · {{k.steps.length}} {{tr('tasks')}}</option>}</select></label>
-@if(pf.kitId&&kitRevision(pf.kitId)!==selectedKitRevision){<small role="alert">{{tr('Check the project fields and your team access. Refresh if the template changed.')}}</small>}
 @if(!projectKits.length){<small>{{tr('Create a template for this team in Templates first.')}}</small>}}
 <label>{{tr('Description')}}<textarea name="description" maxlength="2000" rows="2" [(ngModel)]="pf.description"></textarea></label>
 <div class="project-pair">
@@ -97,7 +96,7 @@
 @for(p of w.members;track p.id){@if(p.active&&p.role!=='Viewer'&&p.teamId===pf.teamId){<option [value]="p.id">{{p.name}}</option>}}</select></label>
 @if(projectError()){<p role="alert">{{tr(projectError())}}</p>}
 <footer><button type="button" (click)="projectDialog.close()">{{tr('Cancel')}}</button>
-<button type="submit" class="primary" [disabled]="!pf.name.trim()||invalidProjectDates||!pf.teamId||(pf.template&&(!pf.kitId||kitRevision(pf.kitId)!==selectedKitRevision))">{{tr('Create project')}}</button></footer>
+<button type="submit" class="primary" [disabled]="!pf.name.trim()||invalidProjectDates||!pf.teamId||(pf.template&&!pf.kitId)">{{tr('Create project')}}</button></footer>
 </fieldset></form></dialog>
 } @else if(view==='Profile'){
 @if(account();as p){
