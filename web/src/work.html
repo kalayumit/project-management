@@ -88,7 +88,7 @@
 @for(r of sheetRows;track r.m.id+week){
 <article class="panel" data-sheet><h3>{{r.m.name}} · {{hours(r.total)}} h · {{tr(r.sheet?.state||'Draft')}}</h3>
 @for(l of r.logs;track $index){<p>{{l.day}} · {{ticket(l.ticketId)?.title}} · {{l.minutes}} {{tr('min')}}</p>}
-@if(r.sheet?.note){<p>{{r.sheet?.note}}</p>}
+@if(r.sheet?.note){<p>{{r.sheet.note}}</p>}
 @if(r.m.id===me?.id&&r.total&&r.m.canLog&&(!r.sheet||r.sheet.state==='Returned')){
 <button class="primary" (click)="sendSheet(r.m.id,r.sheet?.revision||0,'Submit')">{{tr('Submit timesheet')}}</button>}
 @if(lead&&r.m.id!==me?.id&&r.sheet?.state==='Submitted'){

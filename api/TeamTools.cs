@@ -85,6 +85,7 @@ public static partial class WorkApi
             assetId=Guid.NewGuid();
             filename=input.Filename.Trim();
             db.PageAssets.Add(new PageAsset(assetId.Value,actor.TeamId,filename,input.Upload));
+            await db.SaveChangesAsync();
         }
         var page=new KnowledgePage(Guid.NewGuid(),old?.PageId??Guid.NewGuid(),actor.TeamId,area.Id,
             input.Title.Trim(),input.Body,actor.Id,DateTimeOffset.UtcNow,input.Revision+1){AssetId=assetId,Filename=filename,Formatted=input.Formatted};
