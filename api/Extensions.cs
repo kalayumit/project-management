@@ -62,15 +62,17 @@ public static partial class WorkApi
             if (!Mine(ctx).Any(m=>m.TeamId==r.Id && Lead(m))) return Results.StatusCode(403);
             await using var tx=await db.Database.BeginTransactionAsync();
             await LockTeam(db,r.Id);
+            var actor=await CurrentActor(db,ctx,r.Id);
+            if(actor==null||!Lead(actor))return Results.StatusCode(403);
             var existing=await db.Rules.FindAsync(r.Id);
             if((existing?.ReleaseApproval??false)!=r.ReleaseApproval &&
-                !Mine(ctx).Any(m=>m.TeamId==r.Id && m.Role=="Admin"))return Results.StatusCode(403);
+                actor.Role!="Admin")return Results.StatusCode(403);
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "Rules" ("Id","UrgentBlocked","HighBugs","RequireChecklist","ResetChecklist","ReleaseApproval") VALUES ({r.Id},{r.UrgentBlocked},{r.HighBugs},{r.RequireChecklist},{r.ResetChecklist},{r.ReleaseApproval})
                 ON CONFLICT ("Id") DO UPDATE SET "UrgentBlocked"=EXCLUDED."UrgentBlocked","HighBugs"=EXCLUDED."HighBugs",
                 "RequireChecklist"=EXCLUDED."RequireChecklist","ResetChecklist"=EXCLUDED."ResetChecklist","ReleaseApproval"=EXCLUDED."ReleaseApproval"
                 """);
-            Audit(db,Mine(ctx).Single(m=>m.TeamId==r.Id),"Rules changed",r.Id,
+            Audit(db,actor,"Rules changed",r.Id,
                 $"Urgent blocked {r.UrgentBlocked}, high bugs {r.HighBugs}, require checklist {r.RequireChecklist}, reset checklist {r.ResetChecklist}, release approval {r.ReleaseApproval}");
             await db.SaveChangesAsync();
             await tx.CommitAsync();

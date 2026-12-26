@@ -1,0 +1,27 @@
+name: Pilot deployment package
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/pilot-candidate-35]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash scripts/package-pilot.sh dist/candidate
+      - run: |
+          cd dist/candidate
+          sha256sum --check --quiet SHA256SUMS
+          docker image load -i image.tar.gz
+          test "$(docker image inspect --format '{{.Id}}' "$(cat IMAGE_TAG)")" = "$(cat IMAGE_ID)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-${{ github.sha }}
+          path: dist/candidate/
+          retention-days: 7
+          compression-level: 0

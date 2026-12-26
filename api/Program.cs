@@ -67,6 +67,9 @@ app.MapGet("/health/ready", async (WorkDb db, CancellationToken token) =>
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM workspaces LIMIT 1", token);
         if((await db.Database.GetPendingMigrationsAsync(token)).Any())return Results.StatusCode(503);
         await db.KnowledgePages.AsNoTracking().Select(p=>p.AssetId).Take(1).ToListAsync(token);
+        await db.DashboardSettings.AsNoTracking().Select(p=>p.Revision).Take(1).ToListAsync(token);
+        await db.Rules.AsNoTracking().Select(p=>new {p.ReleaseApproval,p.ResetChecklist,p.RequireChecklist}).Take(1).ToListAsync(token);
+        await db.Deliveries.AsNoTracking().Select(d=>new {d.ReadyBy,d.ApprovedBy,d.ReviewRequired}).Take(1).ToListAsync(token);
         return Results.Ok(new { status = "ready" });
     }
     catch (System.Data.Common.DbException)
