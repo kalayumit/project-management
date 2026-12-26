@@ -51,7 +51,7 @@
 <button class="primary" [disabled]="busy()||!p.name.trim()||!p.organization.trim()" (click)="saveProfile(p)">{{tr('Save settings')}}</button></footer>
 </section><small>{{tr('These defaults apply to all teams in this workspace. The landing page takes effect on the next sign-in.')}}</small>}
 } @else if(view==='Workflow'||view==='Notifications'){
-<h2>{{view==='Workflow'?'Workflow designer':'Email preferences'}}</h2>
+<h2>{{tr(view==='Workflow'?'Workflow designer':'Email preferences')}}</h2>
 <label>{{tr('Team')}}<select aria-label="Settings team" [ngModel]="team" (ngModelChange)="team=$event;reset();sprint='';loadFlow();message.set('')">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 @if(view==='Workflow'){
@@ -83,7 +83,7 @@
 <p>{{tr('Direct assignments only · Linked projects have separate rows. Select an area to review its delivery register.')}}</p>
 <div class="scroll"><table class="portfolio"><thead><tr><th>{{tr('Product or project')}}</th><th>{{tr('Completed')}}</th><th>{{tr('Overdue')}}</th><th>{{tr('Blocked')}}</th><th>{{tr('Open risks')}}</th><th>{{tr('Open issues')}}</th><th>{{tr('Upcoming releases')}}</th></tr></thead>
 <tbody>@for(p of portfolio;track p.a.id){<tr>
-<td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><small>{{p.a.kind}} {{p.a.archived?'· Archived':''}}</small></td>
+<td><button (click)="openDelivery(p.a)">{{p.a.name}}</button><small>{{p.a.kind}} {{tr(p.a.archived?'· Archived':'')}}</small></td>
 <td>{{p.done}} / {{p.total}}<progress [max]="p.total||1" [value]="p.done" aria-label="Completion"></progress></td>
 <td>{{p.late}}</td><td>{{p.blocked}}</td><td>{{p.risks}}</td><td>{{p.issues}}</td><td>{{p.releases}}</td>
 </tr>}</tbody></table></div>
@@ -96,14 +96,14 @@
 @if(deliveryAccess && area && !archived){<nav>@for(k of ['Release','Risk','Issue'];track k){<button (click)="newDelivery(k)">New {{k}}</button>}</nav>}
 @if(entry;as e){
 <section class="panel">
-<label>{{e.kind==='Release'?'Version':'Title'}}<input aria-label="Record name" maxlength="100" [(ngModel)]="e.name"></label>
+<label>{{tr(e.kind==='Release'?'Version':'Title')}}<input aria-label="Record name" maxlength="100" [(ngModel)]="e.name"></label>
 <label>{{tr('State')}}<select [(ngModel)]="e.state">
 @for(s of (e.kind==='Release'?['Planned','Ready','Released']:['Open','In progress','Resolved']);track s){<option [value]="s">{{tr(s)}}</option>}</select></label>
 @if(e.kind!=='Release'){<label>{{tr('Severity')}}<select [(ngModel)]="e.severity"><option value="Low">{{tr('Low')}}</option><option value="Medium">{{tr('Medium')}}</option><option value="High">{{tr('High')}}</option><option value="Critical">{{tr('Critical')}}</option></select></label>}
 <label>{{tr('Owner')}}<select [(ngModel)]="e.owner"><option [ngValue]="null">{{tr('Unassigned')}}</option>
 @for(m of recipients;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>{{tr('Target date')}}<input type="date" [ngModel]="e.target" (ngModelChange)="e.target=$event||null"></label>
-<label>{{e.kind==='Release'?'Release notes':'Response plan'}}<textarea maxlength="4000" [(ngModel)]="e.notes"></textarea></label>
+<label>{{tr(e.kind==='Release'?'Release notes':'Response plan')}}<textarea maxlength="4000" [(ngModel)]="e.notes"></textarea></label>
 <button class="primary" [disabled]="busy()||!e.name.trim()" (click)="saveDelivery()">{{tr('Save record')}}</button>
 <button (click)="entry=null">{{tr('Cancel')}}</button></section>}
 @for(d of register;track d.id){<article class="record"><header><b>{{tr(d.kind)}} · {{d.name}}</b><span>{{d.state}}</span>
@@ -126,12 +126,12 @@
 <polyline [attr.points]="line('remaining')" stroke="#087561" fill="none" stroke-width="3"/>
 @for(p of series;track p.day){<circle [attr.cx]="10+$index*580/(series.length>1?series.length-1:1)" [attr.cy]="190-180*p.remaining/scale" r="3" fill="#087561"><title>{{p.day}} · {{p.remaining}} of {{p.scope}}</title></circle>}
 </svg><header><small>{{series[0].day}}</small><small>{{series[series.length-1].day}}</small></header>
-<details><summary>{{tr('Daily counts')}}</summary>@for(p of series;track p.day){<p>{{p.day}} · {{p.remaining}} remaining of {{p.scope}}</p>}</details>
+<details><summary>{{tr('Daily counts')}}</summary>@for(p of series;track p.day){<p>{{p.day}} · {{p.remaining}} {{tr('remaining of')}} {{p.scope}}</p>}</details>
 } @else {<p>{{tr('No elapsed days in the selected sprint.')}}</p>}
 <h3>{{tr('Velocity · completed tasks per closed sprint')}}</h3>
 @for(p of finishedSprints;track p.id){<div class="velocity"><span>{{p.name}}</span><progress [value]="p.completed" [max]="peak" aria-label="Completed tasks"></progress><b>{{p.completed}}</b></div>} @empty {<p>{{tr('No closed sprints.')}}</p>}
 } @else if(view==='Search'||view==='Calendar'||view==='Gantt'){
-<header><h2>{{tr(view)}} · {{matches.length}} matches</h2>
+<header><h2>{{tr(view)}} · {{matches.length}} {{tr('matches')}}</h2>
 @if(view!=='Search'){<label>{{tr('Month')}}<input type="month" aria-label="Schedule month" [ngModel]="month" (ngModelChange)="month=$event||w.today.slice(0,7)"></label>}</header>
 <details><summary>My saved views · {{w.views.length}}</summary>
 <section><input aria-label="View name" placeholder="View name" maxlength="80" [(ngModel)]="viewName">
@@ -176,10 +176,10 @@
 @for(c of capacity;track week + c.m.id){
 <section class="panel allocation">
 <div><b>{{c.m.name}} · {{c.team}}</b><small>{{hours(c.logged)}} h logged · {{hours(c.remaining)}} h remaining</small>
-@if(c.missing){<small>{{c.missing}} open tasks missing estimate or deadline</small>}</div>
-<div><strong>{{hours(c.load)}} h / {{c.limit===undefined?'Unset':hours(c.limit)+' h'}}</strong>
+@if(c.missing){<small>{{c.missing}} {{tr('open tasks missing estimate or deadline')}}</small>}</div>
+<div><strong>{{hours(c.load)}} h / {{c.limit===undefined?tr('Unset'):hours(c.limit)+' h'}}</strong>
 @if(c.limit!==undefined){<progress [max]="c.limit||1" [value]="c.load" aria-label="Allocated workload"></progress>
-@if(c.load>c.limit){<em>{{hours(c.load-c.limit)}} h over capacity</em>}}</div>
+@if(c.load>c.limit){<em>{{hours(c.load-c.limit)}} {{tr('h over capacity')}}</em>}}</div>
 @if(c.admin){<label>{{tr('Available minutes')}}<input #limit type="number" min="0" max="10080" required [value]="c.limit??''"></label>
 <button (click)="limit.reportValidity() && post('capacity',{memberId:c.m.id,monday:week,minutes:limit.valueAsNumber})">{{tr('Set capacity')}}</button>}
 </section>}
@@ -220,12 +220,12 @@
 <header><h3>Members · {{directory.length}}</h3><input type="search" aria-label="Search members" placeholder="Search members" [(ngModel)]="search"></header>
 @for(m of directory;track m.id){
 <section class="member">
-<b>{{m.name}}</b><span [class.paused]="!m.active">{{m.active?'Active':'Suspended'}}</span>
+<b>{{m.name}}</b><span [class.paused]="!m.active">{{tr(m.active?'Active':'Suspended')}}</span>
 @if(m.role==='Admin'){<strong>{{tr('Administrator')}}</strong>} @else {
 <select #roleChoice [attr.aria-label]="'Role for '+m.name" [ngModel]="m.role" [disabled]="busy()">
 <option value="Lead">{{tr('Lead')}}</option><option value="Member">{{tr('Member')}}</option><option value="Viewer">{{tr('Viewer')}}</option></select>
 <button [disabled]="busy()" (click)="updateMember(m,roleChoice.value,m.active)">{{tr('Save role')}}</button>
-<button [disabled]="busy()" (click)="updateMember(m,m.role,!m.active)">{{m.active?'Suspend':'Restore'}}</button>
+<button [disabled]="busy()" (click)="updateMember(m,m.role,!m.active)">{{tr(m.active?'Suspend':'Restore')}}</button>
 @if(m.role!=='Viewer'){
 <details class="permissions"><summary>{{tr('Permissions')}}</summary><section class="options">
 <label><input #comments type="checkbox" [checked]="m.canComment">{{tr('Comment')}}</label>
@@ -267,7 +267,7 @@
 <label>{{tr('Sprint or milestone')}}<select [(ngModel)]="reportPlan"><option value="">{{tr('All periods')}}</option>
 @for(p of w.plans;track p.id){<option [value]="p.id">{{p.name}}</option>}</select></label>
 </section>
-<p>{{scope.length}} work items as of {{w.today}} · Includes archived history and subtasks</p>
+<p>{{scope.length}} {{tr('work items as of')}} {{w.today}} · {{tr('Includes archived history and subtasks')}}</p>
 <div class="metrics">
 @for(m of metrics;track m){<button [class.active]="metric===m && !owner" (click)="metric=m;owner=''">{{tr(m)}}<b>{{matching(m).length}}</b></button>}
 </div>
@@ -287,7 +287,7 @@
 <label>{{tr('Team')}}<select aria-label="Planning team" [(ngModel)]="team" (change)="sprint='';nextId=null;reset()">
 @for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
 <label>{{tr('View')}}<select aria-label="Planning sprint" [(ngModel)]="sprint" (change)="nextId=null;draft=null"><option value="">{{tr('Unscheduled backlog')}}</option>
-@for(p of plans;track p.id){@if(p.kind==='Sprint'){<option [value]="p.id">{{p.name}} {{p.closed?'· Closed':''}}</option>}}</select></label>
+@for(p of plans;track p.id){@if(p.kind==='Sprint'){<option [value]="p.id">{{p.name}} {{tr(p.closed?'· Closed':'')}}</option>}}</select></label>
 </section>
 @if(lead){
 <details><summary>{{tr('Add sprint or milestone')}}</summary>
@@ -297,7 +297,7 @@
 <label>{{tr('Target date')}}<input type="date" [(ngModel)]="end"></label>
 <button (click)="addPlan()" [disabled]="!planName.trim()||!end||(planKind==='Sprint'&&(!start||end<start))">{{tr('Create')}}</button></section></details>}
 @if(current;as c){
-<p>{{c.start}} – {{c.end}} · {{c.closed?'Closed':'Open'}}</p>
+<p>{{c.start}} – {{c.end}} · {{tr(c.closed?'Closed':'Open')}}</p>
 @if(lead&&!c.closed){
 <section><label>{{tr('Carry unfinished work to')}}<select [(ngModel)]="nextId"><option [ngValue]="null">{{tr('Unscheduled backlog')}}</option>
 @for(p of plans;track p.id){@if(p.kind==='Sprint'&&!p.closed&&p.start>c.end){<option [value]="p.id">{{p.name}}</option>}}</select></label>
@@ -346,7 +346,7 @@
 @for(a of areas;track a.id){@if(a.kind==='Product' && !a.archived){<option [value]="a.id">{{a.name}}</option>}}
 </select>}
 <button [disabled]="!name.trim()" (click)="createArea()">{{tr('Create')}}</button></section></details>}
-<header><h2>{{selected?.name}} {{archived ? '· Archived' : ''}}</h2>
+<header><h2>{{selected?.name}} {{tr(archived ? '· Archived' : '')}}</h2>
 @if(area && lead && !archived){<button class="primary" (click)="edit()">+ {{tr('New task')}}</button>}</header>
 @if(view==='Board'){
 <div class="board" (dragover)="scrollBoard($event)">
@@ -360,7 +360,7 @@
 } @else {
 @for(t of tickets; track t.id){
 <button class="row" (click)="edit(t)"><b>{{tr(t.kind)}} · {{t.title}}</b><span>{{person(t.assignee)}}</span><span>{{tr(t.status)}}</span><span>{{t.due || tr('No deadline')}}</span></button>
-} @empty {<p>{{area ? 'No tasks yet.' : 'Select or create a product or project.'}}</p>}
+} @empty {<p>{{tr(area ? 'No tasks yet.' : 'Select or create a product or project.')}}</p>}
 }}
 @if(draft; as d){
 <dialog #drawer aria-label="Task details" (cancel)="closeTask($event)" (keydown.control.enter)="saveTask($event)" (keydown.meta.enter)="saveTask($event)">
@@ -426,12 +426,12 @@
 <div><b>{{tr('Required by')}}</b>@if(d.id){@for(t of dependents(d.id);track t.id){<button (click)="related(t)">{{t.title}} · {{tr(t.status)}}</button>}}</div>
 </div>}
 @if(d.id){
-<h3>Time tracked · {{spent(d)}} min</h3>
+<h3>{{tr('Time tracked')}} · {{spent(d)}} {{tr('min')}}</h3>
 @if(canMove(d) && me?.canLog){
 <section><label>{{tr('Work date')}}<input type="date" [max]="w.today" [(ngModel)]="logDay"></label>
 <label>{{tr('Minutes worked')}}<input type="number" min="1" max="1440" [(ngModel)]="minutes"></label>
 <button [disabled]="busy()||!minutes||minutes<1||minutes>1440||!logDay||logDay>w.today" (click)="record(d)">{{tr('Log time')}}</button></section>}
-@for(l of entries(d);track $index){<small>{{l.day}} · {{person(l.memberId)}} · {{l.minutes}} min</small>}
+@for(l of entries(d);track $index){<small>{{l.day}} · {{person(l.memberId)}} · {{l.minutes}} {{tr('min')}}</small>}
 <h3>{{tr('GitHub activity')}}</h3>
 @for(link of code();track link.url){<p><a [href]="link.url" target="_blank" rel="noopener noreferrer">{{link.title}}</a> · {{link.state}}</p>}
 @empty {<small>Task reference · PM:{{d.id}}</small>}
