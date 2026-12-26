@@ -194,7 +194,10 @@
 <section><label>{{tr('Template name')}}<input maxlength="120" [(ngModel)]="k.name"></label>
 <label><input type="checkbox" [(ngModel)]="k.sequential">{{tr('Require previous step')}}</label></section>
 <section>@for(c of templates;track c.id){<button [disabled]="k.steps.length>=30" (click)="k.steps.push(c.id!)">+ {{c.name}}</button>}</section>
-@for(id of k.steps;track $index;let i=$index){<p>{{i+1}} · {{kitName(id)}} <button (click)="k.steps.splice(i,1)">{{tr('Remove')}}</button></p>}
+@for(id of k.steps;track $index;let i=$index){<p>{{i+1}} · {{kitName(id)}}
+<button [disabled]="!i" [attr.aria-label]="tr('Move up')+' '+(i+1)" (click)="moveStep(k,i,-1)">↑</button>
+<button [disabled]="i===k.steps.length-1" [attr.aria-label]="tr('Move down')+' '+(i+1)" (click)="moveStep(k,i,1)">↓</button>
+<button (click)="k.steps.splice(i,1)">{{tr('Remove')}}</button></p>}
 <button [disabled]="!k.steps.length||!k.name.trim()" (click)="post('kits',k)">{{tr('Save project template')}}</button>
 <button (click)="kitDraft=null">{{tr('Cancel')}}</button>}
 <label>{{tr('Parent product')}}<select [(ngModel)]="launchProduct"><option [ngValue]="null">{{tr('Standalone')}}</option>
@@ -782,6 +785,8 @@
 <label>{{tr('Create tasks in')}}<select [(ngModel)]="k.actionAreaId"><option [ngValue]="null">{{tr('Notes only')}}</option>
 @for(a of destinations;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></label>}
 @else {
+<label>{{tr('Checklist item')}}<input #stepText maxlength="200"></label>
+<button data-add-step (click)="appendStep(k,stepText)">{{tr('Add checklist item')}}</button>
 <label>{{tr('Type')}}<select [(ngModel)]="k.kind">@for(key of ['Task','Bug'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
 <label>{{tr('Priority')}}<select [(ngModel)]="k.priority">@for(key of ['Low','Normal','High','Urgent'];track key){<option [value]="key">{{tr(key)}}</option>}</select></label>
 <label>{{tr('Estimate (minutes)')}}<input type="number" min="1" max="1000000" [(ngModel)]="k.estimateMinutes"></label>}
@@ -834,7 +839,9 @@
 <section>
 <label><input #urgentRule type="checkbox" [checked]="rules?.urgentBlocked||false">{{tr('Mark blocked work Urgent')}}</label>
 <label><input #bugRule type="checkbox" [checked]="rules?.highBugs||false">{{tr('Set bugs to at least High')}}</label>
-<button (click)="post('rules',{id:team,urgentBlocked:urgentRule.checked,highBugs:bugRule.checked})">{{tr('Save rules')}}</button>
+<label><input #requireList type="checkbox" [checked]="rules?.requireChecklist||false">{{tr('Require completed checklist before closing')}}</label>
+<label><input #resetList type="checkbox" [checked]="rules?.resetChecklist||false">{{tr('Reset checklist on next occurrence')}}</label>
+<button (click)="post('rules',{id:team,urgentBlocked:urgentRule.checked,highBugs:bugRule.checked,requireChecklist:requireList.checked,resetChecklist:resetList.checked})">{{tr('Save rules')}}</button>
 </section>
 <section><label>{{tr('Field name')}}<input maxlength="60" [(ngModel)]="fieldName"></label>
 <label>{{tr('Field type')}}<select [(ngModel)]="fieldKind"><option value="Text">{{tr('Text')}}</option><option value="Number">{{tr('Number')}}</option><option value="Date">{{tr('Date')}}</option></select></label>
@@ -886,6 +893,10 @@
 <fieldset id="fields" [disabled]="archived || (!lead && !w.mine.includes(d.assignee || ''))">
 <label>{{tr('Title')}}<input autofocus required maxlength="200" [(ngModel)]="d.title"></label>
 <label>{{tr('Description')}}<textarea rows="3" [(ngModel)]="d.description"></textarea></label>
+@if(checklist(d.description);as items){@if(items.length){<div data-checklist>
+<strong>{{tr('Checklist')}}</strong>
+@for(item of items;track item.index){<label class="check"><input type="checkbox" [checked]="item.done" (change)="toggleItem(d,item.index,$any($event.target).checked)">{{item.text}}</label>}
+</div>}}
 <section class="basics">
 <label>{{tr('Type')}}<select [(ngModel)]="d.kind"><option value="Task">{{tr('Task')}}</option><option value="Bug">{{tr('Bug')}}</option></select></label>
 <label>{{tr('Priority')}}<select [(ngModel)]="d.priority"><option value="Low">{{tr('Low')}}</option><option value="Normal">{{tr('Normal')}}</option><option value="High">{{tr('High')}}</option><option value="Urgent">{{tr('Urgent')}}</option></select></label>
@@ -915,6 +926,7 @@
 <option [ngValue]="null">{{tr('No release')}}</option>
 @for(r of releases;track r.id){@if(r.state!=='Released'||r.id===d.releaseId){<option [value]="r.id">{{r.name}}</option>}}</select></label>
 <label>{{tr('Repeat every (days)')}}<input type="number" min="1" max="365" placeholder="Once" [(ngModel)]="d.repeatDays"></label>
+<button type="button" (click)="d.repeatDays=null">{{tr('Stop repeating')}}</button>
 <label>{{tr('Prerequisites')}}<select multiple aria-label="Prerequisites" [ngModel]="d.requires||[]" (ngModelChange)="d.requires=$event">
 @for(t of linked;track t.id){<option [value]="t.id">{{label(t)}} · {{t.title}} · {{tr(t.status)}}</option>}</select></label>}
 </section></details>}
@@ -922,7 +934,10 @@
 @if(errorFor(d)){<span role="alert">{{tr(errorFor(d))}}</span>} @else {<small>Ctrl / ⌘ + Enter</small>}
 <button class="primary" [disabled]="savingTask()||sending()||!!errorFor(d)" (click)="saveTask()">{{tr(savingTask()?'Saving…':d.id?'Save':'Create task')}}</button>
 </div></fieldset>
-@if(d.repeatDays){<small>Completion creates the next task {{d.repeatDays}} days after its deadline.</small>}
+@if(d.previousId){@if(ticket(d.previousId);as prev){<button (click)="related(prev)">{{tr('Previous occurrence')}} · {{prev.due}}</button>}}
+@if(d.id&&nextOccurrence(d.id);as next){<button (click)="related(next)">{{tr('Next occurrence')}} · {{next.due}}</button>}
+@else if(d.repeatDays&&d.due&&d.status!=='Done'&&d.repeatDays>=1&&d.repeatDays<=365&&d.repeatDays%1===0){
+<small data-next-date>{{tr('Next deadline after completion')}} · {{shift(d.due,d.repeatDays)}}</small>}
 @if(d.parentId){@if(ticket(d.parentId);as parentTask){<button (click)="related(parentTask)">{{tr('Parent task')}} · {{parentTask.title}}</button>}}
 @if(d.id && !d.parentId){
   @let kids=children(d.id);

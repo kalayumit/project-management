@@ -248,6 +248,9 @@ public static partial class WorkApi
         if(!await CheckLinks(db,input,old,actor))
             return Results.BadRequest("Check dependencies, repeat interval and custom fields. Finish prerequisites before closing.");
         var rules=await db.Rules.FindAsync(input.TeamId);
+        if(rules?.RequireChecklist==true && input.Status=="Done" && old?.Status!="Done" &&
+            System.Text.RegularExpressions.Regex.IsMatch(input.Description,@"(?m)^[ \t]*- \[ \][ \t]+\S"))
+            return Results.BadRequest("Complete the checklist before closing this task.");
         input=input with { PreviousId=old?.PreviousId };
         if(rules?.HighBugs==true && input.Kind=="Bug" && input.Priority is "Normal" or "Low")
             input=input with { Priority="High" };

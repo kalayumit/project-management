@@ -83,7 +83,7 @@ interface Work {
   workflows:{id:string;edges:string[];reasons:string[];revision:number}[];
   deliveries:Delivery[];
   fields:{id:string;teamId:string;name:string;kind:string}[];
-  rules:{id:string;urgentBlocked:boolean;highBugs:boolean}[];
+  rules:{id:string;urgentBlocked:boolean;highBugs:boolean;requireChecklist:boolean;resetChecklist:boolean}[];
   views:{name:string;id:string;filters:string}[];
   logs:{ticketId:string;memberId:string;day:string;minutes:number}[];
   allocations:{memberId:string;monday:string;minutes:number}[];
@@ -902,6 +902,32 @@ class WorkApp {
     this.noteDraft=p?{...p}:{teamId:this.team,areaId:this.area,title:'',body:'',revision:0};
   }
   get kits(){return this.work()!.kits.filter(k=>k.teamId===this.team);}
+  moveStep(k:ProjectKit,index:number,offset:number){
+    const to=index+offset;
+    if(to>=0&&to<k.steps.length)k.steps.splice(to,0,k.steps.splice(index,1)[0]);
+  }
+  checklist(body:string){
+    return body.split(/\r?\n/).flatMap((line,index)=>{
+      const match=line.match(/^[ \t]*- \[([ xX])\][ \t]+(\S.*)\r?$/);
+      return match?[{index,done:match[1]!==' ',text:match[2]}]:[];
+    });
+  }
+  toggleItem(t:Ticket,index:number,done:boolean){
+    const lines=t.description.split('\n');
+    lines[index]=lines[index].replace(/\[[ xX]\]/,done?'[x]':'[ ]');
+    t.description=lines.join('\n');
+  }
+  appendStep(k:Card,input:HTMLInputElement){
+    if(!input.value.trim())return;
+    const body=this.addItem(k.body,input.value);
+    if(body.length>4000){this.message.set('Template description exceeds 4000 characters.');return;}
+    k.body=body;
+    input.value='';
+  }
+  addItem(body:string,value:string){
+    return body+(body&&!body.endsWith('\n')?'\n':'')+'- [ ] '+value.trim();
+  }
+  nextOccurrence(id:string){return this.work()?.tickets.find(t=>t.previousId===id);}
   kitName(id:string){return this.templates.find(t=>t.id===id)?.name;}
   editKit(k?:ProjectKit){
     this.kitDraft=k?structuredClone(k):{teamId:this.team,name:'',steps:[],sequential:true,revision:0};
@@ -1310,6 +1336,8 @@ class WorkApp {
     if(!this.dirty||confirm(this.tr('Discard unsaved changes?'))){this.draft=null;this.message.set('');}
   }
   errorFor(d:Ticket){
+    if(d.status==='Done'&&(!d.id||this.ticket(d.id)?.status!=='Done')&&this.rules?.requireChecklist&&
+      this.checklist(d.description).some(item=>!item.done))return 'Complete the checklist before closing this task.';
     if(!d.title.trim())return 'Enter a title.';
     if(d.id&&this.ticket(d.id)?.revision!==d.revision)return 'This task changed. Close and reopen it before saving.';
     if(!d.assignee&&d.status!=='Backlog')return 'Choose an owner before leaving the backlog.';
