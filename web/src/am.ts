@@ -390,5 +390,22 @@ export const am:Record<string,string> = {
   "Company": "ኩባንያ",
   "Parent objective": "የበላይ ዓላማ",
   "Score from linked tasks": "ውጤቱን ከተያያዙ ተግባራት አስላ",
-  "Completed tasks": "የተጠናቀቁ ተግባራት"
+  "Completed tasks": "የተጠናቀቁ ተግባራት",
+  "Timesheets": "የሥራ ሰዓት መዝገቦች",
+  "Budgets": "በጀቶች",
+  "Submitted": "የቀረበ",
+  "Submit timesheet": "የሥራ ሰዓት መዝገብ አቅርብ",
+  "Labor budgets": "የሰው ኃይል በጀት",
+  "Budget": "በጀት",
+  "Approved cost": "የጸደቀ ወጪ",
+  "Remaining": "ቀሪ",
+  "Hourly rate": "የአንድ ሰዓት ዋጋ",
+  "Save budget": "በጀት አስቀምጥ",
+  "Approved hours": "የጸደቁ ሰዓታት",
+  "Weekly utilization": "ሳምንታዊ የአቅም አጠቃቀም",
+  "Logged hours": "የተመዘገቡ ሰዓታት",
+  "Utilization with set capacity": "የተወሰነ አቅም አጠቃቀም",
+  "Weight": "ክብደት",
+  "Weight approved child objectives": "የጸደቁ ንዑስ ዓላማዎችን በክብደታቸው አስላ",
+  "Set a budget and rate for every area first.": "በቅድሚያ ለእያንዳንዱ ምርት ወይም ፕሮጀክት በጀትና የሰዓት ዋጋ ይወስኑ።"
 };

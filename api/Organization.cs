@@ -111,9 +111,9 @@ public static partial class WorkApi
             return Results.BadRequest();
         if(o.Revision!=x.Revision||await db.QuarterReviews.AnyAsync(r=>r.ObjectiveId==o.Id&&r.Year==x.Year&&r.Quarter==x.Quarter))
             return Results.Conflict();
-        var score=o.Automatic
-            ? 100m*await db.Tickets.CountAsync(t=>t.TeamId==o.TeamId&&o.Tasks.Contains(t.Id)&&t.Status=="Done")/o.Tasks.Length
-            : 100m*o.Results.Select((_,i)=>Math.Clamp((o.Values[i]-o.Baselines[i])/(o.Targets[i]-o.Baselines[i]),0m,1m)).Average();
+        var score=o.Rollup ? (await ScoredObjectives(db,[o.TeamId])).Single(v=>v.Id==o.Id).Aggregate??0m
+            : o.Automatic ? 100m*await db.Tickets.CountAsync(t=>t.TeamId==o.TeamId&&o.Tasks.Contains(t.Id)&&t.Status=="Done")/o.Tasks.Length
+            : ManualScore(o);
         var review=new QuarterReview(Guid.NewGuid(),x.TeamId,o.Id,x.Year,x.Quarter,decimal.Floor(score),x.Notes.Trim(),
             actor.Id,DateTimeOffset.UtcNow,o.Revision);
         db.QuarterReviews.Add(review);

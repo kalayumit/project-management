@@ -62,6 +62,9 @@ public static partial class WorkApi
             var entry = log with { MemberId = actor.Id };
             var prior = await db.WorkLogs.FindAsync(log.Id);
             if (prior != null) return prior == entry ? Results.NoContent() : Results.Conflict();
+            var monday=log.Day.AddDays(-(((int)log.Day.DayOfWeek+6)%7));
+            if(await db.Sheets.AnyAsync(s=>s.MemberId==actor.Id && s.Monday==monday && s.State!="Returned"))
+                return Results.Conflict();
             var total = await db.WorkLogs.Where(l => l.MemberId == actor.Id && l.Day == log.Day).SumAsync(l => l.Minutes);
             if (total + log.Minutes > 1440) return Results.BadRequest();
             db.WorkLogs.Add(entry);

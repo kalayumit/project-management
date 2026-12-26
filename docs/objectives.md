@@ -21,7 +21,7 @@ For each key result, divide the change from baseline by the target change and ca
 
 A workspace administrator with admin membership in every team can create departments and assign teams under Organization. Parent teams must belong to the same department. Move child teams first. Teams with department objectives or linked parent objectives cannot move between departments.
 
-The owning team controls visibility and approval at each level. Workspace administrators create company objectives. A team administrator in a department can select an approved company objective for a department objective. Team leads can link team objectives to an approved department objective in the same department. Standalone team objectives remain available. A parent relationship does not grant access to another team or change the parent's score.
+The owning team controls visibility and approval at each level. Workspace administrators create company objectives. A team administrator in a department can select an approved company objective for a department objective. Team leads can link team objectives to an approved department objective in the same department. Standalone team objectives remain available. Parent links preserve the owning team's access controls. Only parents configured for weighted scoring inherit progress.
 
 ## Automatic scoring
 
@@ -30,3 +30,9 @@ Select **Score from linked tasks** and link one or more tasks to replace manual 
 ## Quarterly management report
 
 Choose a calendar year and quarter to see approved objectives whose dates overlap that period. Leads and administrators can finalize each review once, with notes. Finalization records the current score at the time of review, even for a past quarter. It does not reconstruct historical task status. Future quarters cannot be finalized. The summary averages only finalized scores. Export the CSV to compare recorded and live progress. Team and department names reflect current assignments.
+
+## Weighted progress
+
+Before submission, a company or department objective can use **Weight approved child objectives**. Assign an integer weight of 1–1000 to each linked child. Weights default to 1. They are relative and do not need to sum to 100. A parent with no approved children scores zero.
+
+For example, one child at 80% with weight 3 and one at 40% with weight 1 yield (80 × 3 + 40 × 1) / 4 = 70%. Each level uses the unrounded scores from the level below. Only approved direct children contribute. People with access to the parent can see the aggregate even if they cannot open every child. Quarterly reviews freeze the computed score at finalization. The portfolio average still gives each visible approved objective one vote.
