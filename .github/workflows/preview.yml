@@ -1,7 +1,7 @@
 name: Demo screens
 on:
-  push:
-    branches: [preview/current-workspace-36]
+  pull_request:
+    paths: ['scripts/screens.cjs', '.github/workflows/preview.yml']
 permissions:
   contents: read
 jobs:
