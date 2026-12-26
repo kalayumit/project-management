@@ -4,7 +4,20 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using System.Text.Json;
 
 public record FieldSpec(Guid Id, Guid TeamId, string Name, string Kind);
-public record Rules(Guid Id, bool UrgentBlocked, bool HighBugs);
+public record Rules(Guid Id, bool UrgentBlocked, bool HighBugs, bool RequireChecklist=false, bool ResetChecklist=false);
+
+[DbContext(typeof(WorkDb))]
+[Migration("20261227000200_ChecklistRules")]
+public sealed class ChecklistRulesMigration : Migration
+{
+    protected override void Up(MigrationBuilder m)=>m.Sql("""
+        ALTER TABLE "Rules" ADD "RequireChecklist" boolean NOT NULL DEFAULT false,
+                            ADD "ResetChecklist" boolean NOT NULL DEFAULT false;
+        """);
+    protected override void Down(MigrationBuilder m)=>m.Sql("""
+        ALTER TABLE "Rules" DROP COLUMN "RequireChecklist", DROP COLUMN "ResetChecklist";
+        """);
+}
 public record PersonalView(Guid Id, string Issuer, string Subject, string Name, string Filters);
 
 [DbContext(typeof(WorkDb))]
@@ -49,11 +62,12 @@ public static partial class WorkApi
             if (!Mine(ctx).Any(m=>m.TeamId==r.Id && Lead(m))) return Results.StatusCode(403);
             await using var tx=await db.Database.BeginTransactionAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO "Rules" VALUES ({r.Id},{r.UrgentBlocked},{r.HighBugs})
-                ON CONFLICT ("Id") DO UPDATE SET "UrgentBlocked"=EXCLUDED."UrgentBlocked","HighBugs"=EXCLUDED."HighBugs"
+                INSERT INTO "Rules" ("Id","UrgentBlocked","HighBugs","RequireChecklist","ResetChecklist") VALUES ({r.Id},{r.UrgentBlocked},{r.HighBugs},{r.RequireChecklist},{r.ResetChecklist})
+                ON CONFLICT ("Id") DO UPDATE SET "UrgentBlocked"=EXCLUDED."UrgentBlocked","HighBugs"=EXCLUDED."HighBugs",
+                "RequireChecklist"=EXCLUDED."RequireChecklist","ResetChecklist"=EXCLUDED."ResetChecklist"
                 """);
             Audit(db,Mine(ctx).Single(m=>m.TeamId==r.Id),"Rules changed",r.Id,
-                $"Urgent blocked {r.UrgentBlocked}, high bugs {r.HighBugs}");
+                $"Urgent blocked {r.UrgentBlocked}, high bugs {r.HighBugs}, require checklist {r.RequireChecklist}, reset checklist {r.ResetChecklist}");
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return Results.NoContent();
@@ -126,6 +140,9 @@ public static partial class WorkApi
         var next=t with { Id=Guid.NewGuid(), PreviousId=t.Id, Status="Backlog", Revision=1,
             Due=t.Due?.AddDays(days), StartDate=t.StartDate?.AddDays(days), SprintId=null,
             ReleaseId=null, MilestoneId=null, ParentId=null, Requires=null, Reason=null, Blocker=null, BlockedAt=null };
+        if((await db.Rules.FindAsync(t.TeamId))?.ResetChecklist==true)
+            next=next with { Description=System.Text.RegularExpressions.Regex.Replace(t.Description,
+                @"(?m)^([ \t]*- )\[[xX]\](?=[ \t]+\S)","$1[ ]") };
         db.Tickets.Add(next);
         await db.SaveChangesAsync();
         db.Changes.Add(new Change(Guid.NewGuid(),next.Id,actor.Id,DateTimeOffset.UtcNow,1,

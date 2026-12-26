@@ -584,5 +584,16 @@ export const am:Record<string,string> = {
   "Saved": "ተቀምጧል",
   "Review before retrying": "ዳግም ከመሞከርዎ በፊት ይገምግሙ",
   "Apply changes to selected tasks?": "ለውጦቹ ለተመረጡ ሥራዎች ይተግበሩ?",
-  "Select a team you manage to update tasks together.": "ሥራዎችን በጅምላ ለማዘመን የሚመሩትን ቡድን ይምረጡ።"
+  "Select a team you manage to update tasks together.": "ሥራዎችን በጅምላ ለማዘመን የሚመሩትን ቡድን ይምረጡ።",
+  "Checklist": "የማረጋገጫ ዝርዝር",
+  "Checklist item": "የማረጋገጫ ነጥብ",
+  "Add checklist item": "የማረጋገጫ ነጥብ ጨምር",
+  "Previous occurrence": "ያለፈው ተግባር",
+  "Next occurrence": "ቀጣዩ ተግባር",
+  "Next deadline after completion": "ከተጠናቀቀ በኋላ የሚቀጥለው ቀነ ገደብ",
+  "Stop repeating": "መደጋገሙን አቁም",
+  "Require completed checklist before closing": "ከመዝጋት በፊት የማረጋገጫ ዝርዝሩ ይጠናቀቅ",
+  "Reset checklist on next occurrence": "በቀጣዩ ተግባር የማረጋገጫ ዝርዝሩን ዳግም ጀምር",
+  "Complete the checklist before closing this task.": "ተግባሩን ከመዝጋትዎ በፊት የማረጋገጫ ዝርዝሩን ያጠናቅቁ።",
+  "Template description exceeds 4000 characters.": "የአብነቱ መግለጫ ከ4000 ቁምፊዎች በልጧል።"
 };
