@@ -6,7 +6,16 @@ using System.Text.Json;
 public record BriefSubscription(Guid Id,string Email,bool Enabled);
 public record BriefChoice(Guid Id,bool Enabled);
 public record KnowledgePage(Guid Id,Guid PageId,Guid TeamId,Guid AreaId,string Title,string Body,
-    Guid Author,DateTimeOffset At,int Revision);
+    Guid Author,DateTimeOffset At,int Revision)
+{
+    public Guid? AssetId {get;init;}
+    public string? Filename {get;init;}
+    public bool Formatted {get;init;}
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public byte[]? Upload {get;init;}
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool RemoveAsset {get;init;}
+}
 public record ProjectKit(Guid Id,Guid TeamId,string Name,Guid[] Steps,bool Sequential,int Revision);
 public record KitLaunch(Guid TeamId,Guid KitId,int Revision,string Name,Guid? ProductId);
 
@@ -67,8 +76,19 @@ public static partial class WorkApi
         var old=await db.KnowledgePages.Where(p=>p.PageId==input.PageId&&p.TeamId==actor.TeamId&&p.AreaId==area.Id)
             .OrderByDescending(p=>p.Revision).FirstOrDefaultAsync();
         if(old==null?input.PageId!=Guid.Empty||input.Revision!=0:old.Revision!=input.Revision)return Results.Conflict();
+        Guid? assetId=input.RemoveAsset?null:old?.AssetId;
+        string? filename=input.RemoveAsset?null:old?.Filename;
+        if(input.Upload!=null){
+            if(input.Upload.Length is 0 or >2097152||string.IsNullOrWhiteSpace(input.Filename)||
+                input.Filename.Length>128||input.Filename.Any(c=>char.IsControl(c)||c=='/'||c=='\\'))
+                return Results.BadRequest();
+            assetId=Guid.NewGuid();
+            filename=input.Filename.Trim();
+            db.PageAssets.Add(new PageAsset(assetId.Value,actor.TeamId,filename,input.Upload));
+            await db.SaveChangesAsync();
+        }
         var page=new KnowledgePage(Guid.NewGuid(),old?.PageId??Guid.NewGuid(),actor.TeamId,area.Id,
-            input.Title.Trim(),input.Body,actor.Id,DateTimeOffset.UtcNow,input.Revision+1);
+            input.Title.Trim(),input.Body,actor.Id,DateTimeOffset.UtcNow,input.Revision+1){AssetId=assetId,Filename=filename,Formatted=input.Formatted};
         db.KnowledgePages.Add(page);
         Audit(db,actor,"Page saved",page.PageId,"Revision "+page.Revision);
         await db.SaveChangesAsync();

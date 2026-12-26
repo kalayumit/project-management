@@ -50,9 +50,13 @@ interface Objective {
   reviewers:string[];state:string;feedback:string;step:number;revision:number;
 }
 interface Budget {teamId:string;areaId:string;amount:number;rate:number;revision:number}
-interface PageNote {pageId?:string;teamId:string;areaId:string;title:string;body:string;revision:number;author?:string;at?:string}
+interface PageNote {formatted?:boolean;assetId?:string|null;filename?:string|null;removeAsset?:boolean;pageId?:string;teamId:string;areaId:string;title:string;body:string;revision:number;author?:string;at?:string}
 interface ProjectKit {id?:string;teamId:string;name:string;steps:string[];sequential:boolean;revision:number}
+interface Discussion {id:string;teamId:string;areaId:string;parentId:string|null;channel:string;body:string;author:string;at:string}
 interface Work {
+  posts:Discussion[];
+  notices:{id:string;postId:string;day:string;kind:string}[];
+  threadSettings:{id:string;mode:string}[];
   pools:string[][];subscriptions:string[];pages:PageNote[];kits:ProjectKit[];
   briefs:{teamId:string;monday:string;generated:string;completed:number;logged:number;open:number;overdue:number;risks:number;pending:number;labor:number;other:number;conflicts:number}[];
   forecasts:{warningPercent:number;graceDays:number;teamId:string;areaId:string;originalLabor:number;originalOther:number;originalFinish:string;other:number;finish:string;revision:number}[];
@@ -297,7 +301,7 @@ class WorkApp {
   get groups(){
     const sections=[
       {title:'Workspace',items:['Dashboard','My Tasks','Inbox','Search']},
-      {title:'Execution',items:['Timesheets','Knowledge','Templates','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
+      {title:'Execution',items:['Discussions','Timesheets','Knowledge','Templates','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
       {title:'Insights',items:['Portfolio','Availability','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
     ];
@@ -318,6 +322,7 @@ class WorkApp {
     Meetings:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 15h5',
     Roadmap:'M3 4h8v4H3z M8 11h9v4H8z M14 18h7v3h-7z',
     Availability:'M3 4h18v16H3z M3 10h18 M8 13v4 M16 13v4',
+    Discussions:'M3 4h18v13H9l-6 4z M7 9h10 M7 13h6',
     Knowledge:'M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3z M12 6v15',
     Templates:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
     Timesheets:'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 6v6l4 3',
@@ -358,7 +363,7 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
+    const tabs=['Discussions','Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
     if(this.managedTeams.length)tabs.push('Templates','Availability','Budgets','Weekly reports','Project controls');
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
@@ -565,6 +570,83 @@ class WorkApp {
   code=signal<{title:string;url:string;state:string}[]>([]);
   trend=signal<SprintResult[]>([]);
   trendId=''; trendTeam=''; portfolioTeam='';
+  channel='General';
+  focusThread='';
+  bodyText='';
+  replyText='';
+  replying='';
+  sendingPost=false;
+  pageFile:File|null=null;
+  savingPage=false;
+  get dueNotices(){return this.work()?.notices.filter(n=>n.day<=this.work()!.today)??[];}
+  get discussionMode(){return this.work()?.threadSettings.find(s=>s.id===this.me?.id)?.mode??'Replies';}
+  get localPosts(){return this.work()!.posts.filter(p=>p.teamId===this.team&&p.areaId===this.area);}
+  get channels(){return [...new Set(['General',...this.localPosts.map(p=>p.channel)])];}
+  get threads(){return this.localPosts.filter(p=>!p.parentId&&p.channel===this.channel.trim()&&(!this.focusThread||p.id===this.focusThread)).reverse();}
+  postById(id:string){return this.work()!.posts.find(p=>p.id===id);}
+  resetThread(){this.channel='General';this.focusThread=this.replying=this.replyText=this.bodyText='';}
+  async publishDiscussion(parentId:string|null){
+    if(this.sendingPost)return;
+    this.sendingPost=true;
+    try{await this.post('discussions',{teamId:this.team,areaId:this.area,channel:this.channel,
+      body:parentId?this.replyText:this.bodyText,parentId});}finally{this.sendingPost=false;}
+  }
+  openDiscussion(p:Discussion){
+    this.navigate('Discussions');this.team=p.teamId;this.area=p.areaId;this.sprint='';
+    this.channel=p.channel;this.focusThread=p.parentId||p.id;
+  }
+  get resultCount(){
+    if(this.view!=='Search'||!this.query.trim())return this.matches.length;
+    const extra=this.globalResults;
+    return this.matches.length+extra.areas.length+extra.pages.length+extra.posts.length;
+  }
+  get globalResults(){
+    const w=this.work()!, words=this.query.toLowerCase().trim().split(/\s+/);
+    const matches=(s:string)=>words.every(word=>s.toLowerCase().includes(word));
+    const areas=w.areas.filter(a=>(!this.byTeam||a.teams.includes(this.byTeam))&&
+      (!this.byArea||a.id===this.byArea||a.productId===this.byArea));
+    const visible=(p:{teamId:string;areaId:string})=>(!this.byTeam||p.teamId===this.byTeam)&&areas.some(a=>a.id===p.areaId);
+    const latest=new Map<string,PageNote>();
+    for(const p of w.pages)if(visible(p)&&p.revision>(latest.get(p.pageId!)?.revision??0))latest.set(p.pageId!,p);
+    return {areas:areas.filter(a=>matches(a.name)),
+      pages:[...latest.values()].filter(p=>matches([p.title,p.body,p.filename].join(' '))),
+      posts:w.posts.filter(p=>visible(p)&&matches(p.channel+' '+p.body))};
+  }
+  openPage(p:PageNote){
+    this.navigate('Knowledge');this.team=p.teamId;this.area=p.areaId;this.sprint='';this.noteSearch=p.title;
+  }
+  formatPage(text:string){
+    const safe=text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    return safe.split('\n').map(line=>{
+      const s=line.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_]+)_/g,'<em>$1</em>')
+        .replace(/`([^`]+)`/g,'<code>$1</code>');
+      if(s.startsWith('## '))return '<h4>'+s.slice(3)+'</h4>';
+      if(s.startsWith('- '))return '• '+s.slice(2);
+      return s;
+    }).join('<br>');
+  }
+  wrapPage(p:PageNote,field:HTMLTextAreaElement,start:string,end=''){
+    const a=field.selectionStart,b=field.selectionEnd;
+    p.formatted=true;
+    field.setRangeText(start+field.value.slice(a,b)+end,a,b,'end');
+    p.body=field.value;field.focus();field.setSelectionRange(a+start.length,b+start.length);
+  }
+  async savePage(p:PageNote){
+    if(this.savingPage)return;
+    const file=this.pageFile;
+    if(file&&(!file.size||file.size>2097152)){this.message.set('Choose a file up to 2 MiB.');return;}
+    this.savingPage=true;
+    try{
+      let upload:string|undefined;
+      if(file){
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        let data='';
+        for(let i=0;i<bytes.length;i+=8192)data+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        upload=btoa(data);
+      }
+      await this.post('knowledge',{...p,filename:file?.name,upload});
+    }finally{this.savingPage=false;}
+  }
   noteDraft:PageNote|null=null;
   noteSearch='';
   kitDraft:ProjectKit|null=null;
@@ -577,6 +659,7 @@ class WorkApp {
     return [...latest.values()].filter(p=>(p.title+' '+p.body).toLowerCase().includes(this.noteSearch.trim().toLowerCase()));
   }
   editPage(p?:PageNote){
+    this.pageFile=null;
     this.noteDraft=p?{...p}:{teamId:this.team,areaId:this.area,title:'',body:'',revision:0};
   }
   get kits(){return this.work()!.kits.filter(k=>k.teamId===this.team);}
@@ -879,7 +962,7 @@ class WorkApp {
     if(tab==='Templates'&&!this.lead&&this.managedTeams.length){
       this.team=this.managedTeams[0].id;this.sprint='';this.reset();
     }
-    this.view=tab;this.noteDraft=null;this.kitDraft=null;this.launchProduct=null;this.budgetDraft=null;this.placement=null;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
+    this.resetThread();this.view=tab;this.noteDraft=null;this.kitDraft=null;this.launchProduct=null;this.budgetDraft=null;this.placement=null;this.goal=null;this.meeting=null;this.card=null;this.draft=null;this.entry=null;this.message.set('');
     if(tab==='Profile')this.resetAccount();
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
@@ -1025,7 +1108,12 @@ class WorkApp {
       if (!r.ok) { this.message.set(r.status === 409 ? 'Work changed or was archived. Reload before editing.' : 'Unable to save. Check access and required fields.'); return; }
       if(path==='planning/cards')this.card=null;
       if(path==='budgets')this.budgetDraft=null;
-      if(path==='knowledge')this.noteDraft=null;
+      if(path==='knowledge'){this.noteDraft=null;this.pageFile=null;}
+      if(path==='discussions'){
+        const p:Discussion=await r.json();
+        if(p.parentId)this.replying=this.replyText='';
+        else {this.bodyText='';this.focusThread='';this.channel=p.channel;}
+      }
       if(path==='kits')this.kitDraft=null;
       if(path==='kits/create'){this.area=(await r.json()).id;this.view='List';this.sprint='';}
       if(path==='structure'){this.departmentName='';this.placement=null;}

@@ -24,6 +24,10 @@ public sealed class WorkDb(DbContextOptions<WorkDb> options) : DbContext(options
     public DbSet<TimeSheet> Sheets => Set<TimeSheet>();
     public DbSet<LaborCharge> Charges => Set<LaborCharge>();
     public DbSet<BriefSubscription> BriefSubscriptions => Set<BriefSubscription>();
+    public DbSet<PageAsset> PageAssets => Set<PageAsset>();
+    public DbSet<ProjectPost> ProjectPosts => Set<ProjectPost>();
+    public DbSet<ThreadSetting> ThreadSettings => Set<ThreadSetting>();
+    public DbSet<ThreadNotice> ThreadNotices => Set<ThreadNotice>();
     public DbSet<KnowledgePage> KnowledgePages => Set<KnowledgePage>();
     public DbSet<ProjectKit> ProjectKits => Set<ProjectKit>();
     public DbSet<WeeklyBrief> WeeklyBriefs => Set<WeeklyBrief>();

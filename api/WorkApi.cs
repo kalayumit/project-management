@@ -39,6 +39,7 @@ public static partial class WorkApi
         api.MapPost("/knowledge", SavePage);
         api.MapPost("/kits", SaveKit);
         api.MapPost("/kits/create", LaunchKit);
+        MapDiscussions(api);
         MapPlans(api);
         MapExtensions(api);
         MapEffort(api);
@@ -126,6 +127,9 @@ public static partial class WorkApi
                     t.Id == l.TicketId && ids.Contains(t.TeamId))).ToListAsync(),
                 subscriptions=await db.BriefSubscriptions.Where(s=>myIds.Contains(s.Id)&&s.Enabled).Select(s=>s.Id).ToListAsync(),
                 pools=await ResourcePools(db,leadIds),
+                posts=await db.ProjectPosts.Where(p=>ids.Contains(p.TeamId)).OrderBy(p=>p.At).ToListAsync(),
+                threadSettings=await db.ThreadSettings.Where(s=>myIds.Contains(s.Id)).ToListAsync(),
+                notices=await db.ThreadNotices.Where(n=>myIds.Contains(n.MemberId)).OrderBy(n=>n.Day).ToListAsync(),
                 pages=await db.KnowledgePages.Where(p=>ids.Contains(p.TeamId)).OrderByDescending(p=>p.At).ToListAsync(),
                 kits=await db.ProjectKits.Where(k=>leadIds.Contains(k.TeamId)).OrderBy(k=>k.Name).ToListAsync(),
                 briefs=await db.WeeklyBriefs.Where(x=>leadIds.Contains(x.TeamId)).OrderByDescending(x=>x.Monday).ToListAsync(),
