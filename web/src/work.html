@@ -72,7 +72,7 @@
 <p>{{tr('Reserved hours')}} · {{hours(c.reserved)}} h</p>
 @if(c.limit!=null&&c.reserved>c.limit){<em>{{tr('Staffing conflict')}} · {{hours(c.reserved-c.limit)}} h</em>}
 <details><summary>{{tr('Staffing plan')}}</summary>
-<label>{{tr('Weekly minutes')}}<input #cap type="number" min="0" max="10080" required [value]="c.limit??''"></label>
+<label>{{tr('Weekly minutes')}}<input #cap type="number" min="0" max="10080" required [value]="c.baseline??''"></label>
 <button (click)="cap.reportValidity()&&post('capacity',{memberId:c.m.id,monday:week,minutes:cap.valueAsNumber})">{{tr('Set capacity')}}</button>
 @for(plan of c.plans;track plan.area.id+':'+(plan.booking?.revision??0)){
 <section><label>{{plan.area.name}} · {{tr('Project minutes')}}<input #minutes type="number" required min="0" max="10080" [value]="plan.booking?.minutes??0"></label>
@@ -1066,6 +1066,22 @@
 @if(reservation.over){<em>{{tr('Reservations exceed capacity')}} · {{hours(reservation.excess)}} h</em>}
 }
 </div>
+<details data-resource-availability>
+<summary (click)="loadAvailability(c.m.id)">{{tr('Availability calendar')}}</summary>
+<small>{{tr('Set all seven days to override weekly capacity.')}}</small>
+@for(d of availabilityDays(c.m.id);track d.day){
+<div><b>{{d.day}}</b>
+@if(c.admin){
+<select #kind [value]="d.kind" aria-label="Availability type">
+@for(k of ['Working','Leave','Holiday','Adjustment'];track k){<option [value]="k">{{tr(k)}}</option>}
+</select>
+<input #daily type="number" min="0" max="1440" required [value]="d.minutes??''" aria-label="Available minutes">
+<button [disabled]="busy()" (click)="(kind.value==='Leave'||kind.value==='Holiday') ? saveAvailability(c.m.id,d.day,0,kind.value) : (daily.reportValidity() && saveAvailability(c.m.id,d.day,daily.valueAsNumber,kind.value))">{{tr('Save')}}</button>
+} @else {<small>{{tr(d.kind)}} · {{d.minutes===null?tr('Unset'):hours(d.minutes)+' h'}}</small>}
+</div>
+}
+<button [disabled]="busy()" (click)="loadAvailability(c.m.id)">{{tr('Refresh')}}</button>
+</details>
 @if(c.admin){<label>{{tr('Available minutes')}}<input #limit type="number" min="0" max="10080" required [value]="c.limit??''"></label>
 <button (click)="limit.reportValidity() && post('capacity',{memberId:c.m.id,monday:week,minutes:limit.valueAsNumber})">{{tr('Set capacity')}}</button>}
 </section>} @empty {<p>{{tr('No matching work.')}}</p>}
