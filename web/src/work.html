@@ -558,7 +558,7 @@
 <span>{{tr('All projects')}} {{hours(s.committed)}} h / {{s.cap==null?'—':hours(s.cap)+' h'}}</span>
 @if(s.free==null){<span>{{tr('Capacity unset')}}</span>}
 @else if(s.free<0){<em>{{tr('Over capacity')}} {{hours(-s.free)}} h</em>}
-@else {<span>{{tr('Available hours')}} {{hours(s.free)}}</span>}
+@else {<span data-available-hours>{{tr('Available hours')}} {{hours(s.free)}}</span>}
 @if(s.cap!=null){<small>{{tr('Available for this project')}} · {{hours((s.own?.minutes??0)+(s.free??0)>0?(s.own?.minutes??0)+(s.free??0):0)}} h</small>}
 <label>{{tr('Project minutes')}}<input #minutesPlan type="number" min="0" max="10080" required [value]="s.own?.minutes??0"></label>
 <button (click)="minutesPlan.reportValidity()&&control('Reserve',{memberId:s.m.id,day:week,minutes:minutesPlan.valueAsNumber,revision:s.own?.revision||0})">{{tr('Allocate')}}</button></section>}
@@ -1183,7 +1183,7 @@
 <label>{{tr('Sort by')}}<select aria-label="Planning order" [(ngModel)]="urgentFirst"><option [ngValue]="false">{{tr('Rank')}}</option><option [ngValue]="true">{{tr('Priority')}}</option></select></label></section>
 @if(scopeStats;as stats){<p class="panel" data-scope>{{tr('Open estimates')}} · {{hours(stats.minutes)}} h · {{tr('Missing estimates')}} {{stats.missing}} · {{tr('Blocked')}} {{stats.waiting}}</p>}
 @if(sprintOutlook;as o){
-<article class="panel" data-outlook>
+<article class="panel" data-outlook [attr.data-capacity-minutes]="o.capacity" [attr.data-missing-weeks]="o.missing" [attr.data-capacity-complete]="o.complete">
 <header><h3>{{tr('Sprint forecast')}}</h3><button (click)="loadTrend()">{{tr('Update charts')}}</button></header>
 <section><b>{{tr('Planned hours')}} · {{hours(o.effort)}} h</b><span>{{tr('Capacity')}} · {{hours(o.capacity)}} h</span>
 @if(o.complete){
