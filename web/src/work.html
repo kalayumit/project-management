@@ -853,6 +853,16 @@
 <button class="primary" [disabled]="busy()||!e.name.trim()||approvalBlocked(e)||(e.kind==='Release'&&invalidReleaseChecks(e))" (click)="saveDelivery()">{{tr(e.state==='Released'&&(rules?.releaseApproval||e.reviewRequired)?'Approve and release':'Save record')}}</button>
 @if(approvalBlocked(e)){<small>{{tr('Save changes as Ready. Another lead or administrator must approve the unchanged release.')}}</small>}
 <button (click)="entry=null">{{tr('Cancel')}}</button></section>}
+@let releaseStats=releaseAnalytics(w.today);
+@if(releaseStats.total){
+<section class="panel" data-release-analytics>
+<h3>{{tr('Release analytics')}}</h3>
+<p>{{tr('Planned')}} · {{releaseStats.planned}} | {{tr('Ready')}} · {{releaseStats.ready}} | {{tr('Released')}} · {{releaseStats.released}}</p>
+<p>{{tr('Overdue release')}} · {{releaseStats.overdue}}</p>
+<p>{{tr('Completed')}} · {{releaseStats.scopeDone}} / {{releaseStats.scopeTotal}}</p>
+<p>{{tr('Required')}} · {{releaseStats.checked}} / {{releaseStats.required}}</p>
+<p>{{tr('Blocked')}} · {{releaseStats.blocked}} | {{tr('Dependencies')}} · {{releaseStats.waiting}}</p>
+</section>}
 @for(d of register;track d.id){<article class="record"><header><b>{{tr(d.kind)}} · {{d.name}}</b><span>{{d.state}}</span>
 @if(deliveryAccess && !archived && d.state!=='Released'){<button (click)="editDelivery(d)">{{tr('Edit')}}</button>}</header>
 <small>{{person(d.owner)}} · {{d.target||tr('Undated')}} {{d.kind==='Release'?'':' · '+d.severity}}</small>
