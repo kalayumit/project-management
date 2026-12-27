@@ -1035,7 +1035,22 @@
 <div><b>{{c.m.name}} · {{c.team}}</b><small>{{tr('Logged')}} {{hours(c.logged)}} h · {{tr('Remaining')}} {{hours(c.remaining)}} h</small>
 @if(c.due.length){<details class="due-list"><summary>{{tr('Due this week')}} · {{c.due.length}}</summary>
 @for(t of c.due;track t.id){<button (click)="edit(t)">{{t.title}} · {{t.due}}</button>}</details>}
-@if(c.missing){<small>{{c.missing}} {{tr('open tasks missing estimate or deadline')}}</small>}</div>
+@if(c.missing){<small>{{c.missing}} {{tr('open tasks missing estimate or deadline')}}</small>}
+@let projectLoad=resourceProjectLoad(c.m.id);
+@if(projectLoad.length){
+<details data-resource-project-load><summary>{{tr('Project workload')}} · {{projectLoad.length}}</summary>
+@for(p of projectLoad;track p.id){
+<section [attr.data-resource-area]="p.id">
+<b>{{p.name}}</b>
+<small>{{tr('Logged')}} {{hours(p.logged)}} h · {{tr('Remaining')}} {{hours(p.remaining)}} h</small>
+<progress [value]="p.total" [max]="c.load||1" aria-label="Share of weekly workload"></progress>
+<strong>{{hours(p.total)}} h</strong>
+<small>{{tr('Reserved')}} {{hours(p.reserved)}} h · {{tr('Variance')}} {{hours(p.variance)}} h</small>
+@if(p.variance>0){<em>{{tr('Workload exceeds reservation')}}</em>}
+@if(p.unknown){<small>{{tr('Missing estimates')}} · {{p.unknown}}</small>}
+</section>}
+</details>}
+</div>
 <div><strong>{{hours(c.load)}} h / {{c.limit===undefined?tr('Unset'):hours(c.limit)+' h'}}</strong>
 @if(c.limit!==undefined){<div class="load-bar" aria-hidden="true">
 <i [style.width.%]="loadShare(c.logged,c.load,c.limit)"></i><i [style.width.%]="loadShare(c.remaining,c.load,c.limit)"></i>
@@ -1043,6 +1058,14 @@
 @if(c.limit>0){<small>{{loadShare(c.load,0,c.limit).toFixed(0)}}% {{tr('allocated')}}</small>}
 @if(c.limit>c.load){<small>{{hours(c.limit-c.load)}} h {{tr('available')}}</small>}
 @if(c.load>c.limit){<em>{{hours(c.load-c.limit)}} {{tr('h over capacity')}}</em>}}</div>
+@let reservation=resourceReservationSummary(c.m.id);
+<div data-resource-reservation>
+<small>{{tr('Reserved')}} {{hours(reservation.reserved)}} h</small>
+@if(reservation.available!==null){
+<small>{{tr('Unreserved capacity')}} {{hours(reservation.available)}} h</small>
+@if(reservation.over){<em>{{tr('Reservations exceed capacity')}} · {{hours(reservation.excess)}} h</em>}
+}
+</div>
 @if(c.admin){<label>{{tr('Available minutes')}}<input #limit type="number" min="0" max="10080" required [value]="c.limit??''"></label>
 <button (click)="limit.reportValidity() && post('capacity',{memberId:c.m.id,monday:week,minutes:limit.valueAsNumber})">{{tr('Set capacity')}}</button>}
 </section>} @empty {<p>{{tr('No matching work.')}}</p>}

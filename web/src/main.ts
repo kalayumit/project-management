@@ -683,6 +683,28 @@ class WorkApp {
     this.clearSearch();this.byTeam=id;this.byOwner=owner;this.deadlineMode='Open';this.navigate('Search');
   }
   get capacity(){return this.capacityFor(this.byTeam);}
+  resourceProjectLoad(memberId:string){
+    const w=this.work()!,end=this.shift(this.week,6);
+    const member=w.members.find(m=>m.id===memberId);
+    if(!member)return [];
+    const tasks=w.tickets.filter(t=>t.teamId===member.teamId&&t.assignee===memberId);
+    // Include only scoped areas; reservations and actual effort remain separate from forecast load.
+    const rows=w.areas.filter(a=>a.teams.includes(member.teamId)).map(a=>{
+      const items=tasks.filter(t=>t.areaId===a.id&&t.status!=='Done'&&t.due&&t.due>=this.week&&t.due<=end);
+      const remaining=items.reduce((n,t)=>n+Math.max(0,(t.estimateMinutes??0)-this.spent(t)),0);
+      const ids=new Set(w.tickets.filter(t=>t.teamId===member.teamId&&t.areaId===a.id).map(t=>t.id));
+      const logged=w.logs.filter(l=>l.memberId===memberId&&ids.has(l.ticketId)&&l.day>=this.week&&l.day<=end).reduce((n,l)=>n+l.minutes,0);
+      const reserved=w.reservations.filter(r=>r.teamId===member.teamId&&r.memberId===memberId&&r.areaId===a.id&&r.monday===this.week).reduce((n,r)=>n+r.minutes,0);
+      return {id:a.id,name:a.name,remaining,logged,reserved,total:remaining+logged,variance:remaining+logged-reserved,unknown:items.filter(t=>t.estimateMinutes==null||t.estimateMinutes<=0).length};
+    });
+    return rows.filter(r=>r.total||r.unknown||r.reserved).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+  }
+  resourceReservationSummary(memberId:string){
+    const w=this.work()!,member=w.members.find(m=>m.id===memberId);
+    const limit=w.allocations.find(a=>a.memberId===memberId&&a.monday===this.week)?.minutes;
+    const reserved=w.reservations.filter(r=>r.memberId===memberId&&r.teamId===member?.teamId&&r.monday===this.week).reduce((n,r)=>n+r.minutes,0);
+    return {reserved,limit,available:limit===undefined?null:Math.max(0,limit-reserved),over:limit!==undefined&&reserved>limit,excess:limit===undefined?0:Math.max(0,reserved-limit)};
+  }
   capacityFor(teamId:string){
     const w=this.work()!, end=this.shift(this.week,6);
     return w.members.filter(m=>m.active && m.role!=='Viewer' && (!teamId||teamId===m.teamId))
