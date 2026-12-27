@@ -1446,15 +1446,24 @@ class WorkApp {
     return {line,delta:Math.round((last.remaining-target[target.length-1])*10)/10,
       rate:last.scope?Math.round(100*(last.scope-last.remaining)/last.scope)+'%':'—'};
   }
+  trendStatus=signal<'idle'|'loading'|'ready'|'error'>('idle');
+  private trendRequest=0;
   async loadTrend(){
-    const team=this.team;this.trendTeam=team;this.trendId='';this.trend.set([]);
+    const team=this.team,request=++this.trendRequest;
+    this.trendTeam=team;this.trendId='';this.trend.set([]);
+    this.trendStatus.set(team?'loading':'idle');
     if(!team)return;
-    const r=await fetch('/api/teams/'+team+'/metrics');
-    if(this.team!==team||!r.ok)return;
-    const data:SprintResult[]=await r.json();
-    if(this.team!==team)return;
-    this.trendId=data.find(s=>!s.closed)?.id??data.at(-1)?.id??'';
-    this.trend.set(data);
+    try{
+      const r=await fetch('/api/teams/'+team+'/metrics');
+      if(!r.ok)throw new Error('Metrics unavailable');
+      const data:SprintResult[]=await r.json();
+      if(this.team!==team||request!==this.trendRequest)return;
+      this.trendId=data.find(s=>!s.closed)?.id??data.at(-1)?.id??'';
+      this.trend.set(data);
+      this.trendStatus.set('ready');
+    }catch{
+      if(this.team===team&&request===this.trendRequest)this.trendStatus.set('error');
+    }
   }
   get finishedSprints(){return this.trend().filter(t=>t.closed);}
   get peak(){return Math.max(1,...this.finishedSprints.map(t=>t.completed));}
