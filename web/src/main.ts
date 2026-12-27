@@ -278,13 +278,14 @@ class WorkApp {
     this.changes.detectChanges();
   }
   planFilter='All items';
-  readonly planFilters=['All items','High or urgent','Unassigned','Missing estimates','Blocked'];
+  readonly planFilters=['All items','High or urgent','Unassigned','Missing estimates','Blocked','Ready to plan'];
   planningItems(items:Ticket[],filter:string){
     if(filter==='All items')return items;
     return items.filter(t=>t.status!=='Done' && (
       filter==='High or urgent'?['High','Urgent'].includes(t.priority):
       filter==='Unassigned'?!t.assignee:
       filter==='Missing estimates'?!t.estimateMinutes:
+      filter==='Ready to plan'?!!t.assignee&&!!t.estimateMinutes&&!t.blocker&&!this.waiting(t):
       this.waiting(t)||!!t.blocker));
   }
   loadFilter='Everyone';
@@ -1407,22 +1408,79 @@ class WorkApp {
       this.entry=null;await this.refresh();
     }finally{this.busy.set(false);}
   }
+  get sprintOutlook(){
+    const p=this.current,w=this.work();
+    if(!p||p.closed||!w)return null;
+    const members=w.members.filter(m=>m.teamId===p.teamId&&m.active&&m.role!=='Viewer');
+    const budgets=new Map(w.allocations.map(a=>[a.memberId+a.monday,a.minutes]));
+    let capacity=0,missing=0;
+    const duration=this.dayDelta(p.end,p.start)+1;
+    for(let offset=0;offset<duration;){
+      const date=this.shift(p.start,offset),week=this.monday(date);
+      const days=Math.min(duration-offset,7-this.dayDelta(date,week));
+      for(const member of members){
+        const minutes=budgets.get(member.id+week);
+        if(minutes==null)missing++;
+        else capacity+=minutes*days/7;
+      }
+      offset+=days;
+    }
+    const items=this.backlog;
+    const effort=items.reduce((sum,t)=>sum+(t.estimateMinutes||0),0);
+    const unknown=items.filter(t=>!t.estimateMinutes).length;
+    const history=this.trendTeam===this.team?this.finishedSprints.flatMap(s=>{
+      const plan=this.plans.find(x=>x.id===s.id);
+      return plan&&plan.end<p.start?[{end:plan.end,days:this.dayDelta(plan.end,plan.start)+1,count:s.completed}]:[];
+    }).sort((a,b)=>b.end.localeCompare(a.end)).slice(0,3):[];
+    const expected=history.length?Math.floor(duration*history.reduce((n,r)=>n+r.count,0)/history.reduce((n,r)=>n+r.days,0)):null;
+    return {capacity:Math.round(capacity),missing,effort,unknown,expected,count:items.length,sample:history.length,
+      complete:!!members.length&&!missing&&!unknown};
+  }
+  get burnGuide(){
+    const plan=this.plans.find(p=>p.id===this.trendId),points=this.series;
+    if(!plan||!points.length)return null;
+    const length=this.dayDelta(plan.end,plan.start)+1;
+    // Observations are end-of-day snapshots. The full-scope baseline is immediately
+    // before the first sprint day; the final day's target is zero.
+    const target=points.map(p=>points[0].scope*Math.max(0,Math.min(1,this.dayDelta(plan.end,p.day)/Math.max(1,length))));
+    const line=`10,${190-180*points[0].scope/this.scale} 590,190`;
+    const last=points[points.length-1];
+    return {line,delta:Math.round((last.remaining-target[target.length-1])*10)/10,
+      rate:last.scope?Math.round(100*(last.scope-last.remaining)/last.scope)+'%':'—'};
+  }
+  trendStatus=signal<'idle'|'loading'|'ready'|'error'>('idle');
+  private trendRequest=0;
   async loadTrend(){
-    const team=this.team;this.trendTeam=team;this.trendId='';this.trend.set([]);
+    const team=this.team,request=++this.trendRequest;
+    this.trendTeam=team;this.trendId='';this.trend.set([]);
+    this.trendStatus.set(team?'loading':'idle');
     if(!team)return;
-    const r=await fetch('/api/teams/'+team+'/metrics');
-    if(this.team!==team||!r.ok)return;
-    const data:SprintResult[]=await r.json();
-    this.trendId=data.find(s=>!s.closed)?.id??data.at(-1)?.id??'';
-    this.trend.set(data);
+    try{
+      const r=await fetch('/api/teams/'+team+'/metrics');
+      if(!r.ok)throw new Error('Metrics unavailable');
+      const data:SprintResult[]=await r.json();
+      if(this.team!==team||request!==this.trendRequest)return;
+      this.trendId=data.find(s=>!s.closed)?.id??data.at(-1)?.id??'';
+      this.trend.set(data);
+      this.trendStatus.set('ready');
+    }catch{
+      if(this.team===team&&request===this.trendRequest)this.trendStatus.set('error');
+    }
   }
   get finishedSprints(){return this.trend().filter(t=>t.closed);}
   get peak(){return Math.max(1,...this.finishedSprints.map(t=>t.completed));}
   get series(){return this.trend().find(t=>t.id===this.trendId)?.points??[];}
   get scale(){return Math.max(1,...this.series.map(p=>p.scope));}
+  get burnPlan(){return this.plans.find(p=>p.id===this.trendId);}
+  burnX(day:string){
+    const plan=this.burnPlan;
+    if(!plan)return 10;
+    const length=Math.max(1,this.dayDelta(plan.end,plan.start)+1);
+    return 10+580*Math.max(0,Math.min(1,(this.dayDelta(day,plan.start)+1)/length));
+  }
   line(key:'scope'|'remaining'){
     const data=this.series, max=this.scale;
-    return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
+    return data.map(p=>this.burnX(p.day)+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
     this.productIdView='';this.productSearch='';
@@ -1437,7 +1495,7 @@ class WorkApp {
     if(tab==='Settings')this.chooseProfile(this.work()?.editable[0]??'');
     if(tab==='Workflow')this.loadFlow();
     this.audit.set([]);
-    if(tab==='Sprints')void this.loadTrend();
+    if(tab==='Sprints'||tab==='Planning')void this.loadTrend();
   }
   async loadCode(id:string){
     const r=await fetch('/api/tickets/'+id+'/code');

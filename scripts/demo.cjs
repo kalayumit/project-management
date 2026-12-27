@@ -216,6 +216,8 @@ const assert=require('node:assert/strict');
     const oldItems=oldState.tickets.filter(t=>t.teamId===teamId&&!t.sprintId&&t.status!=='Done'&&
       oldState.areas.some(a=>a.id===t.areaId&&!a.archived)).map(({id,revision})=>({id,revision}));
     assert.ok(oldItems.length>=2);
+    assert.ok(await rows.first().locator('[data-promote]').isDisabled());
+    assert.ok(await rows.nth(1).locator('[data-promote]').isEnabled());
     const source=rows.first().locator('.planning');
     assert.equal(await source.getAttribute('draggable'),'true');
     await source.evaluate(el=>el.scrollIntoView({block:'center'}));
@@ -378,6 +380,8 @@ const assert=require('node:assert/strict');
     await page.getByLabel('Starts').fill('2028-02-01');
     await page.getByLabel('Target date').fill('2028-02-14');
     await tab('Create');
+    await page.locator('[data-outlook]').waitFor();
+    assert.match(await page.locator('[data-outlook]').innerText(),/Expected completions/);
     await tab('Edit sprint review');
     await page.getByLabel('Sprint goal').fill('Ship onboarding');
     await page.getByLabel('Retrospective').fill('Earlier QA helped');
@@ -814,6 +818,113 @@ const assert=require('node:assert/strict');
     await dependencyRow.locator('em').waitFor();
     await dependencyRow.locator('button').first().click();
     await page.locator('.bar').filter({hasText:'Verify prerequisites'}).first().waitFor();
+    const forecastPlan=(await work()).plans.find(p=>p.name==='Demo sprint');
+    const forecastFixture=await work();
+    const priorPlan={...forecastPlan,id:'fixture-prior',name:'Prior sprint',closed:true,start:'2028-01-01',end:'2028-01-07'};
+    forecastFixture.plans.push(priorPlan);
+    await page.route('**/api/work',r=>r.fulfill({json:forecastFixture}));
+    const forecastPath='**/api/teams/'+forecastPlan.teamId+'/metrics';
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:priorPlan.id,name:priorPlan.name,closed:true,completed:4,points:[]},{id:forecastPlan.id,name:forecastPlan.name,closed:false,completed:2,
+      points:[{day:'2028-02-01',scope:14,remaining:14},{day:'2028-02-02',scope:14,remaining:12}]}]}));
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(forecastPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
+    assert.equal(await page.locator('[data-expected]').innerText(),'8');
+    const olderPlans=[
+      {...priorPlan,id:'fixture-prior-2',start:'2027-12-18',end:'2027-12-31'},
+      {...priorPlan,id:'fixture-prior-3',start:'2027-12-11',end:'2027-12-17'},
+      {...priorPlan,id:'fixture-prior-4',start:'2027-12-04',end:'2027-12-10'},
+      {...priorPlan,id:'fixture-overlap',start:'2028-01-28',end:'2028-02-02'}
+    ];
+    forecastFixture.plans.push(...olderPlans);
+    await page.unroute(forecastPath);
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:priorPlan.id,closed:true,completed:4,points:[]},
+      ...olderPlans.map((p,i)=>({id:p.id,name:p.name,closed:true,completed:[10,2,100,100][i],points:[]}))]}));
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(forecastPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
+    await page.locator('[data-expected]').waitFor();
+    assert.equal(await page.locator('[data-expected]').innerText(),'8');
+    await page.unroute(forecastPath);
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:priorPlan.id,name:priorPlan.name,closed:true,completed:4,points:[]},{id:forecastPlan.id,name:forecastPlan.name,closed:false,completed:2,
+      points:[{day:'2028-02-01',scope:14,remaining:14},{day:'2028-02-02',scope:14,remaining:12}]}]}));
+    await route.selectOption('Sprints');
+    await page.locator('[data-ideal]').waitFor();
+    assert.equal(await page.locator('[data-ideal]').getAttribute('points').then(v=>v.split(' ').length),2);
+    assert.equal(await page.locator('[data-ideal]').getAttribute('points'),'10,10 590,190');
+    assert.match(await page.locator('[data-burn-variance]').innerText(),/14%/);
+    assert.match(await page.locator('[data-burn-variance] span').innerText(),/· 0 /);
+    await page.unroute(forecastPath);
+    await page.route(forecastPath,r=>r.fulfill({status:503,json:{error:'unavailable'}}));
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(forecastPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
+    await page.locator('[data-outlook]').waitFor();
+    await page.locator('[data-outlook] header button').click();
+    await page.locator('[data-outlook]').locator('[data-metrics-state="error"]').waitFor();
+    assert.equal(await page.locator('[data-expected]').count(),0);
+    await page.unroute(forecastPath);
+    await page.route(forecastPath,r=>r.fulfill({json:[]}));
+    await page.locator('[data-outlook] header button').click();
+    await page.locator('[data-outlook]').locator('[data-metrics-state="empty"]').waitFor();
+    await page.unroute(forecastPath);
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:forecastPlan.id,name:forecastPlan.name,closed:false,completed:14,
+      points:[{day:forecastPlan.start,scope:14,remaining:13},{day:forecastPlan.end,scope:14,remaining:0}]}]}));
+    await route.selectOption('Sprints');
+    await page.locator('[data-ideal]').waitFor();
+    assert.equal((await page.locator('[data-ideal]').getAttribute('points')).split(' ').at(-1),'590,190');
+    assert.match(await page.locator('[data-burn-variance]').innerText(),/100%/);
+    assert.match(await page.locator('[data-burn-variance] span').innerText(),/· 0 /);
+    await page.unroute(forecastPath);
+    await page.unroute('**/api/work');
+    const singleDay={...forecastPlan,end:forecastPlan.start};
+    const singleFixture={...forecastFixture,plans:forecastFixture.plans.map(p=>p.id===singleDay.id?singleDay:p)};
+    await page.route('**/api/work',r=>r.fulfill({json:singleFixture}));
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:singleDay.id,name:singleDay.name,closed:false,completed:1,
+      points:[{day:singleDay.start,scope:1,remaining:0}]}]}));
+    await page.reload();
+    await route.selectOption('Sprints');
+    await page.getByLabel('Chart team').selectOption(singleDay.teamId);
+    await page.locator('[data-ideal]').waitFor();
+    assert.equal(await page.locator('[data-ideal]').getAttribute('points'),'10,10 590,190');
+    assert.match(await page.locator('[data-burn-variance]').innerText(),/100%/);
+    await page.unroute(forecastPath);
+    await page.unroute('**/api/work');
+    const activeMembers=forecastFixture.members.filter(m=>m.teamId===forecastPlan.teamId&&m.active&&m.role!=='Viewer');
+    assert.ok(activeMembers.length>0);
+    const capacityMember=activeMembers[0];
+    const capacityPlan={...forecastPlan,start:'2028-02-01',end:'2028-02-03'};
+    const capacityFixture={...forecastFixture,
+      plans:forecastFixture.plans.map(p=>p.id===capacityPlan.id?capacityPlan:p),
+      members:forecastFixture.members.map(m=>m.teamId===capacityPlan.teamId&&m.id!==capacityMember.id?{...m,active:false}:m),
+      allocations:[{memberId:capacityMember.id,monday:'2028-01-31',minutes:420}]};
+    await page.route('**/api/work',r=>r.fulfill({json:capacityFixture}));
+    await page.route(forecastPath,r=>r.fulfill({json:[]}));
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(capacityPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(capacityPlan.id);
+    await page.locator('[data-outlook]').waitFor();
+    assert.equal(await page.locator('[data-outlook]').getAttribute('data-capacity-minutes'),'180');
+    capacityFixture.allocations=[];
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(capacityPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(capacityPlan.id);
+    assert.equal(await page.locator('[data-outlook]').getAttribute('data-missing-weeks'),'1');
+    capacityFixture.members=capacityFixture.members.map(m=>m.teamId===capacityPlan.teamId?{...m,active:false}:m);
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(capacityPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(capacityPlan.id);
+    assert.equal(await page.locator('[data-outlook]').getAttribute('data-capacity-complete'),'false');
+    assert.equal(await page.locator('[data-outlook]').getAttribute('data-capacity-minutes'),'0');
+    assert.equal(await page.locator('[data-outlook]').locator('[data-available-hours]').count(),0);
+    await page.unroute(forecastPath);
+    await page.unroute('**/api/work');
     await post('/demo/signin/reviewer',{});
     await page.reload();
     await route.selectOption('Projects');
