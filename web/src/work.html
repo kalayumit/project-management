@@ -1045,6 +1045,8 @@
 <small>{{tr('Logged')}} {{hours(p.logged)}} h · {{tr('Remaining')}} {{hours(p.remaining)}} h</small>
 <progress [value]="p.total" [max]="c.load||1" aria-label="Share of weekly workload"></progress>
 <strong>{{hours(p.total)}} h</strong>
+<small>{{tr('Reserved')}} {{hours(p.reserved)}} h · {{tr('Variance')}} {{hours(p.variance)}} h</small>
+@if(p.variance>0){<em>{{tr('Workload exceeds reservation')}}</em>}
 @if(p.unknown){<small>{{tr('Missing estimates')}} · {{p.unknown}}</small>}
 </section>}
 </details>}
