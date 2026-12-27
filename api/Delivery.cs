@@ -75,7 +75,8 @@ public static partial class WorkApi
         if (release && await db.Deliveries.AnyAsync(x=>x.Id!=d.Id && x.TeamId==d.TeamId &&
             x.AreaId==d.AreaId && x.Kind=="Release" && x.Name.ToLower()==name.ToLower())) return Results.Conflict();
         if (d.State=="Released" && (old?.State!="Ready" ||
-            await db.Tickets.AnyAsync(t=>t.ReleaseId==d.Id && t.Status!="Done"))) return Results.Conflict();
+            await db.Tickets.AnyAsync(t=>t.ReleaseId==d.Id && (t.Status!="Done" ||
+                (t.Blocker!=null && t.Blocker.Trim()!=""))))) return Results.Conflict();
         var review=release && ((await db.Rules.FindAsync(d.TeamId))?.ReleaseApproval==true ||
             old?.ReviewRequired==true);
         if(review && d.State=="Released"){
