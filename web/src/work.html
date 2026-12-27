@@ -835,6 +835,9 @@
 @for(m of recipients;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>{{tr('Target date')}}<input type="date" [ngModel]="e.target" (ngModelChange)="e.target=$event||null"></label>
 <label>{{tr(e.kind==='Release'?'Release notes':'Response plan')}}<textarea maxlength="4000" [(ngModel)]="e.notes"></textarea></label>
+@if(e.kind==='Release'&&e.id){
+<button type="button" [disabled]="!releaseReadiness(e).done" (click)="generateReleaseNotes(e)">{{tr('Generate release notes (replace draft)')}}</button>
+}
 @if(e.kind==='Release'){
 <h3>{{tr('Readiness checklist')}}</h3>
 @for(item of releaseChecks(e);track $index;let i=$index){
