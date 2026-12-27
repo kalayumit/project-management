@@ -835,15 +835,71 @@
 @for(m of recipients;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>{{tr('Target date')}}<input type="date" [ngModel]="e.target" (ngModelChange)="e.target=$event||null"></label>
 <label>{{tr(e.kind==='Release'?'Release notes':'Response plan')}}<textarea maxlength="4000" [(ngModel)]="e.notes"></textarea></label>
-<button class="primary" [disabled]="busy()||!e.name.trim()||approvalBlocked(e)" (click)="saveDelivery()">{{tr(e.state==='Released'&&(rules?.releaseApproval||e.reviewRequired)?'Approve and release':'Save record')}}</button>
+@if(e.kind==='Release'&&e.id){
+<button type="button" [disabled]="!releaseReadiness(e).done" (click)="generateReleaseNotes(e)">{{tr('Generate release notes (replace draft)')}}</button>
+}
+@if(e.kind==='Release'){
+<h3>{{tr('Readiness checklist')}}</h3>
+@for(item of releaseChecks(e);track $index;let i=$index){
+<section data-release-check>
+<label>{{tr('Title')}}<input maxlength="200" [disabled]="!lead" [ngModel]="item.label" (ngModelChange)="changeReleaseCheck(e,i,{label:$event})"></label>
+<label><input type="checkbox" [disabled]="!lead" [ngModel]="item.required" (ngModelChange)="changeReleaseCheck(e,i,{required:$event})">{{tr('Required')}}</label>
+<label><input type="checkbox" [ngModel]="item.complete" (ngModelChange)="changeReleaseCheck(e,i,{complete:$event})">{{tr('Completed')}}</label>
+<label>{{tr('Evidence')}}<textarea maxlength="1000" [ngModel]="item.evidence" (ngModelChange)="changeReleaseCheck(e,i,{evidence:$event})"></textarea></label>
+<button [disabled]="!lead" (click)="removeReleaseCheck(e,i)">{{tr('Remove')}}</button>
+</section>}
+<button (click)="addReleaseCheck(e)" [disabled]="!lead||releaseChecks(e).length>=40">{{tr('Add checklist item')}}</button>
+}
+<button class="primary" [disabled]="busy()||!e.name.trim()||approvalBlocked(e)||(e.kind==='Release'&&invalidReleaseChecks(e))" (click)="saveDelivery()">{{tr(e.state==='Released'&&(rules?.releaseApproval||e.reviewRequired)?'Approve and release':'Save record')}}</button>
 @if(approvalBlocked(e)){<small>{{tr('Save changes as Ready. Another lead or administrator must approve the unchanged release.')}}</small>}
 <button (click)="entry=null">{{tr('Cancel')}}</button></section>}
+@let releaseStats=releaseAnalytics(w.today);
+@if(releaseStats.total){
+<section class="panel" data-release-analytics>
+<h3>{{tr('Release analytics')}}</h3>
+<p>{{tr('Planned')}} · {{releaseStats.planned}} | {{tr('Ready')}} · {{releaseStats.ready}} | {{tr('Released')}} · {{releaseStats.released}}</p>
+<p>{{tr('Overdue release')}} · {{releaseStats.overdue}}</p>
+<p>{{tr('Completed')}} · {{releaseStats.scopeDone}} / {{releaseStats.scopeTotal}}</p>
+<p>{{tr('Required')}} · {{releaseStats.checked}} / {{releaseStats.required}}</p>
+<p>{{tr('Blocked')}} · {{releaseStats.blocked}} | {{tr('Dependencies')}} · {{releaseStats.waiting}}</p>
+</section>}
 @for(d of register;track d.id){<article class="record"><header><b>{{tr(d.kind)}} · {{d.name}}</b><span>{{d.state}}</span>
 @if(deliveryAccess && !archived && d.state!=='Released'){<button (click)="editDelivery(d)">{{tr('Edit')}}</button>}</header>
 <small>{{person(d.owner)}} · {{d.target||tr('Undated')}} {{d.kind==='Release'?'':' · '+d.severity}}</small>
 <p>{{d.notes}}</p>
 @if(d.kind==='Release'){
 @let linkedTasks=linkedWork(d.id);
+@let readiness=releaseReadiness(d);
+<section data-release-readiness [attr.data-remaining]="readiness.remaining">
+@if(readiness.percent!==null){
+<progress [value]="readiness.done" [max]="readiness.total" aria-label="Release scope completion"></progress>
+<b>{{readiness.percent}}%</b>
+<span>{{tr('Completed')}} {{readiness.done}} / {{readiness.total}}</span>
+} @else {<small>{{tr('No linked tasks')}}</small>}
+@if(readiness.remaining){
+<p data-release-unfinished>{{tr('Remaining tasks')}} · {{readiness.remaining}}</p>
+}
+@if(readiness.blocked.length){
+<p data-release-blocked><em>{{tr('Blocked')}} · {{readiness.blocked.length}}</em></p>
+@for(t of readiness.blocked;track t.id){<button (click)="edit(t)">{{t.title}} · {{t.blocker||tr('Blocked')}}</button>}
+}
+@if(readiness.waiting.length){
+<p data-release-waiting><em>{{tr('Dependencies')}} · {{readiness.waiting.length}}</em></p>
+@for(t of readiness.waiting;track t.id){<button (click)="edit(t)">{{t.title}} · {{waiting(t)}}</button>}
+}
+</section>
+@let checklist=checklistProgress(d);
+@if(checklist.items.length){
+<section data-release-checklist-summary [attr.data-required-remaining]="checklist.total-checklist.done">
+<h3>{{tr('Readiness checklist')}}</h3>
+@if(checklist.total){<progress [value]="checklist.done" [max]="checklist.total" aria-label="Mandatory checklist completion"></progress>}
+<p>{{tr('Required')}} · {{checklist.done}} / {{checklist.total}}</p>
+@for(item of checklist.items;track $index){
+<p><b>{{item.label}}</b> · {{tr(item.complete?'Completed':'Pending')}} · {{tr(item.required?'Required':'Optional')}}</p>
+@if(item.completedBy){<small>{{person(item.completedBy)}} · {{item.completedAt}}</small>}
+@if(item.evidence){<p>{{item.evidence}}</p>}
+}
+</section>}
 <p data-release-progress>{{tr('Completed')}} {{completed(linkedTasks)}} / {{linkedTasks.length}}
 @if(d.state!=='Released'&&d.target&&d.target<w.today){<em>{{tr('Overdue release')}}</em>}
 @if(d.readyBy){ · {{tr('Submitted by')}} {{person(d.readyBy)}}}

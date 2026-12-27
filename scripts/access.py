@@ -335,6 +335,23 @@ lead(endpoint,rights,204)
 worker("api/tickets/"+task["id"]+"/notes",dict(id=str(uuid.uuid4()),body="Denied"),403)
 worker("api/time",dict(id=str(uuid.uuid4()),ticketId=task["id"],day=today,minutes=5),403)
 worker("api/delivery",dict(delivery,teamId=ops,areaId=area["id"],owner=staff))
+# Release checklist authorization, mandatory gates and server attribution.
+check_release=dict(delivery,teamId=ops,areaId=area["id"],owner=staff,name="Checklist QA",
+                   readinessChecklist=json.dumps([dict(label="QA",required=True,complete=False)]))
+worker("api/delivery",check_release,403)
+check_version=lead("api/delivery",check_release)
+check_items=json.loads(check_version["readinessChecklist"])
+assert check_items[0]["id"] and not check_items[0]["complete"]
+worker("api/delivery",dict(check_version,readinessChecklist="[]"),403)
+check_ready=lead("api/delivery",dict(check_version,state="Ready"))
+lead("api/delivery",dict(check_ready,state="Released"),409)
+check_items[0].update(complete=True,completedBy=developer(b),completedAt="2000-01-01T00:00:00Z")
+check_ready=worker("api/delivery",dict(check_ready,readinessChecklist=json.dumps(check_items)))
+actual=json.loads(check_ready["readinessChecklist"])[0]
+assert actual["completedBy"]==staff and not actual["completedAt"].startswith("2000")
+assert actual["id"]==check_items[0]["id"]
+assert lead("api/delivery",dict(check_ready,state="Released"))["state"]=="Released"
+assert "Release check completed" in [event["action"] for event in lead("api/audit/"+ops)]
 for stage in ["To Do","In Progress"]:
     task=worker("api/tickets",dict(task,status=stage))
 worker("api/tickets",dict(task,status="Testing"),400)

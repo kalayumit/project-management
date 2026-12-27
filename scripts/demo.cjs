@@ -617,7 +617,8 @@ const assert=require('node:assert/strict');
     assert.equal((await post('/api/rules',gate)).status(),204);
     await post('/demo/signin/lead',{});
     const submission=await post('/api/delivery',{teamId:submitter.teamId,areaId:releaseArea.id,
-      kind:'Release',name:'Approval test 1.0',state:'Ready',severity:'Medium',notes:'Verified build',revision:0});
+      kind:'Release',name:'Approval test 1.0',state:'Ready',severity:'Medium',notes:'Verified build',revision:0,
+      readinessChecklist:JSON.stringify([{label:'QA browser criterion',required:true,complete:true,evidence:'Browser evidence'}])});
     assert.equal(submission.status(),200);
     const readyRelease=await submission.json();
     assert.equal(readyRelease.readyBy,submitter.id);
@@ -637,6 +638,14 @@ const assert=require('node:assert/strict');
     const alertRow=page.locator('[data-escalation]').filter({hasText:record.name});
     await alertRow.click();
     await page.locator('.record').filter({hasText:record.name}).waitFor();
+    const releaseRow=page.locator('.record').filter({hasText:'Approval test 1.0'});
+    const summary=releaseRow.locator('[data-release-checklist-summary]');
+    await summary.waitFor();
+    assert.equal(await summary.getAttribute('data-required-remaining'),'0');
+    await summary.getByText('QA browser criterion',{exact:true}).waitFor();
+    await summary.getByText('Browser evidence',{exact:true}).waitFor();
+    await page.locator('[data-release-analytics]').waitFor();
+
     await route.selectOption('Portfolio');
     await page.locator('[data-area-id="'+releaseArea.id+'"]').check();
     await page.locator('[data-comparison]').filter({hasText:record.name}).waitFor();
