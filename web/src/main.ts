@@ -1443,7 +1443,7 @@ class WorkApp {
     // Observations are end-of-day snapshots. The full-scope baseline is immediately
     // before the first sprint day; the final day's target is zero.
     const target=points.map(p=>points[0].scope*Math.max(0,Math.min(1,this.dayDelta(plan.end,p.day)/Math.max(1,length))));
-    const line=target.map((v,i)=>(10+i*580/Math.max(1,points.length-1))+','+(190-180*v/this.scale)).join(' ');
+    const line=`10,${190-180*points[0].scope/this.scale} 590,190`;
     const last=points[points.length-1];
     return {line,delta:Math.round((last.remaining-target[target.length-1])*10)/10,
       rate:last.scope?Math.round(100*(last.scope-last.remaining)/last.scope)+'%':'—'};
@@ -1471,9 +1471,16 @@ class WorkApp {
   get peak(){return Math.max(1,...this.finishedSprints.map(t=>t.completed));}
   get series(){return this.trend().find(t=>t.id===this.trendId)?.points??[];}
   get scale(){return Math.max(1,...this.series.map(p=>p.scope));}
+  get burnPlan(){return this.plans.find(p=>p.id===this.trendId);}
+  burnX(day:string){
+    const plan=this.burnPlan;
+    if(!plan)return 10;
+    const length=Math.max(1,this.dayDelta(plan.end,plan.start)+1);
+    return 10+580*Math.max(0,Math.min(1,(this.dayDelta(day,plan.start)+1)/length));
+  }
   line(key:'scope'|'remaining'){
     const data=this.series, max=this.scale;
-    return data.map((p,i)=>(10+i*580/Math.max(1,data.length-1))+','+(190-180*p[key]/max)).join(' ');
+    return data.map(p=>this.burnX(p.day)+','+(190-180*p[key]/max)).join(' ');
   }
   navigate(tab:string){
     this.productIdView='';this.productSearch='';
