@@ -783,6 +783,7 @@ const assert=require('node:assert/strict');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     for(const option of await page.locator('.health-options [data-health]').all()){
       await option.click();
+      await page.waitForFunction(state=>document.querySelector('.health-options [aria-pressed="true"]')?.dataset.health===state,await option.getAttribute('data-health'));
       assert.equal(await execRows.count(),Number(await option.locator('strong').innerText()));
     }
     await page.locator('.health-options button').first().click();
