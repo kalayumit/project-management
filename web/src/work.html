@@ -1193,9 +1193,9 @@
 <p>{{tr('Planned tasks')}} · {{o.count}} · {{tr('Expected completions')}} ·
 @if(o.expected!==null){<b data-expected>{{o.expected}}</b> ({{o.sample}} {{tr('closed sprints')}})
 @if(o.count>o.expected){<em> +{{o.count-o.expected}} {{tr('above forecast')}}</em>}}
-@else if(trendStatus()==='error'){<span>{{tr('Metrics unavailable')}}</span>}
-@else if(trendStatus()!=='ready'){<span>{{tr('Loading metrics')}}</span>}
-@else {<span>{{tr('No prior closed sprint')}}</span>}</p>
+@else if(trendStatus()==='error'){<span data-metrics-state="error">{{tr('Metrics unavailable')}}</span>}
+@else if(trendStatus()!=='ready'){<span data-metrics-state="loading">{{tr('Loading metrics')}}</span>}
+@else {<span data-metrics-state="empty">{{tr('No prior closed sprint')}}</span>}</p>
 <small>{{tr('Weekly capacity is prorated by calendar day. Velocity uses up to three prior closed sprints adjusted for duration.')}}</small>
 </article>}
 @let planned=backlog;
