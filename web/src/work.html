@@ -835,7 +835,19 @@
 @for(m of recipients;track m.id){@if(m.role!=='Viewer'){<option [value]="m.id">{{m.name}}</option>}}</select></label>
 <label>{{tr('Target date')}}<input type="date" [ngModel]="e.target" (ngModelChange)="e.target=$event||null"></label>
 <label>{{tr(e.kind==='Release'?'Release notes':'Response plan')}}<textarea maxlength="4000" [(ngModel)]="e.notes"></textarea></label>
-<button class="primary" [disabled]="busy()||!e.name.trim()||approvalBlocked(e)" (click)="saveDelivery()">{{tr(e.state==='Released'&&(rules?.releaseApproval||e.reviewRequired)?'Approve and release':'Save record')}}</button>
+@if(e.kind==='Release'){
+<h3>{{tr('Readiness checklist')}}</h3>
+@for(item of releaseChecks(e);track $index;let i=$index){
+<section data-release-check>
+<label>{{tr('Title')}}<input maxlength="200" [ngModel]="item.label" (ngModelChange)="changeReleaseCheck(e,i,{label:$event})"></label>
+<label><input type="checkbox" [ngModel]="item.required" (ngModelChange)="changeReleaseCheck(e,i,{required:$event})">{{tr('Required')}}</label>
+<label><input type="checkbox" [ngModel]="item.complete" (ngModelChange)="changeReleaseCheck(e,i,{complete:$event})">{{tr('Completed')}}</label>
+<label>{{tr('Evidence')}}<textarea maxlength="1000" [ngModel]="item.evidence" (ngModelChange)="changeReleaseCheck(e,i,{evidence:$event})"></textarea></label>
+<button (click)="removeReleaseCheck(e,i)">{{tr('Remove')}}</button>
+</section>}
+<button (click)="addReleaseCheck(e)" [disabled]="releaseChecks(e).length>=40">{{tr('Add checklist item')}}</button>
+}
+<button class="primary" [disabled]="busy()||!e.name.trim()||approvalBlocked(e)||(e.kind==='Release'&&invalidReleaseChecks(e))" (click)="saveDelivery()">{{tr(e.state==='Released'&&(rules?.releaseApproval||e.reviewRequired)?'Approve and release':'Save record')}}</button>
 @if(approvalBlocked(e)){<small>{{tr('Save changes as Ready. Another lead or administrator must approve the unchanged release.')}}</small>}
 <button (click)="entry=null">{{tr('Cancel')}}</button></section>}
 @for(d of register;track d.id){<article class="record"><header><b>{{tr(d.kind)}} · {{d.name}}</b><span>{{d.state}}</span>
