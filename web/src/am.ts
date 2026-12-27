@@ -702,5 +702,19 @@ export const am:Record<string,string> = {
   "Schedule forecast": "ቀደምት የማጠናቀቂያ ቀን",
   "Missing dates": "የጎደሉ ቀናት",
   "Dependency conflict": "የተያያዙ ተግባራት የጊዜ ግጭት",
-  "days": "ቀናት"
+  "days": "ቀናት",
+  "Ready to plan": "ለዕቅድ ዝግጁ",
+  "Move to top": "ወደ መጀመሪያ አንቀሳቅስ",
+  "Sprint forecast": "የስፕሪንት ትንበያ",
+  "Planned hours": "የታቀዱ ሰዓታት",
+  "Incomplete data": "ያልተሟላ መረጃ",
+  "Missing member weeks": "የአባላት ሳምንታዊ አቅም የጎደለባቸው",
+  "Planned tasks": "የታቀዱ ተግባራት",
+  "Expected completions": "ይጠናቀቃሉ ተብለው የሚጠበቁ",
+  "closed sprints": "የተዘጉ ስፕሪንቶች",
+  "above forecast": "ከግምት በላይ",
+  "No prior closed sprint": "ቀድሞ የተዘጋ ስፕሪንት የለም",
+  "Weekly capacity is prorated by calendar day. Velocity uses up to three prior closed sprints adjusted for duration.": "ሳምንታዊ አቅም በቀናት ይከፈላል። የሥራ ፍጥነት እስከ ሦስት ቀድሞ የተዘጉ ስፕሪንቶችን ቆይታ ያገናዝባል።",
+  "Remaining versus ideal": "ቀሪ ሥራ ከዕቅድ ጋር ሲነጻጸር",
+  "Green shows remaining tasks. Gray shows scope. Orange shows the ideal pace.": "አረንጓዴ ቀሪ ሥራን፣ ግራጫ የሥራ ወሰንን፣ ብርቱካናማ የታቀደውን ፍጥነት ያሳያል።"
 };
