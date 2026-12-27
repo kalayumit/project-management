@@ -683,42 +683,6 @@ class WorkApp {
     this.clearSearch();this.byTeam=id;this.byOwner=owner;this.deadlineMode='Open';this.navigate('Search');
   }
   get capacity(){return this.capacityFor(this.byTeam);}
-  availabilityRows=signal<Record<string,{day:string,minutes:number,kind:string}[]>>({});
-  availabilityKey(memberId:string){return memberId+':'+this.week;}
-  async loadAvailability(memberId:string){
-    const week=this.week,key=this.availabilityKey(memberId);
-    try{
-      const response=await fetch('/api/availability/'+memberId+'?monday='+encodeURIComponent(week),{cache:'no-store'});
-      if(!response.ok)throw new Error();
-      const rows=await response.json();
-      this.availabilityRows.update(old=>({...old,[key]:rows}));
-    }catch{this.message.set('Unable to load resource availability.');}
-  }
-  availabilityDays(memberId:string){
-    const rows=this.availabilityRows()[this.availabilityKey(memberId)];
-    if(!rows)return [];
-    return Array.from({length:7},(_,i)=>{
-      const day=this.shift(this.week,i),row=rows.find(r=>r.day===day);
-      return {day,minutes:row?.minutes??null,kind:row?.kind??'Working'};
-    });
-  }
-  effectiveCapacity(memberId:string,baseline:number|undefined){
-    const days=this.availabilityDays(memberId);
-    // A complete seven-day schedule supersedes the weekly baseline; partial schedules do not.
-    return days.length===7&&days.every(d=>d.minutes!==null)
-      ?days.reduce((sum,d)=>sum+(d.minutes??0),0):baseline;
-  }
-  async saveAvailability(memberId:string,day:string,minutes:number,kind:string){
-    if(this.busy())return;
-    this.busy.set(true);
-    try{
-      const response=await fetch('/api/availability',{method:'POST',headers:{'Content-Type':'application/json','X-Work':'1'},
-        body:JSON.stringify({memberId,day,minutes,kind})});
-      if(!response.ok)throw new Error();
-      await this.loadAvailability(memberId);
-    }catch{this.message.set('Unable to save resource availability.');}
-    finally{this.busy.set(false);}
-  }
   resourceProjectLoad(memberId:string){
     const w=this.work()!,end=this.shift(this.week,6);
     const member=w.members.find(m=>m.id===memberId);
@@ -737,7 +701,7 @@ class WorkApp {
   }
   resourceReservationSummary(memberId:string){
     const w=this.work()!,member=w.members.find(m=>m.id===memberId);
-    const limit=this.effectiveCapacity(memberId,w.allocations.find(a=>a.memberId===memberId&&a.monday===this.week)?.minutes);
+    const limit=w.allocations.find(a=>a.memberId===memberId&&a.monday===this.week)?.minutes;
     const reserved=w.reservations.filter(r=>r.memberId===memberId&&r.teamId===member?.teamId&&r.monday===this.week).reduce((n,r)=>n+r.minutes,0);
     return {reserved,limit,available:limit===undefined?null:Math.max(0,limit-reserved),over:limit!==undefined&&reserved>limit,excess:limit===undefined?0:Math.max(0,reserved-limit)};
   }
@@ -749,9 +713,8 @@ class WorkApp {
         const due=open.filter(t=>t.due&&t.due>=this.week&&t.due<=end);
         const remaining=due.reduce((n,t)=>n+Math.max(0,(t.estimateMinutes??0)-this.spent(t)),0);
         const logged=w.logs.filter(l=>l.memberId===m.id&&l.day>=this.week&&l.day<=end).reduce((n,l)=>n+l.minutes,0);
-        const baseline=w.allocations.find(a=>a.memberId===m.id&&a.monday===this.week)?.minutes;
-        const limit=this.effectiveCapacity(m.id,baseline);
-        return {m,due,team:w.teams.find(t=>t.id===m.teamId)?.name,remaining,logged,limit,baseline,
+        const limit=w.allocations.find(a=>a.memberId===m.id&&a.monday===this.week)?.minutes;
+        return {m,due,team:w.teams.find(t=>t.id===m.teamId)?.name,remaining,logged,limit,
           load:remaining+logged,missing:open.filter(t=>!t.due||!t.estimateMinutes).length,
           admin:w.members.some(p=>p.teamId===m.teamId&&w.mine.includes(p.id)&&['Admin','Lead'].includes(p.role))};
       });
