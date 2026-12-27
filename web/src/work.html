@@ -1063,7 +1063,7 @@
 <small>{{tr('Reserved')}} {{hours(reservation.reserved)}} h</small>
 @if(reservation.available!==null){
 <small>{{tr('Unreserved capacity')}} {{hours(reservation.available)}} h</small>
-@if(reservation.over){<em>{{tr('Reservations exceed capacity')}}</em>}
+@if(reservation.over){<em>{{tr('Reservations exceed capacity')}} · {{hours(reservation.excess)}} h</em>}
 }
 </div>
 @if(c.admin){<label>{{tr('Available minutes')}}<input #limit type="number" min="0" max="10080" required [value]="c.limit??''"></label>
