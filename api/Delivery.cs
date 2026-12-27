@@ -140,6 +140,7 @@ public static partial class WorkApi
             ApprovedBy=review&&d.State=="Released"?actor.Id:null,
             ReviewRequired=review&&d.State!="Planned",
             Id=old?.Id??Guid.NewGuid(), Name=name, Revision=d.Revision+1 };
+        var beforeChecks=JsonSerializer.Deserialize<ReleaseCheck[]>(old?.ReadinessChecklist??"[]",JsonSerializerOptions.Web)??[];
         var checklistChanged=old?.ReadinessChecklist!=saved.ReadinessChecklist;
         if(old==null)db.Deliveries.Add(saved);
         else db.Entry(old).CurrentValues.SetValues(saved);
@@ -147,6 +148,17 @@ public static partial class WorkApi
         if(release && checklistChanged)
             Audit(db,actor,"Release checklist updated",saved.Id,
                 $"Required: {checks.Count(x=>x.Required)}, completed: {checks.Count(x=>x.Complete)} of {checks.Length}");
+        if(release && checklistChanged){
+            foreach(var item in checks){
+                var before=item.Id.HasValue?beforeChecks.FirstOrDefault(x=>x.Id==item.Id):null;
+                if(before==item)continue;
+                var action=before==null?"Release check added":!before.Complete&&item.Complete?"Release check completed":
+                    before.Complete&&!item.Complete?"Release check reopened":"Release check modified";
+                Audit(db,actor,action,saved.Id,JsonSerializer.Serialize(new {before,after=item},JsonSerializerOptions.Web));
+            }
+            foreach(var before in beforeChecks.Where(x=>!x.Id.HasValue || !checks.Any(y=>y.Id==x.Id)))
+                Audit(db,actor,"Release check removed",saved.Id,JsonSerializer.Serialize(new {before},JsonSerializerOptions.Web));
+        }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Results.Ok(saved);
