@@ -1035,7 +1035,20 @@
 <div><b>{{c.m.name}} · {{c.team}}</b><small>{{tr('Logged')}} {{hours(c.logged)}} h · {{tr('Remaining')}} {{hours(c.remaining)}} h</small>
 @if(c.due.length){<details class="due-list"><summary>{{tr('Due this week')}} · {{c.due.length}}</summary>
 @for(t of c.due;track t.id){<button (click)="edit(t)">{{t.title}} · {{t.due}}</button>}</details>}
-@if(c.missing){<small>{{c.missing}} {{tr('open tasks missing estimate or deadline')}}</small>}</div>
+@if(c.missing){<small>{{c.missing}} {{tr('open tasks missing estimate or deadline')}}</small>}
+@let projectLoad=resourceProjectLoad(c.m.id);
+@if(projectLoad.length){
+<details data-resource-project-load><summary>{{tr('Project workload')}} · {{projectLoad.length}}</summary>
+@for(p of projectLoad;track p.id){
+<section [attr.data-resource-area]="p.id">
+<b>{{p.name}}</b>
+<small>{{tr('Logged')}} {{hours(p.logged)}} h · {{tr('Remaining')}} {{hours(p.remaining)}} h</small>
+<progress [value]="p.total" [max]="c.load||1" aria-label="Share of weekly workload"></progress>
+<strong>{{hours(p.total)}} h</strong>
+@if(p.unknown){<small>{{tr('Missing estimates')}} · {{p.unknown}}</small>}
+</section>}
+</details>}
+</div>
 <div><strong>{{hours(c.load)}} h / {{c.limit===undefined?tr('Unset'):hours(c.limit)+' h'}}</strong>
 @if(c.limit!==undefined){<div class="load-bar" aria-hidden="true">
 <i [style.width.%]="loadShare(c.logged,c.load,c.limit)"></i><i [style.width.%]="loadShare(c.remaining,c.load,c.limit)"></i>
