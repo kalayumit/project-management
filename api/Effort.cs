@@ -29,41 +29,6 @@ public static partial class WorkApi
 {
     static void MapEffort(RouteGroupBuilder api)
     {
-        api.MapGet("/availability/{memberId:guid}", async Task<IResult> (Guid memberId, DateOnly monday, WorkDb db, HttpContext ctx) =>
-        {
-            var member = await db.Members.FindAsync(memberId);
-            if (member == null || !Mine(ctx).Any(m => m.TeamId == member.TeamId)) return Results.NotFound();
-            if (monday == default || monday.DayOfWeek != DayOfWeek.Monday || monday > DateOnly.MaxValue.AddDays(-6)) return Results.BadRequest();
-            var end = monday.AddDays(6);
-            var days = await db.Database.SqlQuery<AvailabilityDay>($"""
-                SELECT "MemberId","Day","Minutes","Kind" FROM "AvailabilityDays"
-                WHERE "MemberId"={memberId} AND "Day">={monday} AND "Day"<={end}
-                """).ToListAsync();
-            return Results.Ok(days.OrderBy(d=>d.Day));
-        });
-        api.MapPost("/availability", async Task<IResult> (AvailabilityDay day, WorkDb db, HttpContext ctx) =>
-        {
-            var member = await db.Members.FindAsync(day.MemberId);
-            if (member == null || !Mine(ctx).Any(m=>m.TeamId==member.TeamId && Lead(m))) return Results.NotFound();
-            if (day.Day==default || day.Minutes is <0 or >1440 ||
-                day.Kind is not ("Working" or "Leave" or "Holiday" or "Adjustment")) return Results.BadRequest();
-            if ((day.Kind is "Leave" or "Holiday") && day.Minutes!=0) return Results.BadRequest();
-            await using var tx=await db.Database.BeginTransactionAsync();
-            await LockTeam(db,member.TeamId);
-            var actor=await CurrentActor(db,ctx,member.TeamId);
-            if(actor==null || !Lead(actor)) return Results.NotFound();
-            await db.Entry(member).ReloadAsync();
-            if(db.Entry(member).State==EntityState.Detached || !member.Active || member.Role=="Viewer") return Results.BadRequest();
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO "AvailabilityDays" ("MemberId","Day","Minutes","Kind")
-                VALUES ({day.MemberId},{day.Day},{day.Minutes},{day.Kind})
-                ON CONFLICT ("MemberId","Day") DO UPDATE SET "Minutes"=EXCLUDED."Minutes","Kind"=EXCLUDED."Kind"
-                """);
-            Audit(db,actor,"Availability changed",member.Id,$"{day.Day:yyyy-MM-dd}: {day.Kind}, {day.Minutes} minutes");
-            await db.SaveChangesAsync();
-            await tx.CommitAsync();
-            return Results.NoContent();
-        });
         api.MapPost("/capacity", async Task<IResult> (Allocation a, WorkDb db, HttpContext ctx) =>
         {
             var member = await db.Members.FindAsync(a.MemberId);
@@ -108,22 +73,4 @@ public static partial class WorkApi
             return Results.NoContent();
         });
     }
-}
-
-public record AvailabilityDay(Guid MemberId, DateOnly Day, int Minutes, string Kind);
-
-[DbContext(typeof(WorkDb))]
-[Migration("20261227090000_ResourceAvailability")]
-public sealed class ResourceAvailability : Migration
-{
-    protected override void Up(MigrationBuilder m)=>m.Sql("""
-        CREATE TABLE "AvailabilityDays" (
-          "MemberId" uuid NOT NULL REFERENCES "Members",
-          "Day" date NOT NULL,
-          "Minutes" integer NOT NULL CHECK ("Minutes" BETWEEN 0 AND 1440),
-          "Kind" text NOT NULL CHECK ("Kind" IN ('Working','Leave','Holiday','Adjustment')),
-          CHECK ("Kind" NOT IN ('Leave','Holiday') OR "Minutes"=0),
-          PRIMARY KEY ("MemberId","Day"));
-        """);
-    protected override void Down(MigrationBuilder m)=>m.Sql("""DROP TABLE "AvailabilityDays" """);
 }
