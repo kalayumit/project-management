@@ -33,7 +33,7 @@ public sealed class ReleaseReadinessChecklistMigration : Migration
         ALTER TABLE "Deliveries" DROP COLUMN "ReadinessChecklist";
         """);
 }
-public record ReleaseCheck(string Label, bool Required, bool Complete, string? Evidence);
+public record ReleaseCheck(string Label, bool Required, bool Complete, string? Evidence, Guid? CompletedBy=null, DateTimeOffset? CompletedAt=null);
 public record CodeLink(Guid Id, Guid TicketId, string Url, string Title, string State, DateTimeOffset At);
 
 [DbContext(typeof(WorkDb))]
@@ -99,6 +99,18 @@ public static partial class WorkApi
                 return Results.StatusCode(403);
             if(d.State=="Released" && old?.ReadinessChecklist!=d.ReadinessChecklist)
                 return Results.Conflict();
+            if(d.State!="Released" && d.ReadinessChecklist!=null){
+                var now=DateTimeOffset.UtcNow;
+                checks=checks.Select((x,i)=>{
+                    var p=i<previous.Length?previous[i]:null;
+                    var unchanged=p!=null && p.Label==x.Label && p.Required==x.Required &&
+                        p.Complete && p.Evidence==x.Evidence && p.CompletedBy!=null && p.CompletedAt!=null;
+                    return x with {CompletedBy=x.Complete?(unchanged?p!.CompletedBy:actor.Id):null,
+                        CompletedAt=x.Complete?(unchanged?p!.CompletedAt:now):null};
+                }).ToArray();
+                d=d with {ReadinessChecklist=JsonSerializer.Serialize(checks,JsonSerializerOptions.Web)};
+            }
+
         }
         var name=d.Name.Trim();
         if (release && await db.Deliveries.AnyAsync(x=>x.Id!=d.Id && x.TeamId==d.TeamId &&
@@ -125,9 +137,13 @@ public static partial class WorkApi
             ApprovedBy=review&&d.State=="Released"?actor.Id:null,
             ReviewRequired=review&&d.State!="Planned",
             Id=old?.Id??Guid.NewGuid(), Name=name, Revision=d.Revision+1 };
+        var checklistChanged=old?.ReadinessChecklist!=saved.ReadinessChecklist;
         if(old==null)db.Deliveries.Add(saved);
         else db.Entry(old).CurrentValues.SetValues(saved);
         Audit(db,actor,saved.ApprovedBy.HasValue?"Release approved":"Delivery saved",saved.Id,saved.Kind+" · "+saved.State);
+        if(release && checklistChanged)
+            Audit(db,actor,"Release checklist updated",saved.Id,
+                $"Required: {checks.Count(x=>x.Required)}, completed: {checks.Count(x=>x.Complete)} of {checks.Length}");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Results.Ok(saved);
