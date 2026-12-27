@@ -371,7 +371,7 @@ class WorkApp {
   }
   get groups(){
     const sections=[
-      {title:'Workspace',items:['Dashboard','Products','Projects','My Tasks','Inbox','Search']},
+      {title:'Workspace',items:['Dashboard','Products','Teams','Projects','My Tasks','Inbox','Search']},
       {title:'Execution',items:['Discussions','Timesheets','Knowledge','Templates','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
       {title:'Insights',items:['Portfolio','Availability','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
@@ -380,6 +380,7 @@ class WorkApp {
   }
   icons:Record<string,string>={
     Profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2z',
+    Teams:'M15 21v-2a6 6 0 0 0-12 0v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M16 4a4 4 0 0 1 0 7 M17 14q5 1 5 7',
     Products:'M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5',
     Projects:'M3 6V4h7l3 3h8v13H3z M3 10h18',
     Dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -436,7 +437,7 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Products','Projects','Discussions','Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
+    const tabs=['Products','Teams','Projects','Discussions','Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
     if(this.managedTeams.length)tabs.push('Templates','Availability','Budgets','Weekly reports','Project controls');
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
@@ -652,9 +653,33 @@ class WorkApp {
   entries(t:Ticket){return this.work()?.logs.filter(l=>l.ticketId===t.id)??[];}
   spent(t:Ticket){return this.entries(t).reduce((sum,l)=>sum+l.minutes,0);}
   hours(n:number){return +(n/60).toFixed(2);}
-  get capacity(){
+  rosterTeam='';
+  rosterQuery='';
+  get teamRoster(){
+    const w=this.work()!,team=w.teams.find(t=>t.id===this.rosterTeam)??w.teams[0];
+    if(!team)return null;
+    const id=team.id,admin=this.adminTeams.some(t=>t.id===id);
+    const manage=this.managedTeams.some(t=>t.id===id);
+    const projects=this.controlAreas.filter(v=>v.t.id===id&&v.a.kind==='Project');
+    const open=w.tickets.filter(t=>t.teamId===id&&t.status!=='Done');
+    const rows=this.capacityFor(id).map(c=>{
+      const bookings=w.reservations.filter(r=>r.teamId===id&&r.memberId===c.m.id&&r.monday===this.week);
+      const reserved=bookings.reduce((total,r)=>total+r.minutes,0);
+      const plans=projects.map(v=>({area:v.a,booking:bookings.find(r=>r.areaId===v.a.id)}));
+      return {...c,reserved,plans,count:open.filter(t=>t.assignee===c.m.id).length};
+    });
+    const matches=(m:Person)=>m.name.toLowerCase().includes(this.rosterQuery.trim().toLowerCase());
+    return {id,admin,manage,rows:rows.filter(c=>matches(c.m)),unassigned:open.filter(t=>!t.assignee).length,
+      others:w.members.filter(m=>m.teamId===id&&(!m.active||m.role==='Viewer')&&matches(m)),
+      over:rows.filter(c=>c.limit!=null&&c.load>c.limit).length};
+  }
+  rosterTasks(id:string,owner:string){
+    this.clearSearch();this.byTeam=id;this.byOwner=owner;this.deadlineMode='Open';this.navigate('Search');
+  }
+  get capacity(){return this.capacityFor(this.byTeam);}
+  capacityFor(teamId:string){
     const w=this.work()!, end=this.shift(this.week,6);
-    return w.members.filter(m=>m.active && m.role!=='Viewer' && (!this.byTeam||this.byTeam===m.teamId))
+    return w.members.filter(m=>m.active && m.role!=='Viewer' && (!teamId||teamId===m.teamId))
       .map(m=>{
         const open=w.tickets.filter(t=>t.status!=='Done'&&t.assignee===m.id);
         const due=open.filter(t=>t.due&&t.due>=this.week&&t.due<=end);

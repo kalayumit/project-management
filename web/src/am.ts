@@ -681,5 +681,11 @@ export const am:Record<string,string> = {
   "Scope": "ወሰን",
   "Total": "ድምር",
   "Check product details and permissions.": "የምርቱን መረጃና ፈቃድ ያረጋግጡ።",
-  "Refresh Products to verify the change.": "ለውጡን ለማረጋገጥ ገጹን ያድሱ።"
+  "Refresh Products to verify the change.": "ለውጡን ለማረጋገጥ ገጹን ያድሱ።",
+  "Teams": "ቡድኖች",
+  "Weekly workload": "የሳምንቱ የሥራ ጫና",
+  "Find member": "አባል ይፈልጉ",
+  "Reserved hours": "የተመደቡ ሰዓታት",
+  "Weekly minutes": "ሳምንታዊ ደቂቃዎች",
+  "Missing dates or estimates": "ቀን ወይም ግምት የጎደላቸው"
 };
