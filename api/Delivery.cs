@@ -6,7 +6,7 @@ using System.Text.Json;
 public record SprintClose(Guid Id, DateTimeOffset At, int Completed);
 public record Delivery(Guid Id, Guid TeamId, Guid AreaId, string Kind, string Name,
     string State, string Severity, Guid? Owner, DateOnly? Target, string Notes, int Revision,
-    Guid? ReadyBy=null, Guid? ApprovedBy=null, bool ReviewRequired=false);
+    Guid? ReadyBy=null, Guid? ApprovedBy=null, bool ReviewRequired=false, string? ReadinessChecklist=null);
 
 [DbContext(typeof(WorkDb))]
 [Migration("20261227000300_ReleaseApproval")]
@@ -22,6 +22,18 @@ public sealed class ReleaseApprovalMigration : Migration
         ALTER TABLE "Rules" DROP COLUMN "ReleaseApproval";
         """);
 }
+[DbContext(typeof(WorkDb))]
+[Migration("20261227000900_ReleaseReadinessChecklist")]
+public sealed class ReleaseReadinessChecklistMigration : Migration
+{
+    protected override void Up(MigrationBuilder m)=>m.Sql("""
+        ALTER TABLE "Deliveries" ADD "ReadinessChecklist" text;
+        """);
+    protected override void Down(MigrationBuilder m)=>m.Sql("""
+        ALTER TABLE "Deliveries" DROP COLUMN "ReadinessChecklist";
+        """);
+}
+public record ReleaseCheck(string Label, bool Required, bool Complete, string? Evidence);
 public record CodeLink(Guid Id, Guid TicketId, string Url, string Title, string State, DateTimeOffset At);
 
 [DbContext(typeof(WorkDb))]
@@ -56,6 +68,16 @@ public static partial class WorkApi
             d.Name.Length>100 || d.Notes==null || d.Notes.Length>4000 ||
             d.Severity is not ("Low" or "Medium" or "High" or "Critical")) return Results.BadRequest();
         var release=d.Kind=="Release";
+        ReleaseCheck[] checks=[];
+        if(d.ReadinessChecklist!=null){
+            if(!release || d.ReadinessChecklist.Length>16000)return Results.BadRequest();
+            try { checks=JsonSerializer.Deserialize<ReleaseCheck[]>(d.ReadinessChecklist,JsonSerializerOptions.Web)??[]; }
+            catch(JsonException){return Results.BadRequest();}
+            if(checks.Length>40 || checks.Any(x=>x==null || string.IsNullOrWhiteSpace(x.Label) ||
+                x.Label.Length>200 || x.Evidence?.Length>1000))return Results.BadRequest();
+        }
+        if(release && d.State=="Released" && checks.Any(x=>x.Required&&!x.Complete))return Results.Conflict();
+
         if (release ? d.State is not ("Planned" or "Ready" or "Released") :
             d.State is not ("Open" or "In progress" or "Resolved")) return Results.BadRequest();
         await using var tx=await db.Database.BeginTransactionAsync();
@@ -89,7 +111,7 @@ public static partial class WorkApi
         if(review && d.State=="Released"){
             if(!Lead(actor)||old!.ReadyBy==actor.Id)return Results.StatusCode(403);
             if(old.ReadyBy==null || old.Name!=name || old.Owner!=d.Owner || old.Target!=d.Target ||
-                old.Notes!=d.Notes || old.Severity!=d.Severity)return Results.Conflict();
+                old.Notes!=d.Notes || old.Severity!=d.Severity || old.ReadinessChecklist!=d.ReadinessChecklist)return Results.Conflict();
         }
         var saved=d with {
             ReadyBy=d.State=="Ready"?actor.Id:d.State=="Released"?old?.ReadyBy:null,
