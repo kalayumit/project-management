@@ -12,7 +12,9 @@ interface Team { id:string; name:string; workspace:string }
 interface Person { canComment:boolean; canLog:boolean; canComplete:boolean; canDelivery:boolean; active:boolean; id:string; teamId:string; name:string; role:string }
 interface Area { contributors?:string[]|null;projectRevision:number; description?:string|null;startDate?:string|null;targetDate?:string|null;leadId?:string|null; id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
+interface ReleaseCheck {label:string;required:boolean;complete:boolean;evidence:string|null}
 interface Delivery {
+  readinessChecklist?:string|null;
   readyBy?:string|null;approvedBy?:string|null;reviewRequired?:boolean;
   id?:string;teamId:string;areaId:string;kind:string;name:string;state:string;
   severity:string;owner:string|null;target:string|null;notes:string;revision:number;
@@ -1391,7 +1393,7 @@ class WorkApp {
     if(e.state!=='Released'||!(this.rules?.releaseApproval||e.reviewRequired))return false;
     const saved=this.register.find(r=>r.id===e.id);
     return !this.lead||!saved?.readyBy||saved.readyBy===this.me?.id||saved.state!=='Ready'||
-      saved.name!==e.name.trim()||saved.target!==e.target||saved.owner!==e.owner||saved.notes!==e.notes;
+      saved.name!==e.name.trim()||saved.target!==e.target||saved.owner!==e.owner||saved.notes!==e.notes||saved.readinessChecklist!==e.readinessChecklist;
   }
   linkedWork(id?:string){return this.tickets.filter(t=>t.releaseId===id);}
   releaseReadiness(d:Delivery){
@@ -1408,6 +1410,23 @@ class WorkApp {
       owner:null,target:null,severity:'Medium',notes:'',revision:0};
   }
   editDelivery(d:Delivery){this.entry={...d};}
+  releaseChecks(d:Delivery):ReleaseCheck[]{
+    try {const items=JSON.parse(d.readinessChecklist||'[]');return Array.isArray(items)?items:[];}catch{return [];}
+  }
+  setReleaseChecks(d:Delivery,items:ReleaseCheck[]){d.readinessChecklist=JSON.stringify(items);}
+  addReleaseCheck(d:Delivery){
+    const items=this.releaseChecks(d);if(items.length>=40)return;
+    this.setReleaseChecks(d,[...items,{label:'',required:true,complete:false,evidence:null}]);
+  }
+  changeReleaseCheck(d:Delivery,index:number,patch:Partial<ReleaseCheck>){
+    const items=this.releaseChecks(d);if(!items[index])return;
+    items[index]={...items[index],...patch};this.setReleaseChecks(d,items);
+  }
+  removeReleaseCheck(d:Delivery,index:number){this.setReleaseChecks(d,this.releaseChecks(d).filter((_,i)=>i!==index));}
+  invalidReleaseChecks(d:Delivery){
+    const items=this.releaseChecks(d);
+    return items.some(x=>!x.label.trim()||(d.state==='Released'&&x.required&&!x.complete));
+  }
   async saveDelivery(){
     if(!this.entry || this.busy())return;
     this.busy.set(true);
