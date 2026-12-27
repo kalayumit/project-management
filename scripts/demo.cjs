@@ -860,6 +860,7 @@ const assert=require('node:assert/strict');
     await route.selectOption('Planning');
     await page.getByLabel('Planning team').selectOption(forecastPlan.teamId);
     await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
+    await page.locator('[data-outlook]').getByRole('button',{name:'Update charts'}).click();
     await page.locator('[data-outlook]').getByText('Metrics unavailable',{exact:true}).waitFor();
     assert.equal(await page.locator('[data-expected]').count(),0);
     await page.unroute(forecastPath);
