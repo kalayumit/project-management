@@ -1397,7 +1397,10 @@ class WorkApp {
   releaseReadiness(d:Delivery){
     const tasks=d.id?(this.work()?.tickets??[]).filter(t=>t.releaseId===d.id&&t.teamId===d.teamId&&t.areaId===d.areaId):[];
     const done=this.completed(tasks);
-    return {total:tasks.length,done,remaining:tasks.length-done,
+    const unfinished=tasks.filter(t=>t.status!=='Done');
+    const blocked=unfinished.filter(t=>!!t.blocker?.trim()||t.status==='Blocked');
+    const waiting=unfinished.filter(t=>this.waiting(t)>0);
+    return {total:tasks.length,done,remaining:unfinished.length,blocked,waiting,
       percent:tasks.length?Math.round(100*done/tasks.length):null};
   }
   newDelivery(kind:string){
