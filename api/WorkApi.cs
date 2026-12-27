@@ -62,6 +62,9 @@ public static partial class WorkApi
             if (string.IsNullOrWhiteSpace(team.Name)) return Results.BadRequest();
             var created = team with { Id = Guid.NewGuid() };
             await using var tx = await db.Database.BeginTransactionAsync();
+            await LockTeam(db, admin.TeamId);
+            admin = await CurrentActor(db, ctx, admin.TeamId);
+            if (admin == null || admin.Role != "Admin") return Results.StatusCode(403);
             db.Teams.Add(created);
             await db.SaveChangesAsync();
             var creator=admin with { Id = Guid.NewGuid(), TeamId = created.Id };
@@ -76,19 +79,25 @@ public static partial class WorkApi
             if (!Mine(ctx).Any(m => m.Role == "Admin" && m.TeamId == member.TeamId)) return Results.StatusCode(403);
             if (string.IsNullOrWhiteSpace(member.Subject) || string.IsNullOrWhiteSpace(member.Name)
                 || member.Role is not ("Lead" or "Viewer" or "Member")) return Results.BadRequest();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await LockTeam(db, member.TeamId);
+            var actor = await CurrentActor(db, ctx, member.TeamId);
+            if (actor == null || actor.Role != "Admin") return Results.StatusCode(403);
             if (await db.Members.AnyAsync(m => m.TeamId == member.TeamId && m.Issuer == issuer
                 && m.Subject == member.Subject)) return Results.Conflict();
             var created = member with { CanDelivery=false, CanLog=true, CanComment=true, CanComplete=true, Active = true, Id = Guid.NewGuid(), Issuer = issuer! };
             db.Members.Add(created);
-            Audit(db,Mine(ctx).Single(m=>m.TeamId==created.TeamId),"Member added",created.Id,created.Role);
+            Audit(db,actor,"Member added",created.Id,created.Role);
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(created.Id);
         });
-        api.MapPost("/logout", async (HttpContext ctx) =>
+        app.MapPost("/api/logout", async Task<IResult> (HttpContext ctx) =>
         {
+            if (ctx.Request.Headers["X-Work"] != "1") return Results.BadRequest();
             await ctx.SignOutAsync("Cookies");
             return Results.Ok();
-        });
+        }).RequireAuthorization();
         api.MapGet("/work", async (WorkDb db, HttpContext ctx) =>
         {
             db.ChangeTracker.QueryTrackingBehavior=QueryTrackingBehavior.NoTracking;

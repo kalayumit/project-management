@@ -23,11 +23,16 @@ public static partial class WorkApi
         if (input.Role is not ("Lead" or "Member" or "Viewer")) return Results.BadRequest();
         await using var tx = await db.Database.BeginTransactionAsync();
         await LockTeam(db, team);
-        var current = await db.Members.SingleAsync(m => m.Id == id);
+        var actor = await CurrentActor(db, ctx, team);
+        if (actor == null || actor.Role != "Admin") return Results.NotFound();
+        var current = await db.Members.SingleOrDefaultAsync(m => m.Id == id && m.TeamId == team);
+        if (current == null) return Results.NotFound();
+        await db.Entry(current).ReloadAsync();
+        if (db.Entry(current).State == EntityState.Detached) return Results.NotFound();
         if (current.Role == "Admin") return Results.StatusCode(403);
         if (current.Role != input.PreviousRole || current.Active != input.PreviousActive)
             return Results.Conflict();
-        Audit(db,Mine(ctx).Single(m=>m.TeamId==team),"Access changed",id,
+        Audit(db,actor,"Access changed",id,
             $"{current.Role} active={current.Active} to {input.Role} active={input.Active}");
         db.Entry(current).CurrentValues.SetValues(current with { Role = input.Role, Active = input.Active, CanDelivery = current.Role==input.Role && current.CanDelivery });
         await db.SaveChangesAsync();

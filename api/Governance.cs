@@ -83,6 +83,8 @@ public static partial class WorkApi
             if(!Connected(flow))return Results.BadRequest("Every stage must be reachable from Backlog and lead to Done.");
             await using var tx=await db.Database.BeginTransactionAsync();
             await LockTeam(db,flow.Id);
+            actor=await CurrentActor(db,ctx,flow.Id);
+            if(actor==null||!Lead(actor))return Results.StatusCode(403);
             var old=await db.Workflows.FindAsync(flow.Id);
             if((old?.Revision??0)!=flow.Revision)return Results.Conflict();
             var next=flow with {Revision=flow.Revision+1};
@@ -97,10 +99,17 @@ public static partial class WorkApi
             var member=await db.Members.FindAsync(id);
             var admin=Mine(ctx).SingleOrDefault(m=>m.TeamId==member?.TeamId && m.Role=="Admin");
             if(member==null||admin==null)return Results.NotFound();
+            await using var tx=await db.Database.BeginTransactionAsync();
+            await LockTeam(db,member.TeamId);
+            admin=await CurrentActor(db,ctx,member.TeamId);
+            if(admin==null||admin.Role!="Admin")return Results.NotFound();
+            await db.Entry(member).ReloadAsync();
+            if(db.Entry(member).State==EntityState.Detached)return Results.NotFound();
             if(member.Role is "Admin" or "Viewer")return Results.StatusCode(403);
             db.Entry(member).CurrentValues.SetValues(r);
             Audit(db,admin,"Permissions changed",id,$"Comments {r.CanComment}, time {r.CanLog}, completion {r.CanComplete}, delegated delivery {r.CanDelivery}");
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.NoContent();
         });
     }

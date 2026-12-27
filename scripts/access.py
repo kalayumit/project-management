@@ -197,6 +197,12 @@ lead(path, pause, 204)
 user("api/work", status=403)
 user(page_history+"13",status=403)
 user("api/page-files/"+page_v1["assetId"],status=403)
+# A suspended identity can still terminate its authenticated local session.
+user("api/logout", {})
+user("api/work", status=401)
+client(None)("api/logout", {}, 401)
+user = client("pilot-user")
+user("api/work", status=403)
 lead(path, pause, 409)
 lead("api/tickets", dict(base, sprintId=None, assignee=member_id), 400)
 lead(path, dict(pause, previousActive=False, active=True, role="Viewer"), 204)
@@ -358,6 +364,61 @@ worker("api/tickets",dict(task,status="Testing"),400)
 task=worker("api/tickets",dict(task,status="Testing",reason="Reviewed offline"))
 worker("api/tickets",dict(task,status="Done"),403)
 worker("api/audit/"+ops,status=404)
+# Revoked administrators must not retain administrative privileges in existing sessions.
+# Use an isolated team so the fixture's other governance scenarios remain unchanged.
+rev_team=lead("api/teams",dict(name="Revocation QA",workspace=work["teams"][0]["workspace"]))["id"]
+rev_staff=lead("api/members",dict(teamId=rev_team,subject="revocation-staff",name="Revocation staff",role="Member"))
+rev_admin=next(m["id"] for m in lead("api/work")["members"] if m["teamId"]==rev_team and m["id"] in lead("api/work")["mine"])
+# Hold the exact team row lock used by the API, observe the request waiting,
+# then revoke the administrator before releasing the lock.
+import time
+def sql_command(sql):
+    return subprocess.check_output(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                                    "-v","ON_ERROR_STOP=1","-At","-c",sql],text=True).strip()
+locker=subprocess.Popen(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                         "-v","ON_ERROR_STOP=1","-At"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+try:
+    locker.stdin.write(f"""BEGIN;
+SELECT 1 FROM "Teams" WHERE "Id"='{rev_team}' FOR UPDATE;
+SELECT 'revocation-lock-ready';
+""")
+    locker.stdin.flush()
+    for line in locker.stdout:
+        if line.strip()=="revocation-lock-ready": break
+    else: raise AssertionError("team lock not acquired")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending=pool.submit(lead,"api/members",dict(teamId=rev_team,subject="race-denied",name="Race denied",role="Member"),403)
+        try:
+            deadline=time.monotonic()+5
+            while time.monotonic()<deadline:
+                waiting=sql_command("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%Teams%FOR UPDATE%'")
+                if int(waiting)>0: break
+                if pending.done(): raise AssertionError("request did not wait for team lock")
+                time.sleep(.1)
+            else: raise AssertionError("request never reached team lock")
+            locker.stdin.write(f"""UPDATE "Members" SET "Role"='Member' WHERE "Id"='{rev_admin}';
+COMMIT;
+""")
+            locker.stdin.flush()
+        finally:
+            locker.stdin.close()
+        pending.result(timeout=12)
+finally:
+    if not locker.stdin.closed: locker.stdin.close()
+    locker.wait(timeout=10)
+assert locker.returncode==0
+assert not any(m["name"]=="Race denied" and m["teamId"]==rev_team for m in lead("api/work")["members"])
+# Fixture-only direct update models an administrator revoked by an external authority.
+subprocess.run(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                "-v","ON_ERROR_STOP=1","-c",f"""UPDATE "Members" SET "Role"='Member' WHERE "Id"='{rev_admin}'"""],check=True)
+lead("api/members",dict(teamId=rev_team,subject="denied-new",name="Denied",role="Member"),403)
+lead("api/workflow",dict(flow,id=rev_team),403)
+lead("api/members/"+rev_staff+"/rights",rights,404)
+lead("api/audit/"+rev_team,status=404)
+assert not any(m["name"]=="Denied" and m["teamId"]==rev_team for m in lead("api/work")["members"])
+subprocess.run(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                "-v","ON_ERROR_STOP=1","-c",f"""UPDATE "Members" SET "Role"='Admin' WHERE "Id"='{rev_admin}'"""],check=True)
+
 actions=[event["action"] for event in lead("api/audit/"+ops)]
 assert {"Team created","Member added","Permissions changed","Workflow published","Delivery saved"} <= set(actions)
 import time
