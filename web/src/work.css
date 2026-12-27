@@ -304,3 +304,8 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .roster summary{cursor:pointer;font-weight:600}
 .roster input{width:7rem;max-width:100%}
 .roster label{display:grid;gap:.3rem;margin-block:.6rem}
+
+.health-options{display:flex;flex-wrap:wrap;gap:.6rem;margin-block:1rem}
+.health-options button[aria-pressed=true]{background:#096856;color:white}
+.health-options strong{font-size:1.15rem}
+[data-exec-projects] button{white-space:normal;text-align:start;min-width:9rem}

@@ -373,7 +373,7 @@ class WorkApp {
     const sections=[
       {title:'Workspace',items:['Dashboard','Products','Teams','Projects','My Tasks','Inbox','Search']},
       {title:'Execution',items:['Discussions','Timesheets','Knowledge','Templates','List','Board','Planning','Calendar','Gantt','Delivery','Meetings','Roadmap']},
-      {title:'Insights',items:['Portfolio','Availability','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
+      {title:'Insights',items:['Executive','Portfolio','Availability','Budgets','Weekly reports','Project controls','Objectives','Organization','Quarterly reviews','Sprints','Capacity','Reports']},
       {title:'Manage',items:['Profile','Workflow','Notifications','Administration','Settings']}
     ];
     return sections.map(s=>({...s,items:s.items.filter(x=>this.tabs.includes(x))}));
@@ -406,6 +406,7 @@ class WorkApp {
     Organization:'M8 3h8v5H8z M12 8v5 M5 16v-3h14v3 M2 16h6v5H2z M16 16h6v5h-6z',
     'Quarterly reviews':'M4 4h16v16H4z M8 16v-5 M12 16V7 M16 16v-3',
     Objectives:'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10 M12 12l9-9',
+    Executive:'M3 20h18M5 17V9h3v8M11 17V4h3v13M17 17v-6h3v6',
     Portfolio:'M3 7h18v13H3z M9 7V4h6v3 M3 12h18 M12 11v3',
     Sprints:'M3 17l5-8 5 5 8-10 M16 4h5v5',
     Capacity:'M3 20V9h4v11z M10 20V3h4v17z M17 20V13h4v7z',
@@ -437,7 +438,7 @@ class WorkApp {
     }finally{this.busy.set(false);}
   }
   get tabs(){
-    const tabs=['Products','Teams','Projects','Discussions','Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
+    const tabs=['Products','Teams','Projects','Discussions','Knowledge','Timesheets','Organization','Quarterly reviews','Objectives','Meetings','Roadmap','Dashboard','Executive','Portfolio','Delivery','Sprints','My Tasks','List','Board','Planning','Search','Calendar','Gantt','Capacity','Reports','Inbox','Workflow','Notifications','Profile'];
     if(this.managedTeams.length)tabs.push('Templates','Availability','Budgets','Weekly reports','Project controls');
     if(this.adminTeams.length) tabs.push('Administration');
     if(this.work()?.editable.length)tabs.push('Settings');
@@ -1219,6 +1220,46 @@ class WorkApp {
       return {day,total:w.throughput.filter(x=>x.monday===day&&(!this.portfolioTeam||x.teamId===this.portfolioTeam))
         .reduce((sum,x)=>sum+x.total,0)};
     });
+  }
+  executiveHealth='';
+  get executive(){
+    const w=this.work()!;
+    const projects=this.portfolio.filter(p=>p.a.kind==='Project'&&!p.a.archived&&
+      !w.areas.some(a=>a.id===p.a.productId&&a.archived)).map(p=>{
+      const missed=!!p.a.targetDate&&p.a.targetDate<w.today&&(!p.total||p.done<p.total||p.releases>0);
+      const status=missed?'At risk':this.health(p);
+      const reasons=[missed?this.tr('Past target'):'',...new Set(p.alerts.map(d=>this.tr(this.escalationReason(d,w.today)))),
+        ...[['Overdue',p.late],['Blocked',p.blocked],['Open risks',p.risks],['Open issues',p.issues]]
+          .filter(([,count])=>count).map(([key,count])=>this.tr(String(key))+' '+count)].filter(Boolean).join(' · ');
+      return {...p,status,reasons,owner:this.deliveryOwner(p.a.leadId??null)};
+    });
+    const states=['At risk','Watch','On track','No activity'];
+    projects.sort((a,b)=>states.indexOf(a.status)-states.indexOf(b.status));
+    const resources=w.teams.filter(t=>!this.portfolioTeam||this.portfolioTeam===t.id).map(t=>{
+      const members=this.capacityFor(t.id),measured=members.filter(c=>c.limit!=null&&c.limit>0);
+      const limit=measured.reduce((n,c)=>n+c.limit!,0);
+      const logged=measured.reduce((n,c)=>n+c.logged,0);
+      return {t,limit,logged,missing:members.length-measured.length,percent:limit?Math.round(100*logged/limit)+'%':'—'};
+    });
+    const done=projects.reduce((n,p)=>n+p.done,0),total=projects.reduce((n,p)=>n+p.total,0);
+    return {done,total,resources,counts:states.map(state=>({state,count:projects.filter(p=>p.status===state).length})),
+      rows:projects.filter(p=>!this.executiveHealth||p.status===this.executiveHealth)};
+  }
+  async exportExecutive(){
+    if(this.busy())return;
+    this.busy.set(true);
+    try{
+      await this.refresh();
+      if(!this.work()||this.view!=='Executive')return;
+      const report=this.executive;
+      const heading=[this.teamNameFor(this.portfolioTeam)||this.tr('All teams'),this.tr(this.executiveHealth||'All projects'),this.work()!.today].join(' · ');
+      const {download}=await import('./export');
+      await download('Excel',heading,[['Project','Project lead','Health','Target date','Done','Tasks','Open risks','Risk indicators'].map(k=>this.tr(k)),
+        ...report.rows.map(p=>[p.a.name,p.owner,this.tr(p.status),p.a.targetDate||'—',String(p.done),String(p.total),String(p.risks),p.reasons])],
+        'Executive-'+this.work()!.today,[['Team','Week','Logged hours','Capacity','Utilization','Without positive capacity'].map(k=>this.tr(k)),
+        ...report.resources.map(r=>[r.t.name,this.week,String(this.hours(r.logged)),String(this.hours(r.limit)),r.percent,String(r.missing)])]);
+    }catch{this.message.set('Could not export the report. Refresh and try again.');}
+    finally{this.busy.set(false);}
   }
   healthFilter='All areas';
   comparisonIds:string[]=[];

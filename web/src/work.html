@@ -717,6 +717,29 @@
 @if(item.task;as task){<button (click)="edit(task)">{{item.name}}</button>}
 @else {<strong>{{item.name}} · {{item.linked}} {{tr('items')}}</strong>}
 <span>{{tr(item.state)}}</span></section>} @empty {<p>{{tr('No matching work.')}}</p>}
+} @else if(view==='Executive'){
+@let execReport=executive;
+<header><h2>{{tr('Project portfolio')}}</h2><button class="primary" data-exec-export [disabled]="busy()" (click)="exportExecutive()">{{tr('Export Excel')}}</button></header>
+<section class="product-tools"><label>{{tr('Team')}}<select data-exec-team [(ngModel)]="portfolioTeam" (change)="comparisonIds=[];executiveHealth=''">
+<option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<b>{{tr('Completed')}} · {{execReport.done}} / {{execReport.total}}</b>
+<progress [attr.aria-label]="tr('Completed')" [max]="execReport.total||1" [value]="execReport.done"></progress></section>
+<section class="health-options"><button [attr.aria-pressed]="!executiveHealth" (click)="executiveHealth=''">{{tr('All projects')}}</button>
+@for(item of execReport.counts;track item.state){
+<button [attr.data-health]="item.state" [attr.aria-pressed]="executiveHealth===item.state" (click)="executiveHealth=item.state">{{tr(item.state)}} · <strong>{{item.count}}</strong></button>}</section>
+<div class="scroll"><table class="portfolio" data-exec-projects><thead><tr>
+@for(k of ['Project','Project lead','Health','Target date','Completed','Risk indicators'];track k){<th>{{tr(k)}}</th>}</tr></thead>
+<tbody>@for(p of execReport.rows;track p.a.id){
+<tr [attr.data-exec-id]="p.a.id"><td><button (click)="navigate('Projects');showProject(p.a,portfolioTeam||p.a.teams[0])">{{p.a.name}}</button></td>
+<td>{{p.owner}}</td><td><b [class.late]="p.status==='At risk'">{{tr(p.status)}}</b></td><td>{{p.a.targetDate||'—'}}</td>
+<td>{{p.done}} / {{p.total}}</td><td><button (click)="openDelivery(p.a)">{{p.reasons||tr('Delivery')}}</button></td></tr>
+} @empty {<tr><td colspan="6">{{tr('No matching work.')}}</td></tr>}</tbody></table></div>
+<header><h3>{{tr('Weekly utilization')}}</h3><label>{{tr('Week containing')}}<input type="date" [ngModel]="week" (ngModelChange)="week=monday($event||w.today)"></label></header>
+<p>{{week}} – {{shift(week,6)}} · {{tr('Includes all team work for active non-viewers with positive weekly capacity.')}}</p>
+<div class="scroll"><table class="portfolio" data-exec-staff><thead><tr>
+@for(k of ['Team','Logged hours','Capacity','Utilization','Without positive capacity'];track k){<th>{{tr(k)}}</th>}</tr></thead>
+<tbody>@for(r of execReport.resources;track r.t.id){<tr><td><button (click)="rosterTeam=r.t.id;rosterQuery='';navigate('Teams')">{{r.t.name}}</button></td>
+<td>{{hours(r.logged)}} h</td><td>{{hours(r.limit)}} h</td><td [class.late]="r.logged>r.limit">{{r.percent}}</td><td>{{r.missing}}</td></tr>}</tbody></table></div>
 } @else if(view==='Portfolio'){
 <header><h2>{{tr('Portfolio overview')}}</h2><select aria-label="Portfolio team" [(ngModel)]="portfolioTeam" (change)="comparisonIds=[]">
 <option value="">{{tr('All teams')}}</option>@for(t of w.teams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></header>
