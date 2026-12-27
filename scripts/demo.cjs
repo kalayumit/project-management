@@ -869,6 +869,30 @@ const assert=require('node:assert/strict');
     assert.match(await page.locator('[data-burn-variance]').innerText(),/100%/);
     await page.unroute(forecastPath);
     await page.unroute('**/api/work');
+    const activeMembers=forecastFixture.members.filter(m=>m.teamId===forecastPlan.teamId&&m.active&&m.role!=='Viewer');
+    assert.ok(activeMembers.length>0);
+    const capacityMember=activeMembers[0];
+    const capacityPlan={...forecastPlan,start:'2028-02-01',end:'2028-02-03'};
+    const capacityFixture={...forecastFixture,
+      plans:forecastFixture.plans.map(p=>p.id===capacityPlan.id?capacityPlan:p),
+      members:forecastFixture.members.map(m=>m.teamId===capacityPlan.teamId&&m.id!==capacityMember.id?{...m,active:false}:m),
+      allocations:[{memberId:capacityMember.id,monday:'2028-01-31',minutes:420}]};
+    await page.route('**/api/work',r=>r.fulfill({json:capacityFixture}));
+    await page.route(forecastPath,r=>r.fulfill({json:[]}));
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(capacityPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(capacityPlan.id);
+    await page.locator('[data-outlook]').waitFor();
+    assert.match(await page.locator('[data-outlook]').innerText(),/Capacity · 3 h/);
+    capacityFixture.allocations=[];
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(capacityPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(capacityPlan.id);
+    assert.match(await page.locator('[data-outlook]').innerText(),/Missing member weeks 1/);
+    await page.unroute(forecastPath);
+    await page.unroute('**/api/work');
     await post('/demo/signin/reviewer',{});
     await page.reload();
     await route.selectOption('Projects');
