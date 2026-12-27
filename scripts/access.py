@@ -369,6 +369,45 @@ worker("api/audit/"+ops,status=404)
 rev_team=lead("api/teams",dict(name="Revocation QA",workspace=work["teams"][0]["workspace"]))["id"]
 rev_staff=lead("api/members",dict(teamId=rev_team,subject="revocation-staff",name="Revocation staff",role="Member"))
 rev_admin=next(m["id"] for m in lead("api/work")["members"] if m["teamId"]==rev_team and m["id"] in lead("api/work")["mine"])
+# Hold the exact team row lock used by the API, observe the request waiting,
+# then revoke the administrator before releasing the lock.
+import time
+def sql_command(sql):
+    return subprocess.check_output(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                                    "-v","ON_ERROR_STOP=1","-At","-c",sql],text=True).strip()
+locker=subprocess.Popen(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                         "-v","ON_ERROR_STOP=1","-At"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+try:
+    locker.stdin.write(f"""BEGIN;
+SELECT 1 FROM "Teams" WHERE "Id"='{rev_team}' FOR UPDATE;
+SELECT 'revocation-lock-ready';
+""")
+    locker.stdin.flush()
+    for line in locker.stdout:
+        if line.strip()=="revocation-lock-ready": break
+    else: raise AssertionError("team lock not acquired")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending=pool.submit(lead,"api/members",dict(teamId=rev_team,subject="race-denied",name="Race denied",role="Member"),403)
+        try:
+            deadline=time.monotonic()+5
+            while time.monotonic()<deadline:
+                waiting=sql_command("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%Teams%FOR UPDATE%'")
+                if int(waiting)>0: break
+                if pending.done(): raise AssertionError("request did not wait for team lock")
+                time.sleep(.1)
+            else: raise AssertionError("request never reached team lock")
+            locker.stdin.write(f"""UPDATE "Members" SET "Role"='Member' WHERE "Id"='{rev_admin}';
+COMMIT;
+""")
+            locker.stdin.flush()
+        finally:
+            locker.stdin.close()
+        pending.result(timeout=12)
+finally:
+    if not locker.stdin.closed: locker.stdin.close()
+    locker.wait(timeout=10)
+assert locker.returncode==0
+assert not any(m["name"]=="Race denied" and m["teamId"]==rev_team for m in lead("api/work")["members"])
 # Fixture-only direct update models an administrator revoked by an external authority.
 subprocess.run(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
                 "-v","ON_ERROR_STOP=1","-c",f"""UPDATE "Members" SET "Role"='Member' WHERE "Id"='{rev_admin}'"""],check=True)
