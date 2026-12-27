@@ -93,6 +93,13 @@ public static partial class WorkApi
         if (d.Id!=Guid.Empty && (old==null || old.TeamId!=d.TeamId || old.AreaId!=d.AreaId || old.Kind!=d.Kind))
             return Results.NotFound();
         if ((old?.Revision??0)!=d.Revision || old?.State=="Released") return Results.Conflict();
+        if(release){
+            var previous=JsonSerializer.Deserialize<ReleaseCheck[]>(old?.ReadinessChecklist??"[]",JsonSerializerOptions.Web)??[];
+            if(!Lead(actor) && !previous.Select(x=>(x.Label,x.Required)).SequenceEqual(checks.Select(x=>(x.Label,x.Required))))
+                return Results.StatusCode(403);
+            if(d.State=="Released" && old?.ReadinessChecklist!=d.ReadinessChecklist)
+                return Results.Conflict();
+        }
         var name=d.Name.Trim();
         if (release && await db.Deliveries.AnyAsync(x=>x.Id!=d.Id && x.TeamId==d.TeamId &&
             x.AreaId==d.AreaId && x.Kind=="Release" && x.Name.ToLower()==name.ToLower())) return Results.Conflict();
