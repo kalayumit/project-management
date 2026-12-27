@@ -309,3 +309,9 @@ main.dark[data-accent=Ocean]{--accent:#81ceff;--pale:#193e58}
 .health-options button[aria-pressed=true]{background:#096856;color:white}
 .health-options strong{font-size:1.15rem}
 [data-exec-projects] button{white-space:normal;text-align:start;min-width:9rem}
+
+.marker-card{min-width:0;overflow-wrap:anywhere;align-self:start}
+.marker-card summary,[data-add-marker] summary{cursor:pointer}
+.marker-card progress{max-width:65%;accent-color:#087561}
+.schedule-links{padding:.55rem;border-inline-start:3px solid var(--accent);flex-wrap:wrap}
+.timeline .bar:focus{outline:3px solid var(--accent);outline-offset:-3px}

@@ -695,5 +695,12 @@ export const am:Record<string,string> = {
   "Without positive capacity": "የሥራ ሰዓት ያልተመደበላቸው",
   "Includes all team work for active non-viewers with positive weekly capacity.": "የሳምንት የሥራ ሰዓት የተመደበላቸውን ንቁ አባላት የቡድን ሥራ በሙሉ ያካትታል። ተመልካቾችን አያካትትም።",
   "Utilization": "የጊዜ አጠቃቀም",
-  "Week": "ሳምንት"
+  "Week": "ሳምንት",
+  "New milestone": "አዲስ የሥራ ምዕራፍ",
+  "Link team tasks in the task editor.": "የቡድኑን ሥራዎች በተግባር ማስተካከያው ያገናኙ።",
+  "The schedule forecast uses the latest open task or prerequisite deadline, with today as the minimum. Missing dates prevent a forecast.": "የማጠናቀቂያ ግምቱ ባልተጠናቀቁ ሥራዎችና ቅድመ ሁኔታዎች የመጨረሻ ቀን ላይ ይመሠረታል። ከዛሬ በፊት አይሆንም። ቀን ከጎደለ ግምት አይሰጥም።",
+  "Schedule forecast": "ቀደምት የማጠናቀቂያ ቀን",
+  "Missing dates": "የጎደሉ ቀናት",
+  "Dependency conflict": "የተያያዙ ተግባራት የጊዜ ግጭት",
+  "days": "ቀናት"
 };

@@ -648,7 +648,9 @@ class WorkApp {
       .map(t=>{
         const left=Math.max(0,days.indexOf(t.startDate||t.due!));
         const end=days.indexOf(t.due!);
-        return {t,late:t.status!=='Done'&&t.due!<this.work()!.today,left:100*left/days.length,width:100*((end<0?days.length:end)-left)/days.length};
+        const predecessors=(t.requires??[]).map(id=>this.ticket(id)).filter((p):p is Ticket=>!!p);
+        const conflict=predecessors.some(p=>p.status!=='Done'&&p.due&&p.due>(t.startDate||t.due!));
+        return {t,predecessors,conflict,late:t.status!=='Done'&&t.due!<this.work()!.today,left:100*left/days.length,width:100*((end<0?days.length:end+1)-left)/days.length};
       });
   }
   entries(t:Ticket){return this.work()?.logs.filter(l=>l.ticketId===t.id)??[];}
@@ -1187,6 +1189,48 @@ class WorkApp {
   actionTasks(id?:string){
     const ids=new Set(this.work()!.actionLinks.filter(l=>l.sourceId===id&&l.teamId===this.team).map(l=>l.ticketId));
     return this.work()!.tickets.filter(t=>ids.has(t.id!));
+  }
+  milestoneTeam='';
+  milestoneName='';
+  milestoneTarget='';
+  async createRoadmapMilestone(){
+    const teamId=this.milestoneTeam||this.managedTeams[0]?.id;
+    if(!teamId||!this.milestoneName.trim()||!this.milestoneTarget||this.busy())return;
+    this.busy.set(true);
+    try{
+      await this.post('plans',{teamId,kind:'Milestone',name:this.milestoneName.trim(),start:this.milestoneTarget,end:this.milestoneTarget});
+      if(!this.message()){this.milestoneName=this.milestoneTarget='';this.roadmapArea='';}
+    }finally{this.busy.set(false);}
+  }
+  get milestoneSchedule(){
+    const w=this.work()!,index=new Map(w.tickets.map(t=>[t.id,t]));
+    const areas=new Set(w.areas.filter(a=>a.id===this.roadmapArea||a.productId===this.roadmapArea).map(a=>a.id));
+    return w.plans.filter(p=>p.kind==='Milestone').map(p=>{
+      const tasks=this.milestoneWork(p).filter(t=>!this.roadmapArea||areas.has(t.areaId));
+      const open=tasks.filter(t=>t.status!=='Done');
+      const queue=[...open],seen=new Set<string>();
+      let latest='',missing=0;
+      while(queue.length){
+        const task=queue.pop()!;
+        if(!task.id||seen.has(task.id)||task.status==='Done')continue;
+        seen.add(task.id);
+        if(!task.due)missing++;
+        else if(task.due>latest)latest=task.due;
+        for(const id of task.requires??[]){
+          const prior=index.get(id);
+          if(prior)queue.push(prior);
+          else missing++;
+        }
+      }
+      const finish=missing||!latest?'':latest<w.today?w.today:latest;
+      return {p,tasks,done:tasks.length-open.length,missing,finish,variance:finish?this.dayDelta(finish,p.end):null,
+        blocked:open.filter(t=>this.waiting(t)||t.blocker).length};
+    }).filter(r=>!this.roadmapArea||r.tasks.length).sort((a,b)=>a.p.end.localeCompare(b.p.end));
+  }
+  jumpToSchedule(t:Ticket){
+    if(!t.due){this.edit(t);return;}
+    this.clearSearch();this.byTeam=t.teamId;this.month=t.due.slice(0,7);this.navigate('Gantt');
+    setTimeout(()=>document.getElementById('schedule-'+t.id)?.focus(),0);
   }
   roadmapArea='';
   dayDelta(date:string,base:string){return Math.round((Date.parse(date)-Date.parse(base))/86400000);}

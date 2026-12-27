@@ -704,6 +704,33 @@
 <header><h2>{{tr('Roadmap')}}</h2><select aria-label="Roadmap area" [(ngModel)]="roadmapArea">
 <option value="">{{tr('All products and projects')}}</option>
 @for(a of w.areas;track a.id){<option [value]="a.id">{{a.name}}</option>}</select></header>
+<header><h3>{{tr('Milestones')}}</h3></header>
+@if(managedTeams.length){
+<details data-add-marker><summary>{{tr('New milestone')}}</summary>
+<section class="product-tools">
+<label>{{tr('Team')}}<select [ngModel]="milestoneTeam||managedTeams[0].id" (ngModelChange)="milestoneTeam=$event">
+@for(t of managedTeams;track t.id){<option [value]="t.id">{{t.name}}</option>}</select></label>
+<label>{{tr('Name')}}<input maxlength="120" [(ngModel)]="milestoneName"></label>
+<label>{{tr('Target date')}}<input type="date" [(ngModel)]="milestoneTarget"></label>
+<button [disabled]="busy()||!milestoneName.trim()||!milestoneTarget" (click)="createRoadmapMilestone()">{{tr('Create')}}</button>
+</section><small>{{tr('Link team tasks in the task editor.')}}</small></details>}
+<p>{{tr('The schedule forecast uses the latest open task or prerequisite deadline, with today as the minimum. Missing dates prevent a forecast.')}}</p>
+<div class="project-grid">
+@for(m of milestoneSchedule;track m.p.id){
+<details class="panel marker-card" [attr.data-marker]="m.p.id">
+<summary><b>{{m.p.name}}</b> · {{teamNameFor(m.p.teamId)}}
+<p>{{tr('Target date')}} · {{m.p.end}}</p>
+<progress [attr.aria-label]="m.p.name" [value]="m.done" [max]="m.tasks.length||1"></progress> {{m.done}} / {{m.tasks.length}}
+@if(m.variance!==null){
+<p [class.late]="m.variance>0">{{tr('Schedule forecast')}} · {{m.finish}} · {{m.variance>0?'+':''}}{{m.variance}} {{tr('days')}}</p>
+} @else if(m.missing){<p>{{tr('Missing dates')}} · {{m.missing}}</p>}
+@else {<p>{{tr(m.tasks.length?'Completed':'No activity')}}</p>}
+@if(m.blocked){<em>{{tr('Blocked')}} · {{m.blocked}}</em>}
+</summary>
+@for(t of m.tasks;track t.id){<section><button (click)="edit(t)">{{t.title}}</button>
+@if(t.due){<button (click)="jumpToSchedule(t)">{{tr('Gantt')}} · {{t.due}}</button>}</section>}
+<button (click)="reportTeam=m.p.teamId;reportProduct='';reportProject='';reportPlan=m.p.id;owner='';metric='Open';navigate('Reports')">{{tr('Reports')}}</button>
+</details>}</div>
 <h3>{{tr('Release targets and task deadlines')}}</h3>
 <div class="slices" data-roadmap-options>
 @for(key of ['All','Releases','Overdue','Next 30 days'];track key){
@@ -918,7 +945,14 @@
 @let marker=todayOffset;
 <div class="scroll"><div class="timeline">
 <div class="axis"><b>{{month}}</b><div>@for(day of days;track day){<small [class.today-mark]="day===w.today">{{day.slice(8)}}</small>}</div></div>
-@for(b of bars;track b.t.id){<button class="bar" (click)="edit(b.t)"><span>{{b.t.title}}<small>{{b.t.startDate||b.t.due}} – {{b.t.due}} @if(b.late){ · {{tr('Overdue')}}}</small></span>
+@for(b of bars;track b.t.id){
+@if(b.predecessors.length){
+<section class="schedule-links" data-prerequisites>
+@for(prior of b.predecessors;track prior.id){
+<button (click)="jumpToSchedule(prior)">{{prior.title}} · {{tr(prior.status)}} · {{prior.due||tr('Undated')}}</button>}
+<span>→ {{b.t.title}}</span>
+@if(b.conflict&&b.t.status!=='Done'){<em>{{tr('Dependency conflict')}}</em>}</section>}
+<button class="bar" [id]="'schedule-'+b.t.id" (click)="edit(b.t)"><span>{{b.t.title}}<small>{{b.t.startDate||b.t.due}} – {{b.t.due}} @if(b.late){ · {{tr('Overdue')}}}</small></span>
 <span class="track" [class.behind]="b.late">@if(marker>=0){<b class="today-line" [style.left.%]="marker" aria-hidden="true"></b>}<i [style.left.%]="b.left" [style.width.%]="b.width" [class.finished]="b.t.status==='Done'"></i></span></button>}
 @empty{<p>{{tr('No matching tasks scheduled this month.')}}</p>}</div></div>}
 } @else if(view==='Capacity'){
