@@ -875,6 +875,18 @@
 @for(t of readiness.waiting;track t.id){<button (click)="edit(t)">{{t.title}} · {{waiting(t)}}</button>}
 }
 </section>
+@let checklist=checklistProgress(d);
+@if(checklist.items.length){
+<section data-release-checklist-summary [attr.data-required-remaining]="checklist.total-checklist.done">
+<h3>{{tr('Readiness checklist')}}</h3>
+@if(checklist.total){<progress [value]="checklist.done" [max]="checklist.total" aria-label="Mandatory checklist completion"></progress>}
+<p>{{tr('Required')}} · {{checklist.done}} / {{checklist.total}}</p>
+@for(item of checklist.items;track $index){
+<p><b>{{item.label}}</b> · {{tr(item.complete?'Completed':'Pending')}} · {{tr(item.required?'Required':'Optional')}}</p>
+@if(item.completedBy){<small>{{person(item.completedBy)}} · {{item.completedAt}}</small>}
+@if(item.evidence){<p>{{item.evidence}}</p>}
+}
+</section>}
 <p data-release-progress>{{tr('Completed')}} {{completed(linkedTasks)}} / {{linkedTasks.length}}
 @if(d.state!=='Released'&&d.target&&d.target<w.today){<em>{{tr('Overdue release')}}</em>}
 @if(d.readyBy){ · {{tr('Submitted by')}} {{person(d.readyBy)}}}
