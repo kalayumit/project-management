@@ -1386,6 +1386,18 @@ class WorkApp {
   }
   get register(){return this.work()?.deliveries.filter(d=>d.teamId===this.team && d.areaId===this.area)??[];}
   get releases(){return this.register.filter(d=>d.kind==='Release');}
+  releaseAnalytics(today:string){
+    const releases=this.releases;
+    const scope=releases.map(d=>this.releaseReadiness(d));
+    const checks=releases.map(d=>this.checklistProgress(d));
+    return {total:releases.length,planned:releases.filter(d=>d.state==='Planned').length,
+      ready:releases.filter(d=>d.state==='Ready').length,released:releases.filter(d=>d.state==='Released').length,
+      overdue:releases.filter(d=>d.state!=='Released'&&d.target&&d.target<today).length,
+      scopeTotal:scope.reduce((n,x)=>n+x.total,0),scopeDone:scope.reduce((n,x)=>n+x.done,0),
+      blocked:scope.reduce((n,x)=>n+x.blocked.length,0),waiting:scope.reduce((n,x)=>n+x.waiting.length,0),
+      required:checks.reduce((n,x)=>n+x.total,0),checked:checks.reduce((n,x)=>n+x.done,0)};
+  }
+
   milestoneWork(p:Plan){
     return this.work()!.tickets.filter(t=>t.teamId===p.teamId&&t.milestoneId===p.id);
   }
