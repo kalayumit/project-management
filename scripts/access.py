@@ -364,6 +364,22 @@ worker("api/tickets",dict(task,status="Testing"),400)
 task=worker("api/tickets",dict(task,status="Testing",reason="Reviewed offline"))
 worker("api/tickets",dict(task,status="Done"),403)
 worker("api/audit/"+ops,status=404)
+# Revoked administrators must not retain administrative privileges in existing sessions.
+# Use an isolated team so the fixture's other governance scenarios remain unchanged.
+rev_team=lead("api/teams",dict(name="Revocation QA",workspace=work["teams"][0]["workspace"]))["id"]
+rev_staff=lead("api/members",dict(teamId=rev_team,subject="revocation-staff",name="Revocation staff",role="Member"))
+rev_admin=next(m["id"] for m in lead("api/work")["members"] if m["teamId"]==rev_team and m["id"] in lead("api/work")["mine"])
+# Fixture-only direct update models an administrator revoked by an external authority.
+subprocess.run(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                "-v","ON_ERROR_STOP=1","-c",f"""UPDATE "Members" SET "Role"='Member' WHERE "Id"='{rev_admin}'"""],check=True)
+lead("api/members",dict(teamId=rev_team,subject="denied-new",name="Denied",role="Member"),403)
+lead("api/workflow",dict(flow,id=rev_team),403)
+lead("api/members/"+rev_staff+"/rights",rights,404)
+lead("api/audit/"+rev_team,status=404)
+assert not any(m["name"]=="Denied" and m["teamId"]==rev_team for m in lead("api/work")["members"])
+subprocess.run(["docker","compose","exec","-T","db","psql","-U","postgres","-d","work",
+                "-v","ON_ERROR_STOP=1","-c",f"""UPDATE "Members" SET "Role"='Admin' WHERE "Id"='{rev_admin}'"""],check=True)
+
 actions=[event["action"] for event in lead("api/audit/"+ops)]
 assert {"Team created","Member added","Permissions changed","Workflow published","Delivery saved"} <= set(actions)
 import time
