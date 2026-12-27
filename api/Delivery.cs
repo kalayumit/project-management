@@ -33,7 +33,7 @@ public sealed class ReleaseReadinessChecklistMigration : Migration
         ALTER TABLE "Deliveries" DROP COLUMN "ReadinessChecklist";
         """);
 }
-public record ReleaseCheck(string Label, bool Required, bool Complete, string? Evidence, Guid? CompletedBy=null, DateTimeOffset? CompletedAt=null);
+public record ReleaseCheck(string Label, bool Required, bool Complete, string? Evidence, Guid? CompletedBy=null, DateTimeOffset? CompletedAt=null, Guid? Id=null);
 public record CodeLink(Guid Id, Guid TicketId, string Url, string Title, string State, DateTimeOffset At);
 
 [DbContext(typeof(WorkDb))]
@@ -95,17 +95,20 @@ public static partial class WorkApi
         if ((old?.Revision??0)!=d.Revision || old?.State=="Released") return Results.Conflict();
         if(release){
             var previous=JsonSerializer.Deserialize<ReleaseCheck[]>(old?.ReadinessChecklist??"[]",JsonSerializerOptions.Web)??[];
-            if(!Lead(actor) && !previous.Select(x=>(x.Label,x.Required)).SequenceEqual(checks.Select(x=>(x.Label,x.Required))))
+            if(!Lead(actor) && !previous.Select(x=>(x.Id,x.Label,x.Required)).SequenceEqual(checks.Select(x=>(x.Id,x.Label,x.Required))))
                 return Results.StatusCode(403);
             if(d.State=="Released" && old?.ReadinessChecklist!=d.ReadinessChecklist)
                 return Results.Conflict();
             if(d.State!="Released" && d.ReadinessChecklist!=null){
+                if(checks.Where(x=>x.Id.HasValue).GroupBy(x=>x.Id).Any(g=>g.Count()>1))
+                    return Results.BadRequest();
                 var now=DateTimeOffset.UtcNow;
                 checks=checks.Select((x,i)=>{
-                    var p=i<previous.Length?previous[i]:null;
+                    var p=x.Id.HasValue?previous.FirstOrDefault(y=>y.Id==x.Id):
+                        i<previous.Length && previous[i].Id==null?previous[i]:null;
                     var unchanged=p!=null && p.Label==x.Label && p.Required==x.Required &&
                         p.Complete && p.Evidence==x.Evidence && p.CompletedBy!=null && p.CompletedAt!=null;
-                    return x with {CompletedBy=x.Complete?(unchanged?p!.CompletedBy:actor.Id):null,
+                    return x with {Id=p?.Id??Guid.NewGuid(), CompletedBy=x.Complete?(unchanged?p!.CompletedBy:actor.Id):null,
                         CompletedAt=x.Complete?(unchanged?p!.CompletedAt:now):null};
                 }).ToArray();
                 d=d with {ReadinessChecklist=JsonSerializer.Serialize(checks,JsonSerializerOptions.Web)};
