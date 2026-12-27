@@ -844,6 +844,14 @@
 <p>{{d.notes}}</p>
 @if(d.kind==='Release'){
 @let linkedTasks=linkedWork(d.id);
+@let readiness=releaseReadiness(d);
+<section data-release-readiness [attr.data-remaining]="readiness.remaining">
+@if(readiness.percent!==null){
+<progress [value]="readiness.done" [max]="readiness.total" aria-label="Release scope completion"></progress>
+<b>{{readiness.percent}}%</b>
+<span>{{tr('Completed')}} {{readiness.done}} / {{readiness.total}}</span>
+} @else {<small>{{tr('No linked tasks')}}</small>}
+</section>
 <p data-release-progress>{{tr('Completed')}} {{completed(linkedTasks)}} / {{linkedTasks.length}}
 @if(d.state!=='Released'&&d.target&&d.target<w.today){<em>{{tr('Overdue release')}}</em>}
 @if(d.readyBy){ · {{tr('Submitted by')}} {{person(d.readyBy)}}}
