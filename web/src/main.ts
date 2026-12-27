@@ -698,6 +698,12 @@ class WorkApp {
     });
     return rows.filter(r=>r.total||r.unknown||r.reserved).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   }
+  resourceReservationSummary(memberId:string){
+    const w=this.work()!,member=w.members.find(m=>m.id===memberId);
+    const limit=w.allocations.find(a=>a.memberId===memberId&&a.monday===this.week)?.minutes;
+    const reserved=w.reservations.filter(r=>r.memberId===memberId&&r.teamId===member?.teamId&&r.monday===this.week).reduce((n,r)=>n+r.minutes,0);
+    return {reserved,limit,available:limit===undefined?null:limit-reserved,over:limit!==undefined&&reserved>limit};
+  }
   capacityFor(teamId:string){
     const w=this.work()!, end=this.shift(this.week,6);
     return w.members.filter(m=>m.active && m.role!=='Viewer' && (!teamId||teamId===m.teamId))
