@@ -887,6 +887,7 @@ const assert=require('node:assert/strict');
       points:[{day:singleDay.start,scope:1,remaining:0}]}]}));
     await page.reload();
     await route.selectOption('Sprints');
+    await page.getByLabel('Chart team').selectOption(singleDay.teamId);
     await page.locator('[data-ideal]').waitFor();
     assert.equal(await page.locator('[data-ideal]').getAttribute('points'),'10,10 590,190');
     assert.match(await page.locator('[data-burn-variance]').innerText(),/100%/);
