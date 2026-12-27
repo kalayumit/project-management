@@ -1440,7 +1440,9 @@ class WorkApp {
     const plan=this.plans.find(p=>p.id===this.trendId),points=this.series;
     if(!plan||!points.length)return null;
     const length=this.dayDelta(plan.end,plan.start)+1;
-    const target=points.map(p=>points[0].scope*Math.max(0,Math.min(1,this.dayDelta(plan.end,p.day)/length)));
+    // Observations are end-of-day snapshots. The full-scope baseline is immediately
+    // before the first sprint day; the final day's target is zero.
+    const target=points.map(p=>points[0].scope*Math.max(0,Math.min(1,this.dayDelta(plan.end,p.day)/Math.max(1,length))));
     const line=target.map((v,i)=>(10+i*580/Math.max(1,points.length-1))+','+(190-180*v/this.scale)).join(' ');
     const last=points[points.length-1];
     return {line,delta:Math.round((last.remaining-target[target.length-1])*10)/10,
