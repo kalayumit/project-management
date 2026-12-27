@@ -851,6 +851,17 @@
 <b>{{readiness.percent}}%</b>
 <span>{{tr('Completed')}} {{readiness.done}} / {{readiness.total}}</span>
 } @else {<small>{{tr('No linked tasks')}}</small>}
+@if(readiness.remaining){
+<p data-release-unfinished>{{tr('Remaining tasks')}} · {{readiness.remaining}}</p>
+}
+@if(readiness.blocked.length){
+<p data-release-blocked><em>{{tr('Blocked')}} · {{readiness.blocked.length}}</em></p>
+@for(t of readiness.blocked;track t.id){<button (click)="edit(t)">{{t.title}} · {{t.blocker||tr('Blocked')}}</button>}
+}
+@if(readiness.waiting.length){
+<p data-release-waiting><em>{{tr('Dependencies')}} · {{readiness.waiting.length}}</em></p>
+@for(t of readiness.waiting;track t.id){<button (click)="edit(t)">{{t.title}} · {{waiting(t)}}</button>}
+}
 </section>
 <p data-release-progress>{{tr('Completed')}} {{completed(linkedTasks)}} / {{linkedTasks.length}}
 @if(d.state!=='Released'&&d.target&&d.target<w.today){<em>{{tr('Overdue release')}}</em>}
