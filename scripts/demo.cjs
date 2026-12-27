@@ -857,6 +857,18 @@ const assert=require('node:assert/strict');
     assert.match(await page.locator('[data-burn-variance] span').innerText(),/· 0 /);
     await page.unroute(forecastPath);
     await page.unroute('**/api/work');
+    const singleDay={...forecastPlan,end:forecastPlan.start};
+    const singleFixture={...forecastFixture,plans:forecastFixture.plans.map(p=>p.id===singleDay.id?singleDay:p)};
+    await page.route('**/api/work',r=>r.fulfill({json:singleFixture}));
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:singleDay.id,name:singleDay.name,closed:false,completed:1,
+      points:[{day:singleDay.start,scope:1,remaining:0}]}]}));
+    await page.reload();
+    await route.selectOption('Sprints');
+    await page.locator('[data-ideal]').waitFor();
+    assert.equal(await page.locator('[data-ideal]').getAttribute('points'),'10,190');
+    assert.match(await page.locator('[data-burn-variance]').innerText(),/100%/);
+    await page.unroute(forecastPath);
+    await page.unroute('**/api/work');
     await post('/demo/signin/reviewer',{});
     await page.reload();
     await route.selectOption('Projects');
