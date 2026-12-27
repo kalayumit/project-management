@@ -863,12 +863,12 @@ const assert=require('node:assert/strict');
     await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
     await page.locator('[data-outlook]').waitFor();
     await page.locator('[data-outlook] header button').click();
-    await page.locator('[data-outlook]').getByText('Metrics unavailable',{exact:true}).waitFor();
+    await page.locator('[data-outlook]').locator('[data-metrics-state="error"]').waitFor();
     assert.equal(await page.locator('[data-expected]').count(),0);
     await page.unroute(forecastPath);
     await page.route(forecastPath,r=>r.fulfill({json:[]}));
     await page.locator('[data-outlook] header button').click();
-    await page.locator('[data-outlook]').getByText('No prior closed sprint',{exact:true}).waitFor();
+    await page.locator('[data-outlook]').locator('[data-metrics-state="empty"]').waitFor();
     await page.unroute(forecastPath);
     await page.route(forecastPath,r=>r.fulfill({json:[{id:forecastPlan.id,name:forecastPlan.name,closed:false,completed:14,
       points:[{day:forecastPlan.start,scope:14,remaining:13},{day:forecastPlan.end,scope:14,remaining:0}]}]}));
