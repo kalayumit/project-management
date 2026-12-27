@@ -831,6 +831,25 @@ const assert=require('node:assert/strict');
     await page.getByLabel('Planning team').selectOption(forecastPlan.teamId);
     await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
     assert.equal(await page.locator('[data-expected]').innerText(),'8');
+    const olderPlans=[
+      {...priorPlan,id:'fixture-prior-2',start:'2027-12-18',end:'2027-12-31'},
+      {...priorPlan,id:'fixture-prior-3',start:'2027-12-11',end:'2027-12-17'},
+      {...priorPlan,id:'fixture-prior-4',start:'2027-12-04',end:'2027-12-10'},
+      {...priorPlan,id:'fixture-overlap',start:'2028-01-28',end:'2028-02-02'}
+    ];
+    forecastFixture.plans.push(...olderPlans);
+    await page.unroute(forecastPath);
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:priorPlan.id,closed:true,completed:4,points:[]},
+      ...olderPlans.map((p,i)=>({id:p.id,name:p.name,closed:true,completed:[10,2,100,100][i],points:[]}))]}));
+    await page.reload();
+    await route.selectOption('Planning');
+    await page.getByLabel('Planning team').selectOption(forecastPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
+    await page.locator('[data-expected]').waitFor();
+    assert.equal(await page.locator('[data-expected]').innerText(),'8');
+    await page.unroute(forecastPath);
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:priorPlan.id,name:priorPlan.name,closed:true,completed:4,points:[]},{id:forecastPlan.id,name:forecastPlan.name,closed:false,completed:2,
+      points:[{day:'2028-02-01',scope:14,remaining:14},{day:'2028-02-02',scope:14,remaining:12}]}]}));
     await route.selectOption('Sprints');
     await page.locator('[data-ideal]').waitFor();
     assert.equal(await page.locator('[data-ideal]').getAttribute('points').then(v=>v.split(' ').length),2);
