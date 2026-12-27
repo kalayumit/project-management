@@ -1423,6 +1423,18 @@ class WorkApp {
     items[index]={...items[index],...patch};this.setReleaseChecks(d,items);
   }
   removeReleaseCheck(d:Delivery,index:number){this.setReleaseChecks(d,this.releaseChecks(d).filter((_,i)=>i!==index));}
+  generateReleaseNotes(d:Delivery){
+    if(!d.id||d.state==='Released')return;
+    const tasks=(this.work()?.tickets??[]).filter(t=>t.releaseId===d.id&&t.teamId===d.teamId&&t.areaId===d.areaId&&t.status==='Done');
+    const groups=new Map<string,string[]>();
+    for(const t of tasks){
+      const kind=t.kind==='Bug'?'Bug fixes':t.kind==='Feature'?'Features':'Other improvements';
+      const lines=groups.get(kind)??[];lines.push('- '+t.title.replace(/[\r\n]+/g,' '));groups.set(kind,lines);
+    }
+    const notes=['Release '+d.name,...Array.from(groups,([kind,lines])=>kind+'\n'+lines.sort().join('\n'))].join('\n\n');
+    if(notes.length>4000){this.message.set('Generated release notes exceed 4000 characters. Reduce the scope or write a summary.');return;}
+    if(tasks.length)d.notes=notes;
+  }
   checklistProgress(d:Delivery){
     const items=this.releaseChecks(d),required=items.filter(x=>x.required);
     return {items,total:required.length,done:required.filter(x=>x.complete).length};
