@@ -693,9 +693,10 @@ class WorkApp {
       const remaining=items.reduce((n,t)=>n+Math.max(0,(t.estimateMinutes??0)-this.spent(t)),0);
       const ids=new Set(w.tickets.filter(t=>t.teamId===member.teamId&&t.areaId===a.id).map(t=>t.id));
       const logged=w.logs.filter(l=>l.memberId===memberId&&ids.has(l.ticketId)&&l.day>=this.week&&l.day<=end).reduce((n,l)=>n+l.minutes,0);
-      return {id:a.id,name:a.name,remaining,logged,total:remaining+logged,unknown:items.filter(t=>!t.estimateMinutes).length};
+      const reserved=w.reservations.filter(r=>r.teamId===member.teamId&&r.memberId===memberId&&r.areaId===a.id&&r.monday===this.week).reduce((n,r)=>n+r.minutes,0);
+      return {id:a.id,name:a.name,remaining,logged,reserved,total:remaining+logged,variance:remaining+logged-reserved,unknown:items.filter(t=>!t.estimateMinutes).length};
     });
-    return rows.filter(r=>r.total||r.unknown).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+    return rows.filter(r=>r.total||r.unknown||r.reserved).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   }
   capacityFor(teamId:string){
     const w=this.work()!, end=this.shift(this.week,6);
