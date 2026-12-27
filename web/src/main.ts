@@ -1394,6 +1394,12 @@ class WorkApp {
       saved.name!==e.name.trim()||saved.target!==e.target||saved.owner!==e.owner||saved.notes!==e.notes;
   }
   linkedWork(id?:string){return this.tickets.filter(t=>t.releaseId===id);}
+  releaseReadiness(d:Delivery){
+    const tasks=d.id?(this.work()?.tickets??[]).filter(t=>t.releaseId===d.id&&t.teamId===d.teamId&&t.areaId===d.areaId):[];
+    const done=this.completed(tasks);
+    return {total:tasks.length,done,remaining:tasks.length-done,
+      percent:tasks.length?Math.round(100*done/tasks.length):null};
+  }
   newDelivery(kind:string){
     this.entry={teamId:this.team,areaId:this.area,name:'',kind,state:kind==='Release'?'Planned':'Open',
       owner:null,target:null,severity:'Medium',notes:'',revision:0};
