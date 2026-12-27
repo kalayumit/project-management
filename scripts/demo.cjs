@@ -819,16 +819,25 @@ const assert=require('node:assert/strict');
     await dependencyRow.locator('button').first().click();
     await page.locator('.bar').filter({hasText:'Verify prerequisites'}).first().waitFor();
     const forecastPlan=(await work()).plans.find(p=>p.name==='Demo sprint');
+    const forecastFixture=await work();
+    const priorPlan={...forecastPlan,id:'fixture-prior',name:'Prior sprint',closed:true,start:'2028-01-01',end:'2028-01-07'};
+    forecastFixture.plans.push(priorPlan);
+    await page.route('**/api/work',r=>r.fulfill({json:forecastFixture}));
     const forecastPath='**/api/teams/'+forecastPlan.teamId+'/metrics';
-    await page.route(forecastPath,r=>r.fulfill({json:[{id:forecastPlan.id,name:forecastPlan.name,closed:false,completed:2,
+    await page.route(forecastPath,r=>r.fulfill({json:[{id:priorPlan.id,name:priorPlan.name,closed:true,completed:4,points:[]},{id:forecastPlan.id,name:forecastPlan.name,closed:false,completed:2,
       points:[{day:'2028-02-01',scope:14,remaining:14},{day:'2028-02-02',scope:14,remaining:12}]}]}));
+    await page.reload();
     await route.selectOption('Planning');
     await page.getByLabel('Planning team').selectOption(forecastPlan.teamId);
+    await page.getByLabel('Planning sprint').selectOption(forecastPlan.id);
+    assert.equal(await page.locator('[data-expected]').innerText(),'8');
     await route.selectOption('Sprints');
     await page.locator('[data-ideal]').waitFor();
     assert.equal(await page.locator('[data-ideal]').getAttribute('points').then(v=>v.split(' ').length),2);
     assert.match(await page.locator('[data-burn-variance]').innerText(),/14%/);
+    assert.match(await page.locator('[data-burn-variance] span').innerText(),/· 0 /);
     await page.unroute(forecastPath);
+    await page.unroute('**/api/work');
     await post('/demo/signin/reviewer',{});
     await page.reload();
     await route.selectOption('Projects');
