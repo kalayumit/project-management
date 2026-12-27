@@ -772,6 +772,24 @@ const assert=require('node:assert/strict');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator('[data-roster-backlog]').click();
     assert.equal(await page.locator('select:has(option[value="none"])').filter({has:page.locator('option[value="'+teamLead.id+'"]')}).first().inputValue(),'none');
+    await route.selectOption('Executive');
+    await page.locator('[data-exec-team]').selectOption(projectKit.teamId);
+    const execData=await work();
+    const execIds=execData.areas.filter(a=>a.kind==='Project'&&a.teams.includes(projectKit.teamId)&&!a.archived&&
+      !execData.areas.some(b=>b.id===a.productId&&b.archived)).map(a=>a.id).sort();
+    const execRows=page.locator('[data-exec-id]');
+    assert.deepEqual((await execRows.evaluateAll(rows=>rows.map(r=>r.dataset.execId))).sort(),execIds);
+    assert.equal(await page.locator('[data-exec-staff] tbody tr').count(),1);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    for(const option of await page.locator('.health-options [data-health]').all()){
+      await option.click();
+      await page.waitForFunction(state=>document.querySelector('.health-options [aria-pressed="true"]')?.dataset.health===state,await option.getAttribute('data-health'));
+      assert.equal(await execRows.count(),Number(await option.locator('strong').innerText()));
+    }
+    await page.locator('.health-options button').first().click();
+    const execDownload=page.waitForEvent('download');
+    await page.locator('[data-exec-export]').click();
+    assert.ok((await execDownload).suggestedFilename().startsWith('Executive-'));
     await post('/demo/signin/reviewer',{});
     await page.reload();
     await route.selectOption('Projects');

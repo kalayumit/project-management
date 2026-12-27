@@ -687,5 +687,13 @@ export const am:Record<string,string> = {
   "Find member": "አባል ይፈልጉ",
   "Reserved hours": "የተመደቡ ሰዓታት",
   "Weekly minutes": "ሳምንታዊ ደቂቃዎች",
-  "Missing dates or estimates": "ቀን ወይም ግምት የጎደላቸው"
+  "Missing dates or estimates": "ቀን ወይም ግምት የጎደላቸው",
+  "Executive": "አመራር",
+  "Project portfolio": "የፕሮጀክቶች አጠቃላይ እይታ",
+  "Risk indicators": "የስጋት አመልካቾች",
+  "Past target": "የጊዜ ገደቡ ያለፈ",
+  "Without positive capacity": "የሥራ ሰዓት ያልተመደበላቸው",
+  "Includes all team work for active non-viewers with positive weekly capacity.": "የሳምንት የሥራ ሰዓት የተመደበላቸውን ንቁ አባላት የቡድን ሥራ በሙሉ ያካትታል። ተመልካቾችን አያካትትም።",
+  "Utilization": "የጊዜ አጠቃቀም",
+  "Week": "ሳምንት"
 };
