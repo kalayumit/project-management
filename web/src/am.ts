@@ -716,5 +716,7 @@ export const am:Record<string,string> = {
   "No prior closed sprint": "ቀድሞ የተዘጋ ስፕሪንት የለም",
   "Weekly capacity is prorated by calendar day. Velocity uses up to three prior closed sprints adjusted for duration.": "ሳምንታዊ አቅም በቀናት ይከፈላል። የሥራ ፍጥነት እስከ ሦስት ቀድሞ የተዘጉ ስፕሪንቶችን ቆይታ ያገናዝባል።",
   "Remaining versus ideal": "ቀሪ ሥራ ከዕቅድ ጋር ሲነጻጸር",
-  "Green shows remaining tasks. Gray shows scope. Orange shows the ideal pace.": "አረንጓዴ ቀሪ ሥራን፣ ግራጫ የሥራ ወሰንን፣ ብርቱካናማ የታቀደውን ፍጥነት ያሳያል።"
+  "Green shows remaining tasks. Gray shows scope. Orange shows the ideal pace.": "አረንጓዴ ቀሪ ሥራን፣ ግራጫ የሥራ ወሰንን፣ ብርቱካናማ የታቀደውን ፍጥነት ያሳያል።",
+  "Metrics unavailable": "የአፈጻጸም መረጃ አልተገኘም",
+  "Loading metrics": "የአፈጻጸም መረጃ በመጫን ላይ"
 };
