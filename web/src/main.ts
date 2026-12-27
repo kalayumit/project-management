@@ -12,7 +12,7 @@ interface Team { id:string; name:string; workspace:string }
 interface Person { canComment:boolean; canLog:boolean; canComplete:boolean; canDelivery:boolean; active:boolean; id:string; teamId:string; name:string; role:string }
 interface Area { contributors?:string[]|null;projectRevision:number; description?:string|null;startDate?:string|null;targetDate?:string|null;leadId?:string|null; id:string; name:string; kind:string; productId:string|null; teams:string[]; archived:boolean }
 interface Plan {id:string; teamId:string; kind:string; name:string; start:string; end:string; closed:boolean}
-interface ReleaseCheck {label:string;required:boolean;complete:boolean;evidence:string|null}
+interface ReleaseCheck {completedBy?:string|null;completedAt?:string|null;label:string;required:boolean;complete:boolean;evidence:string|null}
 interface Delivery {
   readinessChecklist?:string|null;
   readyBy?:string|null;approvedBy?:string|null;reviewRequired?:boolean;
@@ -1423,6 +1423,10 @@ class WorkApp {
     items[index]={...items[index],...patch};this.setReleaseChecks(d,items);
   }
   removeReleaseCheck(d:Delivery,index:number){this.setReleaseChecks(d,this.releaseChecks(d).filter((_,i)=>i!==index));}
+  checklistProgress(d:Delivery){
+    const items=this.releaseChecks(d),required=items.filter(x=>x.required);
+    return {items,total:required.length,done:required.filter(x=>x.complete).length};
+  }
   invalidReleaseChecks(d:Delivery){
     const items=this.releaseChecks(d);
     return items.some(x=>!x.label.trim()||(d.state==='Released'&&x.required&&!x.complete));
