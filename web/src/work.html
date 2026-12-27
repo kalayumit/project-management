@@ -873,8 +873,8 @@
 @if(burnGuide;as guide){<polyline data-ideal [attr.points]="guide.line" stroke="#d97706" stroke-dasharray="8 3" fill="none" stroke-width="2"/>}
 <polyline [attr.points]="line('scope')" stroke="#677e96" stroke-dasharray="5 4" fill="none" stroke-width="2"/>
 <polyline [attr.points]="line('remaining')" stroke="#087561" fill="none" stroke-width="3"/>
-@for(p of series;track p.day){<circle [attr.cx]="10+$index*580/(series.length>1?series.length-1:1)" [attr.cy]="190-180*p.remaining/scale" r="3" fill="#087561"><title>{{p.day}} · {{p.remaining}} of {{p.scope}}</title></circle>}
-</svg><header><small>{{series[0].day}}</small><small>{{series[series.length-1].day}}</small></header>
+@for(p of series;track p.day){<circle [attr.cx]="burnX(p.day)" [attr.cy]="190-180*p.remaining/scale" r="3" fill="#087561"><title>{{p.day}} · {{p.remaining}} of {{p.scope}}</title></circle>}
+</svg><header><small>{{burnPlan?.start||series[0].day}}</small><small>{{burnPlan?.end||series[series.length-1].day}}</small></header>
 <details><summary>{{tr('Daily counts')}}</summary>@for(p of series;track p.day){<p>{{p.day}} · {{p.remaining}} {{tr('remaining of')}} {{p.scope}}</p>}</details>
 } @else {<p>{{tr('No elapsed days in the selected sprint.')}}</p>}
 <h3>{{tr('Velocity · completed tasks per closed sprint')}}</h3>
