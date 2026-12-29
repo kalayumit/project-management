@@ -362,7 +362,6 @@ class WorkApp {
       m.name.toLowerCase().includes(this.search.trim().toLowerCase()))??[];
   }
   get recipients(){return this.people.filter(m=>m.active);}
-  accounts=signal<{id:string;name:string;role:string}[]>([]);
   settings=signal<Profile|null>(null);
   get profile(){
     const w=this.work();
@@ -419,14 +418,6 @@ class WorkApp {
     Administration:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 11l3 3 5-6',
     Settings:'M3 6h5m4 0h9 M3 12h11m4 0h3 M3 18h5m4 0h9 M8 4h4v4H8z M14 10h4v4h-4z M8 16h4v4H8z'
   };
-  async demoOptions(){
-    const r=await fetch('/demo/accounts');
-    if(r.ok)this.accounts.set(await r.json());
-  }
-  async signIn(id:string){
-    const r=await fetch('/demo/signin/'+id,{method:'POST',headers:{'X-Work':'1'}});
-    if(r.ok)location.reload();else this.message.set('Demo account unavailable.');
-  }
   chooseProfile(id:string){
     const p=this.work()?.workspaces.find(p=>p.id===id);
     this.settings.set(p?{...p}:null);
@@ -1657,7 +1648,6 @@ class WorkApp {
   constructor() {
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>this.systemDark.set(e.matches));
     window.addEventListener('beforeunload',e=>{if(this.dirty){e.preventDefault();e.returnValue=true;}});
-    void this.demoOptions();
     this.hub.on('InboxChanged',()=>void this.refresh(true));
     this.hub.onreconnecting(()=>this.live.set(false));
     this.hub.onclose(()=>this.live.set(false));

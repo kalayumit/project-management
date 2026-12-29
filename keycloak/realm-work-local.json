@@ -1,0 +1,36 @@
+{
+  "realm": "work-local",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "clients": [
+    {
+      "clientId": "project-management",
+      "name": "Project Management local app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "local-client-secret-only",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8090/signin-oidc"],
+      "webOrigins": ["http://localhost:8090"]
+    }
+  ],
+  "users": [
+    {
+      "id": "admin",
+      "username": "local-admin",
+      "enabled": true,
+      "email": "local-admin@example.invalid",
+      "emailVerified": true,
+      "firstName": "Local",
+      "lastName": "Admin",
+      "credentials": [
+        { "type": "password", "value": "local-dev-password", "temporary": false }
+      ]
+    }
+  ]
+}

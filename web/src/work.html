@@ -4,7 +4,6 @@
 @if (work()) { <input class="global" type="search" aria-label="Global task search" [placeholder]="tr('Search all work')" [(ngModel)]="query" (input)="resetBatch();view='Search'" (keydown.enter)="view='Search'">
 <div class="session"><button class="user" (click)="navigate('Profile')" [attr.aria-label]="tr('Open profile')"><span>{{displayName[0]}}</span><b>{{displayName}}</b></button><span [class.online]="live()">{{tr(live()?'Live':'Periodic sync')}}</span><button (click)="post('logout',{})">{{tr('Sign out')}}</button></div> }
 </header>
-@if(!work()){<p role="status">{{tr(message())}}</p>}
 @if (work(); as w) {
 <nav class="tabs" aria-label="Workspace">
 @for(group of groups;track group.title){
@@ -1427,10 +1426,22 @@
 </article></dialog>}
 </div>
 } @else {
-@if(accounts().length){
-<small class="eyebrow">{{tr('LOCAL DEMO · SAMPLE DATA')}}</small>
-<h1>{{tr('Choose a team role')}}</h1><p>{{tr('Explore projects, assign work and review delivery. Sign out to switch roles.')}}</p>
-@for(account of accounts();track account.id){
-<button class="persona" (click)="signIn(account.id)"><span>{{account.name[0]}}</span><b>{{account.name}}</b><small>{{account.role}}</small></button>}
-} @else {<a href="/login">{{tr('Sign in with Keycloak')}}</a>}}
+<div class="entry-layout">
+<section class="entry-story">
+<p class="entry-eyebrow">{{tr('PROJECT WORKSPACE')}}</p>
+<h1>{{tr('Plan, build, and ship together.')}}</h1>
+<p class="entry-lede">{{tr('A clear space for software teams to align work, track progress, and deliver with confidence.')}}</p>
+<img class="entry-art" src="/entry-art.png" alt="" aria-hidden="true">
+</section>
+<section class="entry-panel" aria-labelledby="entry-title">
+<p class="entry-eyebrow">{{tr('SECURE WORKSPACE ACCESS')}}</p>
+<h2 id="entry-title">{{tr('Welcome to')}} {{profile?.name||tr('Project Management')}}</h2>
+<p class="entry-description">{{tr('Sign in with your organization account to access your projects and team workspace.')}}</p>
+<a class="entry-sso" href="/login">{{tr('Continue with organization SSO')}}</a>
+<p class="entry-redirect">{{tr('You will be redirected to your organization sign-in page.')}}</p>
+<div class="entry-trust"><span>{{tr('Secure organization sign-in')}}</span></div>
+@if(message()&&message()!=='Sign in to view your teams.'){<p class="entry-status" role="status">{{tr(message())}}</p>}
+</section>
+</div>
+}
 </main>

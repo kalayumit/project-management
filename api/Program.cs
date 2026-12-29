@@ -25,6 +25,7 @@ if (!test && issuer != null)
     auth.AddOpenIdConnect("oidc", options =>
     {
         options.Authority = issuer;
+        options.RequireHttpsMetadata = !demo;
         options.ClientId = builder.Configuration["Oidc:ClientId"]!;
         options.ClientSecret = builder.Configuration["Oidc:ClientSecret"];
         options.Scope.Add("email");
@@ -83,6 +84,10 @@ if(demo)
 {
     using var scope=app.Services.CreateScope();
     await Demo.Seed(scope.ServiceProvider.GetRequiredService<WorkDb>());
+    if (issuer != null)
+        app.MapGet("/login", () => Results.Challenge(new AuthenticationProperties { RedirectUri = "/" }, new[] { "oidc" }));
+    else
+        app.MapGet("/login", () => Results.Problem("Configure OIDC before signing in.", statusCode: 503));
     app.MapGet("/demo/accounts",()=>Demo.Accounts);
     app.MapPost("/demo/signin/{id}",async Task<IResult>(string id,HttpContext ctx)=>{
         if(ctx.Request.Headers["X-Work"]!="1"||!Demo.Accounts.Any(a=>a.Id==id))return Results.BadRequest();

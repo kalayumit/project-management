@@ -2,7 +2,7 @@
 
 ## Local demonstration
 
-Run `docker compose -f compose.demo.yaml up --build -d` from the repository root, then visit [localhost:8090](http://localhost:8090). Choose a sample account. No external identity provider or mail service is required.
+Run `docker compose -f compose.demo.yaml up --build -d` from the repository root, then visit [localhost:8090](http://localhost:8090). The local demo uses a development-only Keycloak realm for SSO; no external identity provider is required. Sign in to the app with `local-admin` / `local-dev-password`. The Keycloak admin console is at [localhost:8091](http://localhost:8091) (`local-admin` / `local-admin-only`). These credentials are for local development only.
 
 [Demo walkthrough and reset instructions](docs/demo.md)
 

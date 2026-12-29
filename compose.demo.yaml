@@ -1,5 +1,18 @@
 name: work-local-demo
 services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: local-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-admin-only
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8091
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ./keycloak/realm-work-local.json:/opt/keycloak/data/import/work-local-realm.json:ro
+    ports:
+      - "127.0.0.1:8091:8080"
   demo-db:
     image: postgres:17-alpine
     environment:
@@ -18,9 +31,14 @@ services:
       ASPNETCORE_ENVIRONMENT: LocalDemo
       DemoEnabled: "true"
       ConnectionStrings__Work: Host=demo-db;Database=work_demo;Username=postgres;Password=local-demo-only
+      Oidc__Authority: http://keycloak:8080/realms/work-local
+      Oidc__ClientId: project-management
+      Oidc__ClientSecret: local-client-secret-only
     depends_on:
       demo-db:
         condition: service_healthy
+      keycloak:
+        condition: service_started
     ports:
       - "127.0.0.1:8090:8080"
 volumes:
